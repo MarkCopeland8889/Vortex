@@ -36,7 +36,31 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
  bool right=false,twice=false,shift=false,control=false,moved=false,offline=false;
  Drag drag;
  int selected=0,focused=0,fxIndex=0;
- std::set<int> notes,regions;
+ std::set<int> notes,regions,trackSelection;
+ int anchorTrack=0,channelWidth=92,gridSize=4;
+ bool inversions=false,layoutSnap=true,rollSnap=true,rangeDrag=false,marquee=false;
+ double rollGrid=.25,rollZoom=1,rollLeft=0,quantGrid=.25,quantStrength=1,quantSwing=0;
+ int quantMode=0;bool quantAll=false;
+ std::map<int,String> targetKeys;
+ static constexpr int masterH=46,automationH=66;
+ void drawLane(Graphics&,int,int,RGB);
+ void pickTarget(int);
+ void gainBar(Graphics&,Box,int,RGB);
+ void magnet(Graphics&,Box,bool&);
+ void quantize();
+ void transpose(int,bool);
+ void quantOptions();
+ void changeOctave(int);
+ void zoomRoll(int,double);
+ void mouseMagnify(const MouseEvent&,float)override;
+ void rangeSelect(int,int,const std::set<int>&);
+ void selectBox(std::set<int>);
+ const vector<Target>& targetsFor(int id){return id?engine.newest->strip(id)->mod.targets:engine.newest->mod.targets;}
+ static Automation& automations(Song& s,int id){return id?s.track(id)->lanes:s.lanes;}
+ static double rounded(double v,double size){return std::max(0.,size<=0?v:std::round(v/size)*size);}
+ double noteSnap(double v)const{return rounded(v,rollSnap?rollGrid:0);}
+ static String gridName(double value);
+ void chooseGrid(double& value);
  int synthPage=0,padIndex=0,patternPage=0;
  void drawPads(Graphics&,Box);
  void chooseSound();
@@ -84,12 +108,15 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
  Track* tr(){return song.track(selected);}
  Region* region(){auto* t=tr();return t?t->clip(focused):nullptr;}
  void selectFirst(){
+  trackSelection.clear();anchorTrack=0;rollZoom=1;rollLeft=0;targetKeys.clear();
   selected=song.tracks.empty()?0:song.tracks.front().id;engine.selected=selected;focused=0;notes.clear();regions.clear();
   if(tr()&&!tr()->clips.empty()){focused=tr()->clips.front().id;regions.insert(focused);}
   masterSelected=false;fxIndex=0;noteFocus=false;tap=0;
  }
  void select(int id,int clip=0,bool plus=false){
   if(recordRequest&&selected!=id)return;
+  trackSelection={id};anchorTrack=id;
+  if(clip!=focused||id!=selected){rollZoom=1;rollLeft=0;}
   if(id!=selected){releaseKeys();fxIndex=0;armed=false;tap=0;}
   selected=id;engine.selected=id;masterSelected=false;focused=clip;notes.clear();noteFocus=false;
   if(!plus)regions.clear();if(clip){if(plus&&regions.count(clip))regions.erase(clip);else regions.insert(clip);}
@@ -102,6 +129,7 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
  }
  void reconcile(){
   if(!tr())selectFirst();
+  std::erase_if(trackSelection,[&](int id){return !song.track(id);});
   if(!region()){focused=0;notes.clear();}
   std::erase_if(regions,[&](int id){for(auto& t:song.tracks)if(t.clip(id))return false;return true;});
   engine.selected=selected;
@@ -319,9 +347,9 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
  void focusLost(FocusChangeType)override{releaseKeys();engine.send({Action::panic});}
  bool isInterestedInFileDrag(const StringArray& files)override{return !files.isEmpty()&&File(files[0]).hasFileExtension("wav;flac;mp3;aiff;aif;mid;midi;vtxsong");}
  void filesDropped(const StringArray& files,int,int)override{attempt([&]{for(auto& p:files)if(File(p).hasFileExtension("vtxsong"))openFile(File(p));else importFile(File(p));});}
- double snap(double v)const{return std::max(0.,grid<=0?v:std::round(v/grid)*grid);}
+ double snap(double v)const{return rounded(v,layoutSnap?grid:0);}
  int rowH(int id){return heights.count(id)?heights[id]:trackH;}
- int rowTop(int index){int y=131-scrollY;for(int i=0;i<index&&i<(int)song.tracks.size();++i)y+=rowH(song.tracks[i].id);return y;}
+ int rowTop(int index){int extra=automation?automationH:0;int y=131-scrollY+masterH+extra;for(int i=0;i<index&&i<(int)song.tracks.size();++i)y+=rowH(song.tracks[i].id)+extra;return y;}
  int beatX(double b)const{return split+(int)std::lround((b-leftBeat)*px);}
  double xBeat(int x)const{return (x-split)/px+leftBeat;}
  void ensureTrack(){int i=song.index(selected);if(i<0)return;scrollY=std::max(0,scrollY+std::max(0,rowTop(i+1)-rowsBottom));scrollY=std::max(0,scrollY+std::min(0,rowTop(i)-131));}
@@ -353,6 +381,7 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
  void mouseWheelMove(const MouseEvent&,const MouseWheelDetails&)override;
 };
 }
+#include "Interaction.hpp"
 #include "Commands.hpp"
 #include "Arrange.hpp"
 #include "Editors.hpp"

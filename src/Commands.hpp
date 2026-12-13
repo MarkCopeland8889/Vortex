@@ -2,6 +2,12 @@
 namespace va {
 inline void Studio::timerCallback(){
  engine.collect();
+ if(drag&&(rangeDrag||marquee)&&moved&&(mouse.y<143||mouse.y>rowsBottom-14)){
+  int prev=scrollY;
+  scrollY=std::clamp(prev+(mouse.y<143?-10:10),0,std::max(0,rowTop((int)song.tracks.size())+prev-rowsBottom+28));
+  if(marquee)downAt.y+=prev-scrollY;
+  if(scrollY!=prev)attempt([&]{drag(mouse.x-downAt.x,mouse.y-downAt.y,false);});
+ }
  if(scanner){
   scanner->poll();
   if(scanner->finished||scanner->stopped){say(scanner->stopped?"Scan cancelled":scanner->status);scanner.reset();}
@@ -189,10 +195,10 @@ inline void Studio::routing(int id){
 }
 inline void Studio::trackMenu(){
  if(!tr())return;
- int choice=menu({"Rename","Track color","Duplicate track","Move up","Move down","Route to group...","-","Insert effect","Volume automation","Clear automation","-","Delete track","-","Channel routing and sends..."});
+ int choice=menu({"Rename","Track color","Duplicate track","Move up","Move down","Route to group...","-","Insert effect","Choose automation...","Clear automation","-","Delete track","-","Channel routing and sends..."});
  if(choice<0)return;
  if(choice==13){routing(selected);return;}
- if(choice==7){insertFX();return;}if(choice==8){automation=!automation;return;}
+ if(choice==7){insertFX();return;}if(choice==8){automation=true;pickTarget(selected);return;}
  auto label=tr()->name;int choice2=-1;
  if(choice==0){label=input("Track name",label);if(label.isEmpty())return;}
  if(choice==1){choice2=menu({"Lilac","Mint","Blue","Apricot","Rose","Sky","Lime","Orchid","Ocean","Lavender"},tr()->colour);if(choice2<0)return;}
@@ -209,7 +215,7 @@ inline void Studio::trackMenu(){
   if(choice==3&&i>0)std::swap(s.tracks[i],s.tracks[i-1]);
   if(choice==4&&i+1<(int)s.tracks.size())std::swap(s.tracks[i],s.tracks[i+1]);
   if(choice==5)t->parent=choice2;
-  if(choice==9)t->curve.clear();
+  if(choice==9){t->curve.clear();t->lanes.lanes.clear();}
   if(choice==11){
    for(auto& child:s.tracks){if(child.side==selected)child.side=0;if(child.sendBus==selected)child.sendBus=0;if(child.parent==selected)child.parent=t->parent;}
    s.tracks.erase(s.tracks.begin()+i);
@@ -269,7 +275,7 @@ inline void Studio::moveSelected(double delta,int offset){
   for(int i=0;i<(int)s.tracks.size();++i){
    auto& t=s.tracks[i];for(auto c:t.clips)if(regions.count(c.id)){
     auto k=i+offset;require(k>=0&&k<(int)s.tracks.size()&&s.tracks[k].midi()==t.midi()&&s.tracks[k].sound!=group&&c.at+delta>=0,"Invalid destination");
-    auto duration=s.duration(c);c.at+=delta;if(c.audio)c.len=s.audioBeats(c.at,duration);moving.emplace_back(k,c);if(c.id==clip)newId=s.tracks[k].id;
+    auto duration=s.duration(c);c.at=snap(c.at+delta);if(c.audio)c.len=s.audioBeats(c.at,duration);moving.emplace_back(k,c);if(c.id==clip)newId=s.tracks[k].id;
    }
    std::erase_if(t.clips,[&](auto& c){return regions.count(c.id)>0;});
   }
@@ -283,15 +289,8 @@ inline void Studio::clipMenu(){
  if(i==0)dock=region()->audio?detail:piano;
  if(i==1){auto name=input("Region name",region()->name);if(name.isNotEmpty())edit("Renamed region",[&](Song& s){s.track(selected)->clip(focused)->name=name;});}
  if(i==2||i==3)copy(i==3);if(i==4)paste(true);if(i==5)splitClip();
- if(i==6||i==7){
-  require(!region()->audio,"Choose a MIDI region");int semis=0;
-  if(i==7){auto v=input("Transpose semitones","0");if(v.isEmpty())return;semis=v.getIntValue();}
-  edit(i==6?"Quantized notes":"Transposed notes",[&](Song& s){auto& c=*s.track(selected)->clip(focused);
-   for(auto& n:c.notes)if(!noteFocus||notes.empty()||notes.count(n.id)){
-    if(i==6){n.at=std::min(c.len-.0001,snap(n.at));n.len=std::min(n.len,c.len-n.at);}else n.pitch+=semis;
-   }
-  });
- }
+ if(i==6)quantize();
+ if(i==7){auto v=input("Transpose semitones","0");if(v.isNotEmpty())transpose(v.getIntValue(),true);}
  if(i==8){
   auto dir=dataRoot().getChildFile("Library").getChildFile(song.uid);dir.createDirectory();
   auto f=dir.getNonexistentChildFile(File::createLegalFileName(region()->name),region()->audio?".wav":".mid");
@@ -352,14 +351,15 @@ inline bool Studio::keyPressed(const KeyPress& k){
    else if(code=='E')bounceMenu();else if(code=='I')importFile();
    return;
   }
-  if(code==KeyPress::escapeKey){releaseKeys();typing=false;notes.clear();regions.clear();focused=0;drag=nullptr;engine.send({Action::panic});return;}
+  if(code==KeyPress::escapeKey){releaseKeys();typing=false;rangeDrag=marquee=false;trackSelection.clear();notes.clear();regions.clear();focused=0;drag=nullptr;engine.send({Action::panic});return;}
   if(code==KeyPress::spaceKey){playStop();return;}
   if(code==KeyPress::homeKey){engine.go(0);leftBeat=0;return;}
   auto idx=typingKeys().indexOfChar((juce_wchar)code);
   if(typing&&idx>=0){press((tr()&&tr()->sound==kit?36:(octave+1)*12)+idx);return;}
   if(code=='K'){releaseKeys();typing=!typing;if(typing)dock=instrument;}
   if(code=='R')record();if(code=='X'){if(sh)popMixer();else dock=dock==mixer?hidden:mixer;}
-  if(code=='S')splitClip();if(code=='Q'&&region()&&!region()->audio)edit("Quantized",[&](Song& s){auto& c=*s.track(selected)->clip(focused);for(auto& n:c.notes)if(notes.empty()||notes.count(n.id)){n.at=std::min(snap(n.at),c.len-.0001);n.len=std::min(n.len,c.len-n.at);}});
+  if(code=='A')automation=!automation;
+   if(code=='S')splitClip();if(code=='Q'&&region()&&!region()->audio)quantize();
   if(code==KeyPress::deleteKey||code==KeyPress::backspaceKey)erase();
   if(code=='B')showFiles=!showFiles;
  });repaint();return true;
@@ -372,7 +372,11 @@ inline bool Studio::keyStateChanged(bool){
 inline void Studio::mouseWheelMove(const MouseEvent& e,const MouseWheelDetails& w){
  if(home)return;float delta=w.deltaY;
  if(e.y>rowsBottom){
-  if(dock==piano)keyTop=std::clamp(keyTop+roundToInt(delta*15),8,127);
+  if(dock==piano&&e.x<edgeX){
+   if(e.x<74)keyTop=std::clamp(keyTop+roundToInt(delta*15),8,127);
+   else if(region()&&(e.mods.isShiftDown()||std::abs(w.deltaX)>std::abs(delta)))rollLeft=std::clamp(rollLeft-(w.deltaX?w.deltaX:delta)*region()->len/rollZoom,0.,std::max(0.,region()->len-region()->len/rollZoom));
+   else zoomRoll(e.x,std::pow(1.4,delta*3));
+  }
   if(dock==mixer)mixX=std::max(0,mixX-roundToInt(delta*600));
   if(dock==effects)scrollFX=std::max(0,scrollFX-roundToInt(delta*9));
  }else if(e.mods.isCommandDown()){

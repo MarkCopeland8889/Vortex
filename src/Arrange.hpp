@@ -133,10 +133,8 @@ inline void Studio::header(Graphics& g){
  int a=split+3;
  tool(g,{a,67,28,28},undoIcon,"Undo   Ctrl+Z",[this]{undo(false);},false,doc.past.empty()?dim:white);
  tool(g,{a+32,67,28,28},redoIcon,"Redo   Ctrl+Shift+Z",[this]{undo(true);},false,doc.future.empty()?dim:white);
- tool(g,{a+70,67,30,28},curveIcon,"Show volume automation",[this]{automation=!automation;},automation,automation?violet:quiet);
- button(g,{a+110,68, 90,26},"Grid  "+(grid==0?String("Off"):"1/"+String(roundToInt(4/grid))),[this]{
-  int i=menu({"Free","1/1","1/2","1/4","1/8","1/12","1/16","1/24","1/32"});if(i>=0)grid=std::array<double,9>{0,4,2,1,.5,1./3,.25,1./6,.125}[i];
- });
+ magnet(g,{a+71,68,30,26},layoutSnap);
+ button(g,{a+108,68,94,26},"Grid  "+gridName(grid),[this]{chooseGrid(grid);});
  button(g,{a+209,68,64,26},"Split",[this]{splitClip();},false,violet,"Split region at playhead   S");
  if(width-a>786)button(g,{a+281,68,90,26},"Duplicate",[this]{paste(true);},false,violet,"Duplicate selection   Ctrl+D");
  if(width-a>786)button(g,{a+383,68,105,26},scanner?"Cancel scan":"Scan plug-ins",[this]{scans();},scanner!=nullptr,sun);
@@ -150,7 +148,8 @@ inline void Studio::header(Graphics& g){
 }
 inline void Studio::arrangement(Graphics& g){
  box(g,{0,101,edgeX,30},panel);rule(g,0,101,edgeX,1,back);
- label(g,{16,103,split-32,25},"Tracks   /   "+String(song.tracks.size()),13,quiet,true);
+ label(g,{12,103,split-125,25},"Tracks  "+String(song.tracks.size()),13,quiet,true);
+ button(g,{split-116,104,107,24},"Automation",[this]{automation=!automation;},automation,violet,"Show automation lanes   A");
  int hi=rowsBottom-131;
  Box field{split,101,edgeX-split,rowsBottom-101};
  {
@@ -190,10 +189,25 @@ inline void Studio::arrangement(Graphics& g){
  });
  Box gridArea{split,131,edgeX-split,hi};
  {Graphics::ScopedSaveState within(g);g.reduceClipRegion({0,131,edgeX,hi});
+ int my=131-scrollY;
+ if(my+masterH>131){
+  box(g,{0,my,split,masterH-1},masterSelected?RGB(0xff304643):RGB(0xff232e32));rule(g,0,my,4,masterH-1,mint);
+  label(g,{16,my+5,85,masterH-10},"Master",15,mint,true);
+  auto open=[this]{masterSelected=true;fxIndex=0;scrollFX=0;dock=effects;};
+  bind(Box{0,my,split,masterH}.getIntersection({0,131,split,hi}),"Master effects",open);
+  button(g,{93,my+10,55,25},"FX  "+String(song.inserts.size()),open,masterSelected,mint);
+  hits.back().area=hits.back().area.getIntersection({0,131,split,hi});
+  gainBar(g,{155,my+24,split-166,19},0,mint);
+  Graphics::ScopedSaveState s(g);g.reduceClipRegion(gridArea);
+  box(g,{split,my,edgeX-split,masterH-1},mint.withAlpha(.045f));
+  auto flag=[&](Section q){int x=beatX(q.at);rule(g,x,my,2,masterH-1,mint);label(g,{x+10,my+8,127,28},number(q.tempo,1)+" bpm   "+String(q.num)+"/"+String(q.den),12,mint,true);};
+  flag(song.origin());for(auto q:song.sections)flag(q);
+ }
+ drawLane(g,0,my+masterH,mint);
  for(int index=0;index<(int)song.tracks.size();++index){
   auto& t=song.tracks[index];int y=rowTop(index),h=rowH(t.id),id=t.id;
-  if(y>=rowsBottom||y+h<=131)continue;
-  bool active=id==selected&&!masterSelected;
+  if(y>=rowsBottom||rowTop(index+1)<=131)continue;
+  bool active=(id==selected||trackSelection.count(id))&&!masterSelected;
   RGB tint(palette[t.colour]);
   box(g,{0,y,split,h},active?RGB(0xff343443):panel);
   if(active)box(g,{split,y,edgeX-split,h},tint.withAlpha(.055f));
@@ -203,19 +217,40 @@ inline void Studio::arrangement(Graphics& g){
   auto header=Box{0,y,split,h}.getIntersection({0,131,split,hi});
   auto hit=[&](Box b){return b.getIntersection(header);};
   bind(header,t.name+"   /   Right-click for track settings",[=,this]{
-   select(id,tr()&&tr()->id==id?focused:0);
+   if(recordRequest&&selected!=id)return;
+   auto seed=trackSelection;int anchor=anchorTrack?anchorTrack:selected;
+   bool grouped=seed.count(id)&&seed.size()>1;
+   if(!grouped||shift||control||right)select(id,id==selected?focused:0);
    if(right){trackMenu();return;}if(twice){dock=tr()->sound==wave?detail:tr()->sound==group?effects:instrument;return;}
+   if(shift&&anchor){anchorTrack=anchor;rangeSelect(anchor,index,control?seed:std::set<int>{});return;}
+   if(control){
+    if(!seed.erase(id))seed.insert(id);trackSelection=seed;regions.clear();
+    for(auto& t:song.tracks)if(seed.count(t.id))for(auto& c:t.clips)regions.insert(c.id);
+    return;
+   }
+   if(mouse.x<36){
+    rangeDrag=true;rangeSelect(id,index,{});
+    drag=[=,this](int,int,bool end){
+     int dest=0;while(dest+1<(int)song.tracks.size()&&rowTop(dest+1)<=std::min(mouse.y,rowsBottom-1))++dest;
+     rangeSelect(id,dest,{});rangeDrag=!end;
+    };return;
+   }
    drag=[=,this](int,int,bool end){
-    if(!end||!moved)return;
-    for(int j=0;j<(int)song.tracks.size();++j)if(mouse.y>=rowTop(j)&&mouse.y<rowTop(j+1)&&index!=j)
-     {edit("Reordered track",[&](Song& s){auto copy=s.tracks[index];s.tracks.erase(s.tracks.begin()+index);s.tracks.insert(s.tracks.begin()+j,copy);});break;}
+    if(!end)return;if(!moved){if(grouped)select(id);return;}
+    for(int j=0;j<(int)song.tracks.size();++j)if(mouse.y>=rowTop(j)&&mouse.y<rowTop(j+1)&&index!=j){
+     edit("Reordered tracks",[&](Song& s){
+      vector<Track> batch;for(auto& t:s.tracks)if(trackSelection.count(t.id))batch.push_back(t);
+      std::erase_if(s.tracks,[&](auto& t){return trackSelection.count(t.id);});
+      s.tracks.insert(s.tracks.begin()+std::min(j,(int)s.tracks.size()),batch.begin(),batch.end());
+     });break;
+    }
    };
   });
   center(g,{8,y,24,h},String(index+1).paddedLeft('0',2),12,dim,true);
   box(g,{36+dx,y+h/2-16,32,32},tint.withAlpha(.14f),7);
   icon(g,{43+dx,y+h/2-9,18,18},t.sound==wave?waveIcon:t.sound==group?folderIcon:t.sound>=kick&&t.sound<=hats||t.sound==kit?drumIcon:keyboardIcon,tint);
   int tx=78+dx;
-  label(g,{tx,y+h/2-24,split-tx-12,22},t.name,15,white,true);
+  label(g,{tx,y+h/2-24,std::min(79,split-tx-54),22},t.name,14,white,true);
   for(int j=0;j<3;++j){
    Box b{tx+j*25,y+h/2+2,22,19};if(j==2&&t.sound==group)continue;
    bool on=j==0?t.mute:j==1?t.solo:selected==id&&armed;
@@ -228,12 +263,18 @@ inline void Studio::arrangement(Graphics& g){
    });
   }
   auto* strip=engine.newest->strip(id);
-  int mx=tx+83;meter(g,{mx,y+h/2+10,split-mx-13,4},strip&&strip->audible?strip->peak.load():0.f);
+  int mx=tx+77;gainBar(g,{mx,y+h/2+1,split-mx-10,18},id,tint);
+  meter(g,{mx,y+h/2+20,split-mx-10,3},strip&&strip->audible?strip->peak.load():0.f);
   bind(hit({0,y+h-4,split,6}),"Drag to resize track",[=,this]{drag=[=,this](int,int dy,bool){heights[id]=std::clamp(h+dy,52,200);};});
+  drawLane(g,id,y+h,tint);
   Graphics::ScopedSaveState clip(g);g.reduceClipRegion(gridArea);
   auto lane=Box{split,y,edgeX-split,h-1}.getIntersection(gridArea);
   bind(lane,t.midi()?"Double-click for a new region":"Double-click to import audio",[=,this]{
-   auto b=snap(xBeat(mouse.x));select(id);engine.go(b);
+   auto b=snap(xBeat(mouse.x));auto seed=control||shift?regions:std::set<int>{};select(id);engine.go(b);
+   if(!right&&!twice){
+    marquee=true;
+    drag=[=,this](int,int,bool end){if(moved)selectBox(seed);marquee=!end;};
+   }
    if(right||twice){if(tr()->midi())blankRegion(b);else if(tr()->sound==wave)importFile();else trackMenu();}
   });
   for(auto& c:t.clips){
@@ -274,7 +315,7 @@ inline void Studio::arrangement(Graphics& g){
      double delta=snap(start+dx/px)-start;
      if(!end){say((trim?"Length   ":"Start   ")+number(trim?duration+delta:start+delta,2)+" beats");return;}
      if(trim)edit("Trimmed region",[&](Song& s){
-      auto& c=*s.track(id)->clip(cid);c.len=std::max(.0625,snap(duration+dx/px));
+      auto& c=*s.track(id)->clip(cid);c.len=std::max(.015625,snap(start+duration+dx/px)-start);
       if(c.audio)c.len=std::min(c.len,s.audioBeats(c.at,c.audio->seconds()-c.offset));
       std::erase_if(c.notes,[&](auto& n){return n.at>=c.len;});for(auto& n:c.notes)n.len=std::min(n.len,c.len-n.at);
      });
@@ -282,27 +323,15 @@ inline void Studio::arrangement(Graphics& g){
     };
    });
   }
-  if(automation){
-   box(g,lane,back.withAlpha(.72f));
-   auto valueY=[=](float db){return y+5+roundToInt((h-10)*(1-(db+72)/84));};
-   int last=split,level=valueY(automationAt(t.curve,leftBeat));
-   g.setColour(sun);
-   for(auto& v:t.curve){int next=beatX(v.at),ly=valueY(v.db);if(next<split)continue;
-    g.drawLine(float(last),float(level),float(next),float(ly),1.7f);dot(g,next,ly,4,sun);last=next;level=ly;}
-   rule(g,last,level,std::max(0,edgeX-last),2,sun);
-   bind(lane,"Volume offset   /   Click to set, right-click to remove",[=,this]{
-    double beat=snap(xBeat(mouse.x));float value=std::clamp(12.f-84.f*(mouse.y-y-5)/(h-10),-72.f,12.f);
-    edit("Volume automation",[&](Song& s){
-     auto& v=s.track(id)->curve;std::erase_if(v,[&](auto p){return std::abs(beat-p.at)<.001;});
-     if(!right)v.push_back({beat,value});std::sort(v.begin(),v.end(),[](auto a,auto b){return a.at<b.at;});
-    });
-   });
-  }
   if(recordRequest&&id==selected&&engine.state==2){
    auto b=song.beatAt(engine.take.start,engine.hz.load());box(g,{beatX(b),y+2,std::max(2,beatX(engine.beat)-beatX(b)),h-4},red.withAlpha(.48f),4);
   }
  }
- if(song.tracks.empty())center(g,gridArea,"Add an instrument or drop an audio file here",18,quiet);
+ if(marquee&&moved){
+  auto area=Box::leftTopRightBottom(std::min(mouse.x,downAt.x),std::min(mouse.y,downAt.y),std::max(mouse.x,downAt.x)+1,std::max(mouse.y,downAt.y)+1).getIntersection(gridArea);
+  box(g,area,violet.withAlpha(.16f));stroke(g,area,violet,1);
+ }
+ if(song.tracks.empty())center(g,gridArea.withTrimmedTop(masterH),"Add an instrument or drop an audio file here",18,quiet);
  }
  int cur=beatX(engine.beat);
  if(cur>=split&&cur<edgeX){
@@ -311,7 +340,7 @@ inline void Studio::arrangement(Graphics& g){
  }
  rule(g,split-1,101,1,rowsBottom-101,edge);
  bind({split-4,102,7,rowsBottom-102},"Drag to resize track list",[this]{drag=[this,a=split](int dx,int,bool){split=a+dx;};});
- if(moved&&drag&&gridArea.contains(mouse)&&gridArea.contains(downAt)&&region()){
+ if(!marquee&&moved&&drag&&gridArea.contains(mouse)&&gridArea.contains(downAt)&&region()){
   auto v=Box{beatX(snap(region()->at+(mouse.x-downAt.x)/px)),mouse.y-20,roundToInt(region()->len*px),40}.getIntersection(gridArea);
   stroke(g,v,white,4,2);
  }
@@ -322,12 +351,13 @@ inline void Studio::files(Graphics& g){
  tool(g,{width-40,110,28,28},closeIcon,"Close",[this]{showFiles=false;});
  button(g,{edgeX+14,156,sideW-28,30},"Import audio or MIDI",[this]{importFile();});
  button(g,{edgeX+14,195,sideW-28,30},"Sampler from file",[this]{importFile({},true);});
- label(g,{edgeX+16,242,sideW-28,30},"Saved clips",15,quiet,true);
+ button(g,{edgeX+14,234,sideW-28,30},"Sound library",[this]{pickBank(true);},true);
+ label(g,{edgeX+16,275,sideW-28,30},"Saved clips",15,quiet,true);
  if(library.empty()){
-  label(g,{edgeX+16,280,sideW-30,25},"Right-click a clip and",14,quiet);
-  label(g,{edgeX+16,300,sideW-30,25},"choose Save to library.",14,quiet);
+  label(g,{edgeX+16,310,sideW-30,25},"Right-click a clip and",14,quiet);
+  label(g,{edgeX+16,333,sideW-30,25},"choose Save to library.",14,quiet);
  }
- int y=276;for(auto f:library){if(y+34>height-32)break;button(g,{edgeX+14,y,sideW-28,30},f.getFileName(),[this,f]{importFile(f);});y+=34;}
+ int y=310;for(auto f:library){if(y+34>height-32)break;button(g,{edgeX+14,y,sideW-28,30},f.getFileName(),[this,f]{importFile(f);});y+=34;}
  bind({edgeX-4,102,8,height-128},"Drag to resize library",[this]{drag=[this,w=sideW](int dx,int,bool){sideW=w-dx;};});
 }
 }

@@ -25,7 +25,7 @@ public:
  void mouseDown(const MouseEvent& e)override{
   if(app.home)return;
   here=e.getPosition();grabKeyboardFocus();
-  app.right=e.mods.isPopupMenu();app.twice=e.getNumberOfClicks()>1;app.downAt=app.mouse=here;app.drag=nullptr;app.moved=false;
+  app.shift=e.mods.isShiftDown();app.control=e.mods.isCommandDown();app.right=e.mods.isPopupMenu();app.twice=e.getNumberOfClicks()>1;app.downAt=app.mouse=here;app.drag=nullptr;app.moved=false;
   Fn f;for(auto i=controls.rbegin();i!=controls.rend();++i)if(i->area.contains(here)){f=i->fn;break;}
   if(f)app.attempt(f);
   app.repaint();repaint();
