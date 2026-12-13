@@ -210,7 +210,12 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
   bool backup=f.hasFileExtension("vtxbackup");
   auto s=SessionIO::read(f);bool recovery=f.getFileName()=="Autosave.vtxsong"||backup;
   // A song never supplies a load path. Unknown classes reopen silently as an editable copy.
-  auto absent=[&](const String& id){return pluginKey(id)&&!catalog.count(id);};
+  auto absent=[&](const String& id){
+   if(!pluginKey(id)||suspended)return false;
+   auto it=catalog.find(id);
+   if(it==catalog.end())return true;
+   return !File(parseDesc(it->second).fileOrIdentifier).exists();
+  };
   auto inspect=[&](auto& chain){for(auto& fx:chain)if(!fx.bypass&&absent(fx.name))suspended=true;};
   inspect(s.inserts);for(auto& t:s.tracks){inspect(t.inserts);if(t.sound==external&&absent(t.instrument))suspended=true;}
   const bool copy=recovery||suspended;

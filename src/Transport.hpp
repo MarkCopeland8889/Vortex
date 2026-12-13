@@ -9,7 +9,7 @@ template<class T,int N>struct Ring {
  bool pop(T& x){int i=read.load();if(write.load()==i)return false;x=entries[i];read=(i+1)%N;return true;}
 };
 struct Action {
- enum Kind{on,play,stop,seek,record,panic,arpNote};
+ enum Kind{on,play,stop,seek,record,panic,arpNote,pedal};
  Kind kind;int track=0,key=0;float vel=0;double beat=0;
 };
 struct Take {
@@ -65,6 +65,7 @@ struct Transport final:AudioIODeviceCallback,MidiInputCallback {
  std::atomic<bool> connected{false};
  std::array<std::atomic<bool>,128> lit{};
  std::array<int,128> midiDest{};
+ std::array<bool,128> sustained{};bool pedalDown=false;
  Take take;
  struct Pattern {
   std::array<float,128> inputs{};
@@ -114,9 +115,12 @@ struct Transport final:AudioIODeviceCallback,MidiInputCallback {
  void note(int track,int key,float v){send({Action::on,track,key,v});}
  void go(double where){send({Action::seek,0,0,0,where});}
  void handleIncomingMidiMessage(MidiInput*,const MidiMessage& m)override{
-  if(!m.isNoteOnOrOff()&&!m.isAllNotesOff()&&!m.isAllSoundOff())return;
+  bool pedal=m.isController()&&m.getControllerNumber()==64;
+  if(!pedal&&!m.isNoteOnOrOff()&&!m.isAllNotesOff()&&!m.isAllSoundOff())return;
   if(hardwareBusy.test_and_set()){overflow=true;return;}
-  if(!hardware.push(m.isNoteOnOrOff()?Action{Action::on,0,m.getNoteNumber(),m.isNoteOn()?m.getFloatVelocity():0}:Action{Action::panic}))overflow=true;
+  auto msg=pedal?Action{Action::pedal,0,0,m.getControllerValue()>=64?1.f:0.f}:
+   m.isNoteOnOrOff()?Action{Action::on,0,m.getNoteNumber(),m.isNoteOn()?m.getFloatVelocity():0}:Action{Action::panic};
+  if(!hardware.push(msg))overflow=true;
   hardwareBusy.clear();
  }
  void audioDeviceAboutToStart(AudioIODevice* d)override{
@@ -127,7 +131,7 @@ struct Transport final:AudioIODeviceCallback,MidiInputCallback {
  }
  void clearNotes(){
   if(live)live->panic();for(auto& b:lit)b=false;
-  midiDest.fill(0);pattern={};
+  midiDest.fill(0);sustained.fill(false);pedalDown=false;pattern={};
   if(capturing&&!lead&&!take.audio)for(int i=0;i<128&&take.events.size()<65536;++i)take.events.push_back({take.used,i,0,0});
  }
  void halt(){
@@ -152,9 +156,17 @@ struct Transport final:AudioIODeviceCallback,MidiInputCallback {
    capturing=true;state=lead?1:2;moving=true;
   }
   if(a.kind==Action::arpNote){patternNote(a.track,a.key,a.vel);return;}
+  if(a.kind==Action::pedal){
+   pedalDown=a.vel>0;
+   if(!pedalDown)for(int i=0;i<128;++i)if(sustained[i])action({Action::on,0,i,0});
+   return;
+  }
   if(a.kind==Action::on){
    int dest=a.track;
    if(!dest){
+    if(a.vel<=0&&pedalDown&&midiDest[a.key]){sustained[a.key]=true;return;}
+    if(a.vel>0&&midiDest[a.key])action({Action::on,midiDest[a.key],a.key,0});
+    sustained[a.key]=false;
     dest=a.vel>0?selected.load():midiDest[a.key];
     midiDest[a.key]=a.vel>0?dest:0;
    }

@@ -140,6 +140,28 @@ struct Document {
   result.validate();song=std::move(result);file=dest;++revision;past.clear();future.clear();dirty=false;
  }
 };
+// Render and MIDI export must join the same contiguous split notes.
+struct PerformedNote {Frame start,until;Note note;};
+template<class Convert>inline vector<PerformedNote> performance(const Track& track,Convert position){
+ vector<PerformedNote> starts;
+ for(auto& clip:track.clips)for(auto n:clip.notes){
+  auto at=position(clip.at+n.at);starts.push_back({at,std::max(at+1,position(clip.at+n.at+n.len)),n});
+ }
+ std::stable_sort(starts.begin(),starts.end(),[](auto& a,auto& b){return a.start<b.start;});
+ std::unordered_map<Id,size_t> links;
+ vector<PerformedNote> out;out.reserve(starts.size());
+ for(auto& onset:starts){
+  auto n=onset.note;auto link=links.find(n.tie);
+  if(n.tie&&link!=links.end()){
+   auto i=link->second;
+   if(out[i].note.pitch==n.pitch&&out[i].until==onset.start){
+    out[i].until=onset.until;links[n.id]=i;continue;
+   }
+  }
+  links[n.id]=out.size();out.push_back(onset);
+ }
+ return out;
+}
 inline void writeMidi(Song s,File dest){
  MidiFile file;file.setTicksPerQuarterNote(960);
  MidiMessageSequence meta;
@@ -153,9 +175,9 @@ inline void writeMidi(Song s,File dest){
  for(auto& t:s.tracks)if(t.midi()){
   MidiMessageSequence seq;seq.addEvent(MidiMessage::textMetaEvent(3,t.name));
   int ch=(t.sound>=kick&&t.sound<=hats)||t.sound==kit?10:channel;
-  for(auto& c:t.clips)for(auto& n:c.notes){
-   seq.addEvent(MidiMessage::noteOn(ch,n.pitch,n.vel),(c.at+n.at)*960);
-   seq.addEvent(MidiMessage::noteOff(ch,n.pitch),(c.at+n.at+n.len)*960);
+  for(auto& p:performance(t,[](double beat)->Frame{return std::llround(beat*960.0);})){
+   seq.addEvent(MidiMessage::noteOn(ch,p.note.pitch,p.note.vel),double(p.start));
+   seq.addEvent(MidiMessage::noteOff(ch,p.note.pitch),double(p.until));
   }
   file.addTrack(seq);if(++channel==10)++channel;if(channel>16)channel=1;
  }

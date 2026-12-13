@@ -34,6 +34,22 @@ struct Checks {
    }
    ok(first==rate/2,"Percussion onset exactly at sample "+String(first)+" / "+String(rate));
   }
+  {
+   auto tr=make_unique<Transport>();Song s;auto id=s.add(keys).id;tr->selected=id;
+   tr->publish(make_unique<Renderer>(s,48000));tr->take.prepare(id,false,48000);
+   tr->send({Action::play});tr->send({Action::record});
+   auto midiEvent=[&](MidiMessage m,int n){tr->handleIncomingMidiMessage(nullptr,m);tr->process(nullptr,0,nullptr,0,n);};
+   midiEvent(MidiMessage::noteOn(1,61,.7f),500);
+   midiEvent(MidiMessage::controllerEvent(1,64,127),37);
+   midiEvent(MidiMessage::noteOff(1,61),431);
+   ok(tr->lit[61]&&tr->take.events.size()==1,"Sustain pedal defers MIDI release");
+   midiEvent(MidiMessage::noteOn(1,61,.6f),13);midiEvent(MidiMessage::noteOff(1,61),777);
+   midiEvent(MidiMessage::controllerEvent(1,64,0),43);
+   ok(!tr->lit[61]&&!tr->pedalDown,"Pedal up releases a retriggered note");
+   tr->send({Action::stop});tr->process(nullptr,0,nullptr,0,8);tr->take.put(s);s.validate();
+   auto& part=s.tracks[0].clips[0];
+   ok(part.notes.size()==2&&s.frame(part.notes.front().len,48000)==968&&s.frame(part.notes.back().len,48000)==790,"MIDI recording prints exact sustained durations");
+  }
   for(auto meter:std::array<std::pair<int,int>,5>{{{3,4},{4,4},{5,4},{6,8},{7,8}}}){
    auto tr=make_unique<Transport>();Song s;s.bpm=120;s.num=meter.first;s.den=meter.second;auto id=s.add(keys).id;
    tr->publish(make_unique<Renderer>(s,48000));tr->take.prepare(id,false,48000);tr->send({Action::record});
@@ -210,6 +226,9 @@ struct Checks {
    float difference=0;for(int i=0;i<440;++i){old->render(i*256,256,true);split->render(i*256,256,true);
     for(int j=0;j<256;++j)difference=std::max(difference,std::abs(old->mix.getSample(0,j)-split->mix.getSample(0,j)));}
    ok(difference==0,"MIDI split preserves held attack and release");
+   auto mid=dir.getChildFile("legato.mid");writeMidi(s,mid);Song imported;importMidi(imported,mid,0);
+   const auto& played=imported.tracks[0].clips[0].notes;
+   ok(played.size()==1&&played.front().len==3,"MIDI export reassembles a contiguous split note");
    t.clips.back().at+=1;auto separated=make_unique<Renderer>(s,48000);
    ok(separated->strips[0]->events.size()==4,"Separated split notes regain independent attacks");
   }
