@@ -1,0 +1,131 @@
+#pragma once
+#include "Song.hpp"
+namespace va {
+struct SessionIO {
+ File folder;
+ bool loading=false;
+ std::map<String,shared_ptr<Audio>> cache;
+ Frame frames=0;
+ template<class T>void attr(XmlElement& node,const char* key,T& v){
+  if(!loading){node.setAttribute(key,var(v).toString());return;}
+  require(node.hasAttribute(key),"Missing project field "+String(key));
+  String z=node.getStringAttribute(key);
+  if constexpr(std::is_same_v<T,String>)v=z;
+  else if constexpr(std::is_integral_v<T>){
+   require(z==String(z.getIntValue())&&(!std::is_same_v<T,bool>||z=="1"||z=="0"),"Invalid integer");v=(T)z.getIntValue();
+  }else{
+   auto raw=z.toStdString();char* tail=nullptr;
+   double n=std::strtod(raw.c_str(),&tail);require(!raw.empty()&&tail==raw.c_str()+raw.size()&&std::isfinite(n),"Invalid number");v=(T)n;
+  }
+ }
+ template<typename T,typename F>void seq(XmlElement& x,const char* tag,vector<T>& items,F each){
+  if(loading){
+   for(auto* z:x.getChildIterator())if(z->hasTagName(tag)){items.emplace_back();each(*z,items.back());}
+  }else for(auto& item:items)each(*x.createNewChildElement(tag),item);
+ }
+ void audio(XmlElement& x,shared_ptr<Audio>& a){
+  String k=a?a->key:String{};attr(x,"audio",k);if(k.isEmpty())return;
+  require(guid(k),"Invalid media identity");
+  auto dir=folder.getChildFile("Audio");auto file=dir.getChildFile(k+".wav");
+  if(loading){
+   if(!cache.count(k)){require(file.existsAsFile()&&!file.isSymbolicLink(),"Missing media "+k+".wav");cache[k]=readSound(file);cache[k]->key=k;frames+=cache[k]->b.getNumSamples();require(frames<=96000000,"Media limit exceeded");}
+   a=cache[k];
+  }else if(!file.existsAsFile()){require(dir.createDirectory().wasOk(),"Cannot create media folder");saveAudio(*a,file);}
+ }
+ void chain(XmlElement& root,vector<Fx>& z){
+  seq(root,"insert",z,[&](XmlElement& f,Fx& a){attr(f,"id",a.id);attr(f,"name",a.name);attr(f,"bypass",a.bypass);attr(f,"state",a.state);});
+ }
+ void visit(XmlElement& root,Song& s){
+#define FIELD(node,obj,key) attr(node,#key,obj.key)
+  FIELD(root,s,uid);FIELD(root,s,name);FIELD(root,s,next);FIELD(root,s,bpm);FIELD(root,s,num);FIELD(root,s,den);FIELD(root,s,key);FIELD(root,s,minor);
+  FIELD(root,s,loopA);FIELD(root,s,loopB);FIELD(root,s,limit);FIELD(root,s,master);FIELD(root,s,drive);FIELD(root,s,ceiling);
+  chain(root,s.inserts);
+  seq(root,"strip",s.tracks,[&](XmlElement& z,Track& t){
+   FIELD(z,t,id);FIELD(z,t,name);FIELD(z,t,sound);FIELD(z,t,colour);FIELD(z,t,parent);FIELD(z,t,db);FIELD(z,t,pan);
+   FIELD(z,t,mute);FIELD(z,t,solo);FIELD(z,t,ghost);FIELD(z,t,side);FIELD(z,t,keyGain);FIELD(z,t,relMs);
+   FIELD(z,t,tone);FIELD(z,t,attack);FIELD(z,t,release);FIELD(z,t,detune);FIELD(z,t,blend);FIELD(z,t,sub);
+   FIELD(z,t,root);FIELD(z,t,instrument);FIELD(z,t,voiceState);audio(z,t.sample);chain(z,t.inserts);
+   seq(z,"point",t.curve,[&](XmlElement& p,Point& v){FIELD(p,v,at);FIELD(p,v,db);});
+   seq(z,"region",t.clips,[&](XmlElement& y,Region& c){
+    FIELD(y,c,id);FIELD(y,c,name);FIELD(y,c,at);FIELD(y,c,len);FIELD(y,c,offset);FIELD(y,c,reverse);
+    FIELD(y,c,gain);FIELD(y,c,fadeIn);FIELD(y,c,fadeOut);audio(y,c.audio);
+    seq(y,"note",c.notes,[&](XmlElement& w,Note& n){FIELD(w,n,id);FIELD(w,n,pitch);FIELD(w,n,at);FIELD(w,n,len);FIELD(w,n,vel);});
+   });
+  });
+#undef FIELD
+ }
+ static void write(File path,Song& song,int revision=1){
+  song.validate();auto folder=path.getParentDirectory();require(folder.createDirectory().wasOk(),"Cannot create song folder");
+  SessionIO io{folder};XmlElement xml("vortex-session");xml.setAttribute("version",1);xml.setAttribute("revision",revision);io.visit(xml,song);
+  TemporaryFile work(path);
+  require(xml.writeTo(work.getFile())&&work.getFile().getSize()<64000000&&work.overwriteTargetFileWithTemporary(),"Project write failed. Check free space and permissions.");
+ }
+ static Song read(File path){
+  require(path.getSize()>0&&path.getSize()<64000000,"Missing or oversized project");
+  auto txt=path.loadFileAsString();require(!txt.containsIgnoreCase("<!DOCTYPE")&&!txt.containsIgnoreCase("<!ENTITY"),"Invalid project contents");
+  auto xml=parseXML(txt);require(xml&&xml->hasTagName("vortex-session")&&xml->getIntAttribute("version")==1,"Expected a Vortex session, format 1");
+  SessionIO io{path.getParentDirectory(),true};Song s;io.visit(*xml,s);s.validate();return s;
+ }
+};
+struct Document {
+ Song song;
+ struct Change{Song before;String label;};
+ std::deque<Change> past,future;
+ int revision=1; bool dirty=false;
+ File file;
+ template<typename F>void edit(String label,F change,int expected=-1){
+  require(expected<0||revision==expected,"The song changed. Try the edit again.");
+  Song result=song;change(result);result.validate();
+  past.push_back({std::move(song),label});if(past.size()>64)past.pop_front();
+  future.clear();song=std::move(result);++revision;dirty=true;
+ }
+ String history(bool redo){
+  auto& from=redo?future:past;auto& to=redo?past:future;
+  require(!from.empty(),redo?"Nothing to redo":"Nothing to undo");
+  auto label=from.back().label;to.push_back({std::move(song),label});song=std::move(from.back().before);from.pop_back();++revision;dirty=true;
+  return (redo?"Redid ":"Undid ")+label;
+ }
+ File recovery()const{return dataRoot().getChildFile("Recovery").getChildFile(song.uid).getChildFile("Autosave.vtxsong");}
+ void save(File dest){
+  require(dest.hasFileExtension("vtxsong"),"Choose a .vtxsong file");
+  SessionIO::write(dest,song,revision);dirty=false;file=dest;
+ }
+ void load(Song result,File dest={}){
+  result.validate();song=std::move(result);file=dest;++revision;past.clear();future.clear();dirty=false;
+ }
+};
+inline void writeMidi(Song s,File dest){
+ MidiFile file;file.setTicksPerQuarterNote(960);
+ MidiMessageSequence meta;
+ meta.addEvent(MidiMessage::tempoMetaEvent((int)std::round(60000000./s.bpm)));meta.addEvent(MidiMessage::timeSignatureMetaEvent(s.num,s.den));file.addTrack(meta);
+ int channel=1;
+ for(auto& t:s.tracks)if(t.midi()){
+  MidiMessageSequence seq;seq.addEvent(MidiMessage::textMetaEvent(3,t.name));
+  int ch=(t.sound>=kick&&t.sound<=hats)||t.sound==kit?10:channel;
+  for(auto& c:t.clips)for(auto& n:c.notes){
+   seq.addEvent(MidiMessage::noteOn(ch,n.pitch,n.vel),(c.at+n.at)*960);
+   seq.addEvent(MidiMessage::noteOff(ch,n.pitch),(c.at+n.at+n.len)*960);
+  }
+  file.addTrack(seq);if(++channel==10)++channel;if(channel>16)channel=1;
+ }
+ TemporaryFile temp(dest);
+ {auto stream=temp.getFile().createOutputStream();require(stream&&file.writeTo(*stream),"MIDI write failed");}
+ require(temp.overwriteTargetFileWithTemporary(),"Cannot commit MIDI");
+}
+inline void importMidi(Song& s,File file,double at){
+ auto input=file.createInputStream();MidiFile midi;require(file.getSize()<16000000&&input&&midi.readFrom(*input,true)&&midi.getTimeFormat()>0,"Expected a beat-based MIDI file");
+ int count=0;
+ for(int i=0;i<midi.getNumTracks();++i){
+  auto* seq=midi.getTrack(i);Track* t=nullptr;Region* clip=nullptr;String name=file.getFileNameWithoutExtension();
+  for(auto* ev:*seq){
+   auto& m=ev->message;
+   if(m.isTrackNameEvent())name=m.getTextFromTextMetaEvent().substring(0,80);
+   if(!m.isNoteOn()||!ev->noteOffObject)continue;
+   if(!t){t=&s.add(m.getChannel()==10?kit:keys,name);clip=&s.region(*t,at,s.bar(),t->name);}
+   double st=m.getTimeStamp()/midi.getTimeFormat(),end=ev->noteOffObject->message.getTimeStamp()/midi.getTimeFormat();
+   if(end>st){clip->len=std::max(clip->len,std::ceil(end/s.bar())*s.bar());s.note(*clip,m.getNoteNumber(),st,end-st,m.getFloatVelocity());++count;}
+  }
+ }
+ require(count,"No notes found in MIDI file");
+}
+}

@@ -1,0 +1,178 @@
+#pragma once
+#include "Voice.hpp"
+namespace va {
+using Catalog=std::map<String,String>;
+inline unique_ptr<Processor> create(const String& name,const String& state,double rate,bool offline,const Catalog& trusted){
+ if(knownFX(name))return make_unique<Legacy>(effectFile(name),rate,false,state);
+ auto it=trusted.find(name);require(it!=trusted.end(),"Select the missing VST3 in Plug-ins before rendering");
+ return make_unique<Native>(it->second,rate,state,offline);
+}
+struct Chain {
+ vector<unique_ptr<Processor>> fx;
+ int latency=0;
+ void prepare(const vector<Fx>& chain,double rate,bool offline,const Catalog& trusted){
+  for(auto& f:chain){
+   if(f.bypass)continue;
+   fx.push_back(create(f.name,f.state,rate,offline,trusted));latency+=fx.back()->latency();
+  }
+ }
+ void run(Buffer& a,MidiBuffer& m,int n,const ClockInfo& clock){
+  for(auto& p:fx){m.clear();p->process(a,m,n,clock);}
+ }
+};
+struct Strip {
+ const Track& t;
+ Buffer bus{2,block},post{2,block};
+ MidiBuffer midi;Synth synth;
+ Chain fx;
+ unique_ptr<Processor> instrument;
+ unique_ptr<granite::Engine> duck;
+ Align before,after;
+ vector<Event> events;
+ int depth=0,keyIndex=-1,parent=-1;
+ bool audible=true;
+ std::atomic<float> peak{0},reduction{0},db,pan;
+ explicit Strip(const Track& track):t(track),db(t.db),pan(t.pan){midi.ensureSize(65536);}
+ void reset(){synth={};before.clear();after.clear();if(duck)duck->reset();}
+ void prepare(const Song& s,double rate,bool offline,const Catalog& trusted){
+  parent=s.index(t.parent);keyIndex=s.index(t.side);
+  for(auto id=t.parent;id;id=s.tracks[s.index(id)].parent)++depth;
+  if(t.sound==external)instrument=create(t.instrument,t.voiceState,rate,offline,trusted);
+  fx.prepare(t.inserts,rate,offline,trusted);
+  if(instrument)fx.latency+=instrument->latency();
+  require(t.sound!=group||fx.latency==0,"Choose a zero-latency processor for this group");
+  if(t.side){
+   duck=make_unique<granite::Engine>();duck->p[granite::kSidechain]=1;duck->p[granite::kCeiling]=0;
+   duck->p[granite::kRelease]=t.relMs;duck->p[granite::kLookahead]=2;duck->setSampleRate((float)rate);
+  }
+  for(auto& clip:t.clips)for(auto n:clip.notes){
+   auto frame=s.frame(clip.at+n.at,rate);
+   events.push_back({frame,n.pitch,n.vel,n.id});
+   events.push_back({std::max(frame+1,s.frame(clip.at+n.at+n.len,rate)),n.pitch,0,n.id});
+  }
+  std::sort(events.begin(),events.end(),[](auto a,auto b){return a.time<b.time||(a.time==b.time&&a.vel<b.vel);});
+ }
+ void source(const Song& s,double rate,Frame start,int n,bool running,const ClockInfo& clock){
+  bus.clear();int offset=0;
+  if(running){
+   if(t.sound==wave)for(auto& clip:t.clips){
+    Frame at=s.frame(clip.at,rate),end=s.frame(clip.end(),rate);
+    if(at>=start+n||end<=start)continue;
+    const auto& audio=*clip.audio;
+    for(int i=(int)std::max<Frame>(0,at-start);i<n&&start+i<end;++i){
+     double time=(start+i-at)/rate,remaining=(end-start-i)/rate;
+     double pos=(clip.offset+(clip.reverse?remaining:time))*audio.rate-(clip.reverse?1:0);
+     pos=std::max(0.,pos);int j=int(pos);if(j>=audio.b.getNumSamples())continue;
+     float gain=clip.gain*float(std::min({1.,time/std::max(.000000001,clip.fadeIn)+(clip.fadeIn==0),remaining/std::max(.000000001,clip.fadeOut)}));
+     for(int ch=0;ch<2;++ch){auto* r=audio.b.getReadPointer(ch);int k=std::min(j+1,audio.b.getNumSamples()-1);bus.addSample(ch,i,gain*(r[j]+float(pos-j)*(r[k]-r[j])));}
+    }
+   }
+   auto it=std::lower_bound(events.begin(),events.end(),start,[](const Event& e,Frame when){return e.time<when;});
+   for(;it!=events.end()&&it->time<start+n;++it){
+    int k=(int)(it->time-start);
+    if(instrument){if(midi.getNumEvents()<1500)midi.addEvent(it->vel>0?MidiMessage::noteOn(1,it->key,it->vel):MidiMessage::noteOff(1,it->key),k);}
+    else {if(k>offset)synth.render(t,bus,rate,offset,k);offset=k;synth.event(t,*it,rate);}
+   }
+  }
+  if(instrument)instrument->process(bus,midi,n,clock);else synth.render(t,bus,rate,offset,n);
+  midi.clear();fx.run(bus,midi,n,clock);before.run(bus,n);
+ }
+ void finish(const Buffer* key,double ppq,double spb,int n){
+  if(key&&duck){
+   float gain=toGain(t.keyGain);
+   for(int ch=0;ch<2;++ch)post.copyFrom(ch,0,key->getReadPointer(ch),n,gain);
+   duck->process(bus.getReadPointer(0),bus.getReadPointer(1),post.getWritePointer(0),post.getWritePointer(1),n,post.getReadPointer(0),post.getReadPointer(1));
+   reduction.store(duck->meterGr());
+  }else for(int ch=0;ch<2;++ch)post.copyFrom(ch,0,bus,ch,0,n);
+  after.run(post,n);
+  float vol=db.load(),p=pan.load();
+  float a=toGain(vol+automationAt(t.curve,ppq)),b=toGain(vol+automationAt(t.curve,ppq+n/spb));
+  for(int ch=0;ch<2;++ch){
+   float bal=std::sqrt(1-std::max(0.f,ch?-p:p));post.applyGainRamp(ch,0,n,a*bal,b*bal);
+  }
+  peak=post.getMagnitude(0,n);
+ }
+};
+struct Renderer {
+ Song song;double rate;
+ int lag=0;
+ vector<unique_ptr<Strip>> strips;
+ Buffer mix{2,block},sum{2,block};
+ granite::Engine limiter;
+ ClockInfo clock;Chain master; MidiBuffer scratch;
+ std::atomic<float> volume,peakL{0},peakR{0},reduction{0};
+ Renderer(const Song& s,double hz,const Catalog& catalog={},bool offline=false):song(s),rate(hz),volume(s.master){
+  song.validate();require(finite(hz,8000,384000),"Invalid sample rate");
+  bool anySolo=std::any_of(s.tracks.begin(),s.tracks.end(),[](auto& t){return t.solo;});
+  int maxInsert=0,maxDuck=0;
+  for(auto& t:song.tracks){
+   auto r=make_unique<Strip>(t);r->prepare(song,rate,offline,catalog);
+   maxInsert=std::max(maxInsert,r->fx.latency);if(r->duck)maxDuck=std::max(maxDuck,(int)r->duck->latency());
+   bool solo=t.solo;
+   for(auto p=r->parent;p>=0;p=s.index(s.tracks[p].parent))solo|=s.tracks[p].solo;
+   r->audible=!t.mute&&!t.ghost&&(!anySolo||solo||t.sound==group);
+   strips.push_back(std::move(r));
+  }
+  for(auto& r:strips){
+   r->before.setup(maxInsert-r->fx.latency);
+   r->after.setup(r->t.sound==group?0:maxDuck-(r->duck?(int)r->duck->latency():0));
+  }
+  limiter.p[granite::kCeiling]=song.ceiling;limiter.p[granite::kGain]=song.drive;
+  limiter.p[granite::kTruePeakLimit]=1;limiter.setSampleRate((float)rate);
+  master.prepare(song.inserts,rate,offline,catalog);
+  lag=maxInsert+maxDuck+master.latency+(s.limit?(int)limiter.latency():0);
+  scratch.ensureSize(16384);
+ }
+ Strip* strip(int id){int i=song.index(id);return i<0?nullptr:strips[i].get();}
+ void live(int id,int note,float vel){
+  auto* r=strip(id);if(!r||!r->t.midi())return;
+  if(r->instrument)r->midi.addEvent(vel>0?MidiMessage::noteOn(1,note,vel):MidiMessage::noteOff(1,note),0);
+  else r->synth.event(r->t,{0,note,vel,-note-1},rate);
+ }
+ void panic(){
+  for(auto& r:strips){
+   r->synth={};r->midi.clear();if(r->instrument){r->midi.addEvent(MidiMessage::allNotesOff(1),0);r->midi.addEvent(MidiMessage::allSoundOff(1),0);}
+  }
+ }
+ void reset(){panic();limiter.reset();for(auto& r:strips)r->reset();}
+ void render(Frame start,int n,bool playing){
+  ScopedNoDenormals noDenormals;
+  const double spb=song.spb(rate),ppq=start/spb;
+  clock.set(rate,start,ppq,song.bpm,song.num,song.den,playing);sum.clear();
+  int deepest=0;
+  for(auto& r:strips){
+   if(r->t.sound!=group)r->source(song,rate,start,n,playing,clock);
+   else {r->bus.clear();deepest=std::max(deepest,r->depth);}
+  }
+  auto route=[&](Strip& r){
+   auto* dest=r.parent<0?&sum:&strips[r.parent]->bus;
+   if(r.audible)for(int ch=0;ch<2;++ch)dest->addFrom(ch,0,r.post,ch,0,n);
+  };
+  for(auto& r:strips)if(r->t.sound!=group){
+   r->finish(r->keyIndex<0?nullptr:&strips[r->keyIndex]->bus,ppq,spb,n);route(*r);
+  }
+  for(int d=deepest;d>=0;--d)for(auto& r:strips)if(r->t.sound==group&&r->depth==d){
+   r->fx.run(r->bus,r->midi,n,clock);r->finish(nullptr,ppq,spb,n);route(*r);
+  }
+  master.run(sum,scratch,n,clock);sum.applyGain(0,n,toGain(volume.load()));
+  if(song.limit){
+   limiter.process(sum.getReadPointer(0),sum.getReadPointer(1),mix.getWritePointer(0),mix.getWritePointer(1),n);
+   reduction=limiter.meterGr();
+  }else for(int ch=0;ch<2;++ch)mix.copyFrom(ch,0,sum,ch,0,n);
+  for(int ch=0;ch<2;++ch){auto* p=mix.getWritePointer(ch);for(int i=0;i<n;++i)if(!std::isfinite(p[i]))p[i]=0;}
+  peakL=mix.getMagnitude(0,0,n);peakR=mix.getMagnitude(1,0,n);
+ }
+};
+inline void bounce(Renderer& r,File file,double beats,double tail=1.25,std::atomic<float>* progress=nullptr,std::atomic<bool>* stop=nullptr){
+ TemporaryFile temp(file);auto w=soundWriter(temp.getFile(),r.rate,24,file.hasFileExtension("flac"));
+ auto total=r.song.frame(beats,r.rate)+(Frame)std::llround(tail*r.rate)+r.lag;
+ for(Frame pos=0;pos<total;){
+  if(stop&&stop->load())throw std::runtime_error("Bounce cancelled");
+  int n=int(std::min<Frame>(block,total-pos));r.render(pos,n,true);
+  int skip=(int)std::clamp<Frame>(r.lag-pos,0,n);
+  if(skip<n)require(w->writeFromAudioSampleBuffer(r.mix,skip,n-skip),"Could not write bounce");
+  pos+=n;if(progress)*progress=float(double(pos)/total);
+ }
+ w.reset();require(temp.overwriteTargetFileWithTemporary(),"Cannot save bounce");
+}
+}

@@ -1,0 +1,93 @@
+#pragma once
+#include "../src/Transport.hpp"
+namespace va {
+struct Checks {
+ File dir,log;int total=0;
+ explicit Checks(File path):dir(path),log(path.getChildFile("results.txt")){dir.createDirectory();log.replaceWithText("Vortex studio verification\n");}
+ void ok(bool condition,String what){require(condition,what);log.appendText("PASS "+what+"\n");++total;}
+ template<class F>void reject(F f,String what){bool refused=false;try{f();}catch(...){refused=true;}ok(refused,what);}
+ void run(){
+  Document d;d.load(example());int rev=d.revision;double before=d.song.bpm;
+  d.edit("tempo",[](Song& s){s.tempo(121);});
+  reject([&]{d.edit("stale",[](Song&){},rev);},"Reject stale revision");
+  reject([&]{d.edit("duplicate",[](Song& s){s.tracks.push_back(s.tracks.front());});},"Reject duplicate track");
+  reject([&]{d.edit("invalid group",[](Song& s){auto& g=s.add(group);g.parent=g.id;});},"Reject cyclic folder");
+  reject([&]{d.edit("bad path",[](Song& s){s.inserts.push_back({"../../alien","",false,s.next++});});},"Reject unknown effect");
+  d.history(false);ok(d.song.bpm==before,"Failure leaves undo intact");d.history(true);ok(d.song.bpm==121,"Redo");
+  d.history(false);
+  auto file=dir.getChildFile("Violet Hours.vtxsong");
+  d.save(file);auto restored=SessionIO::read(file);ok(restored.uid==d.song.uid&&restored.tracks[1].side==d.song.tracks[4].id,"Reopen and retain key routing");
+  auto bad=dir.getChildFile("broken.vtxsong");bad.replaceWithText("<invalid/>");reject([&]{SessionIO::read(bad);},"Reject damaged project");
+  bad.replaceWithText(file.loadFileAsString().replace("version=\"1\"","version=\"44\""));reject([&]{SessionIO::read(bad);},"Reject future schema");
+  d.edit("split",[](Song& s){auto& t=s.tracks[0];s.split(t,t.clips[0].id,1);});
+  ok(d.song.tracks[0].clips.size()==5&&d.song.tracks[0].clips.back().at==1,"Split region including held notes");
+  d.history(false);
+  writeMidi(d.song,dir.getChildFile("score.mid"));Song midi;importMidi(midi,dir.getChildFile("score.mid"),0);midi.validate();
+  ok(midi.tracks.size()==7,"Export and parse real multitrack MIDI");
+  ok(harmony(62,0,false,4,0)==vector<int>{62,65,69,72},"D minor seventh in C");
+  ok(harmony(71,0,false,3,0)==vector<int>{71,74,77},"Diminished leading tone");
+  for(int rate:{44100,48000,96000}){
+   Song s;s.bpm=120;s.limit=false;s.master=0;auto& t=s.add(kick);auto& c=s.region(t,0,4,"Test");s.note(c,60,1,1);
+   auto r=make_unique<Renderer>(s,rate);Frame first=-1;
+   for(Frame a=0;a<rate;a+=97){
+    r->render(a,97,true);for(int i=0;i<97;++i)if(first<0&&std::abs(r->mix.getSample(0,i))>1.e-7f)first=a+i;
+   }
+   ok(first==rate/2,"Percussion onset exactly at sample "+String(first)+" / "+String(rate));
+  }
+  for(auto meter:std::array<std::pair<int,int>,5>{{{3,4},{4,4},{5,4},{6,8},{7,8}}}){
+   auto tr=make_unique<Transport>();Song s;s.bpm=120;s.num=meter.first;s.den=meter.second;auto id=s.add(keys).id;
+   tr->publish(make_unique<Renderer>(s,48000));tr->take.prepare(id,false,48000);tr->send({Action::record});
+   tr->process(nullptr,0,nullptr,0,256);tr->send({Action::stop});tr->process(nullptr,0,nullptr,0,13);
+   ok(tr->done&&tr->take.used==0&&tr->beat==0,"Cancel count-in "+String(s.num)+"/"+String(s.den));
+   tr->done=false;tr->take.prepare(id,false,48000);tr->send({Action::record});
+   tr->process(nullptr,0,nullptr,0,(int)s.frame(s.bar(),48000)-1);
+   ok(tr->beat==0&&tr->state==1,"Count in holds cursor for "+String(s.frame(s.bar(),48000))+" samples");
+   tr->process(nullptr,0,nullptr,0,1);tr->note(id,60,.8f);tr->process(nullptr,0,nullptr,0,1234);tr->send({Action::stop});tr->process(nullptr,0,nullptr,0,1);
+   tr->take.put(s);s.validate();ok(s.tracks[0].clips[0].notes.size()==1&&s.frame(s.tracks[0].clips[0].notes.front().len,48000)==1234,"Close held note at exactly 1234 frames");
+  }
+  {
+   auto t=make_unique<Transport>();Song s;int id=s.add(wave).id;t->publish(make_unique<Renderer>(s,48000));
+   t->take.prepare(id,true,48000);t->send({Action::play});t->send({Action::record});
+   Buffer input(1,500);input.clear();input.setSample(0,200,.42f);t->process(input.getArrayOfReadPointers(),1,nullptr,0,500);
+   t->send({Action::stop});t->process(nullptr,0,nullptr,0,32);t->take.put(s);
+   auto f=dir.getChildFile("input.vtxsong");SessionIO::write(f,s);auto copy=SessionIO::read(f);
+   ok(std::abs(copy.tracks[0].clips[0].audio->b.getSample(1,200)-.42f)<.00001,"Synthetic mono input to stereo recording and media reopen");
+  }
+  {
+   Song s;s.limit=false;s.master=0;
+   auto a=make_shared<Audio>();a->b.setSize(2,48000);a->b.clear();
+   for(int i=0;i<48000;++i)for(int ch=0;ch<2;++ch)a->b.setSample(ch,i,.25f);
+   auto& b=s.add(wave);b.db=0;s.region(b,0,s.bpm/60,"Tone").audio=a;
+   auto k=make_shared<Audio>();k->b.setSize(2,48000);k->b.clear();for(int c=0;c<2;++c)for(int i=2048;i<4608;++i)k->b.setSample(c,i,.85f);
+   auto& key=s.add(wave);key.ghost=true;s.region(key,0,s.bpm/60,"Trigger").audio=k;
+   s.tracks[0].side=key.id;s.tracks[0].keyGain=24;s.tracks[0].relMs=42;
+   auto r=make_unique<Renderer>(s,48000);float early=0,dip=0,after=0;
+   for(int i=0;i<180;++i){r->render(i*256,256,true);auto v=r->mix.getSample(0,140);if(i==3)early=v;if(i==12)dip=v;if(i==178)after=v;}
+   ok(r->lag==96&&early>.24f&&dip<.04f&&after>.215f,"Granite isolation and recovery "+number(early,4)+" -> "+number(dip,4)+" -> "+number(after,4)+" with 96 sample alignment");
+   s.tracks[0].mute=true;r=make_unique<Renderer>(s,48000);
+   float leak=0;for(int i=0;i<24;++i){r->render(i*256,256,true);leak=std::max(leak,r->mix.getMagnitude(0,256));}
+   ok(leak==0,"No external key in master");
+   s.tracks[0].mute=false;s.tracks[0].side=0;s.limit=true;s.drive=22;s.ceiling=-3;
+   r=make_unique<Renderer>(s,48000);float peak=0;
+   for(int i=0;i<96;++i){r->render(i*256,256,true);peak=std::max(peak,r->mix.getMagnitude(0,256));}
+   ok(peak>.5&&peak<.71,"Master sample ceiling with overload "+number(toDb(peak),3)+" dBFS");
+  }
+  auto rendered=dir.getChildFile("Violet Hours.wav");
+  auto render=make_unique<Renderer>(restored,48000,Catalog{},true);int lag=render->lag;
+  bounce(*render,rendered,restored.length());auto decoded=readSound(rendered);
+  ok(decoded->b.getMagnitude(0,decoded->b.getNumSamples())>.08f&&decoded->b.getNumSamples()==restored.frame(32,48000)+60000,"8 bars plus tail, aligned 24 bit stereo WAV");
+  auto playback=make_unique<Transport>();playback->loop=false;playback->publish(make_unique<Renderer>(d.song,48000));playback->send({Action::play});
+  float err=0;Buffer test(2,137);for(int pos=0;pos<140000;pos+=137){
+   playback->process(nullptr,0,test.getArrayOfWritePointers(),2,137);
+   for(int i=0;i<137;++i)if(pos+i>=lag)for(int ch=0;ch<2;++ch)err=std::max(err,std::abs(decoded->b.getSample(ch,pos+i-lag)-test.getSample(ch,i)));
+  }
+  ok(err<.000003f,"Decoded bounce vs 137-frame stream, max error "+number(err,9)+" lag "+String(lag));
+  for(int i=0;i<15;++i){playback->publish(make_unique<Renderer>(d.song,48000));playback->process(nullptr,0,nullptr,0,128);playback->collect();}
+  ok(playback->running&&playback->beat>0,"15 graph exchanges while playing");
+  log.appendText(String(total)+" assertions passed\n");
+ }
+};
+inline int verifyStudio(const File& dir){
+ Checks test(dir);try{test.run();return test.total<30?3:0;}catch(const std::exception& e){test.log.appendText("FAIL "+String(e.what())+"\n");return 1;}
+}
+}
