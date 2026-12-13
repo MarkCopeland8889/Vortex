@@ -119,10 +119,40 @@ inline void Studio::addTrack(int type){
  edit("Added "+sounds[type],[&](Song& s){auto& t=s.add(type,title);t.instrument=instrumentId;id=t.id;});
  select(id);ensureTrack();dock=type==group?effects:type==wave?detail:instrument;
 }
+inline void Studio::routing(int id){
+ auto* t=song.track(id);if(!t)return;
+ StringArray actions{"Trim     "+number(t->trim)+" dB",t->polarity?"Polarity     inverted":"Polarity     normal"};
+ if(t->sound!=group){
+  actions.add(t->sendBus?"Send to     "+song.track(t->sendBus)->name:"Add send to group...");
+  if(t->sendBus){actions.add("Send gain     "+number(t->sendDb)+" dB");actions.add("Send pan     "+number(t->sendPan*100,0));actions.add(t->preSend?"Tap     pre-fader":"Tap     post-fader");}
+  else {actions.add("-");actions.add("-");actions.add("-");}
+  actions.add(t->ghost?"Restore main output":"Use as silent key only");
+  if(t->side)actions.add(t->postKey?"Key     post-fader":"Key     pre-fader");
+ }
+ int op=menu(actions);if(op<0)return;
+ int target=0;float v=0;bool makeBus=false;
+ if(op==2){
+  vector<int> ids{0};StringArray opts{"Off"};
+  for(auto& z:song.tracks)if(z.sound==group&&z.id!=t->parent){opts.add(z.name);ids.push_back(z.id);}
+  opts.add("Create a return group");
+  int k=menu(opts);if(k<0)return;makeBus=k==ids.size();if(!makeBus)target=ids[k];
+ }
+ if(op==0||op==3||op==4){
+  String value=input(op==0?"Trim in dB":op==3?"Send gain in dB":"Send pan -100 to 100",number(op==0?t->trim:op==3?t->sendDb:t->sendPan*100));
+  if(value.isEmpty())return;v=value.getFloatValue();
+ }
+ edit("Channel routing",[&](Song& s){
+  if(makeBus){auto& g=s.add(group,"FX return");g.db=0;target=g.id;}
+  auto& ch=*s.track(id);if(op==0)ch.trim=v;if(op==1)ch.polarity=!ch.polarity;
+  if(op==2)ch.sendBus=target;if(op==3)ch.sendDb=v;if(op==4)ch.sendPan=v/100;
+  if(op==5)ch.preSend=!ch.preSend;if(op==6)ch.ghost=!ch.ghost;if(op==7)ch.postKey=!ch.postKey;
+ });
+}
 inline void Studio::trackMenu(){
  if(!tr())return;
- int choice=menu({"Rename","Track color","Duplicate track","Move up","Move down","Route to group...","-","Insert effect","Volume automation","Clear automation","-","Delete track"});
+ int choice=menu({"Rename","Track color","Duplicate track","Move up","Move down","Route to group...","-","Insert effect","Volume automation","Clear automation","-","Delete track","-","Channel routing and sends..."});
  if(choice<0)return;
+ if(choice==13){routing(selected);return;}
  if(choice==7){insertFX();return;}if(choice==8){automation=!automation;return;}
  auto label=tr()->name;int choice2=-1;
  if(choice==0){label=input("Track name",label);if(label.isEmpty())return;}
@@ -142,7 +172,7 @@ inline void Studio::trackMenu(){
   if(choice==5)t->parent=choice2;
   if(choice==9)t->curve.clear();
   if(choice==11){
-   for(auto& child:s.tracks){if(child.side==selected)child.side=0;if(child.parent==selected)child.parent=t->parent;}
+   for(auto& child:s.tracks){if(child.side==selected)child.side=0;if(child.sendBus==selected)child.sendBus=0;if(child.parent==selected)child.parent=t->parent;}
    s.tracks.erase(s.tracks.begin()+i);
   }
  });
@@ -226,7 +256,7 @@ inline void Studio::clipMenu(){
  if(i==8){
   auto dir=dataRoot().getChildFile("Library").getChildFile(song.uid);dir.createDirectory();
   auto f=dir.getNonexistentChildFile(File::createLegalFileName(region()->name),region()->audio?".wav":".mid");
-  Song s=song;s.tracks={*tr()};auto& t=s.tracks.front();t.clips={*region()};t.clips[0].at=0;t.side=t.parent=0;t.mute=t.ghost=false;t.inserts.clear();s.inserts.clear();s.limit=false;s.master=t.db=0;t.pan=0;t.curve.clear();
+  Song s=song;s.tracks={*tr()};auto& t=s.tracks.front();t.clips={*region()};t.clips[0].at=0;t.side=t.parent=t.sendBus=0;t.trim=0;t.polarity=false;t.mute=t.ghost=false;t.inserts.clear();s.inserts.clear();s.limit=false;s.master=t.db=0;t.pan=0;t.curve.clear();
   if(region()->audio){auto r=make_unique<Renderer>(s,engine.hz.load(),catalog,true);bounce(*r,f,s.length()<region()->len?s.length():region()->len,0);}
   else writeMidi(s,f);refreshFiles();say("Saved "+f.getFileName()+" in Library");
  }

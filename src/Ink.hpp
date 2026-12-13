@@ -15,6 +15,7 @@ inline void stroke(Graphics& g,Box b,RGB c,float r=0,float width=1){
 }
 inline void label(Graphics& g,Box b,const String& text,float size=14,RGB c=white,bool bold=false,int align=Justification::centredLeft,bool mono=false){
  if(b.getWidth()<3||b.getHeight()<2)return;
+ if(!mono&&size<20)size*=1.11f;
  g.setColour(c);g.setFont(FontOptions(mono?"Consolas":"Segoe UI",size,bold?Font::bold:Font::plain));
  g.drawText(text,b,align,true);
 }

@@ -230,6 +230,7 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
  void fileMenu();
  void addTrack(int type=-1);
  void trackMenu();
+ void routing(int);
  void clipMenu();
  void changeKey();
  void blankRegion(double);

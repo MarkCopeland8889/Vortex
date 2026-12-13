@@ -39,6 +39,12 @@ public:
      {auto stream=tmp.getFile().createOutputStream();require(stream&&PNGImageFormat{}.writeImageToStream(image,*stream),"Preview failed");}
      require(tmp.overwriteTargetFileWithTemporary(),"Preview failed to commit");
     };
+    for(int size:{16,24,32,48,64,128,256}){
+     Image avatar(Image::ARGB,size,size,true);{Graphics g(avatar);box(g,avatar.getBounds(),back,size*.22f);mark(g,avatar.getBounds().reduced(size/16));}
+     TemporaryFile tmp(dir.getChildFile("mark"+String(size)+".png"));
+     {auto stream=tmp.getFile().createOutputStream();require(stream&&PNGImageFormat{}.writeImageToStream(avatar,*stream),"Icon failed");}
+     require(tmp.overwriteTargetFileWithTemporary(),"Icon write failed");
+    }
     capture("Start");app->make(0);capture("Arrange");app->dock=Studio::instrument;capture("Synth");app->dock=Studio::mixer;capture("Mixer");
     app->setSize(1024,650);app->showFiles=true;app->dock=Studio::instrument;capture("Small");app->dock=Studio::effects;app->masterSelected=true;capture("Master");quit();return;
    }

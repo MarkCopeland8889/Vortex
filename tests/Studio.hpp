@@ -99,6 +99,38 @@ struct Checks {
    s.tracks.front().db=-7;voice->publish(make_unique<Renderer>(s,48000));voice->process(nullptr,0,nullptr,0,512);
    ok(voice->newest->peakL>.001,"No lost held voice after fader edit");
   }
+  {
+   Song s;s.limit=false;s.master=0;auto& t=s.add(keys);t.db=0;s.note(s.region(t,0,4,"Pulse"),60,0,3);
+   auto& g=s.add(group);g.db=0;s.tracks[0].sendBus=g.id;s.tracks[0].sendDb=0;
+   auto loud=[&](){
+    auto r=make_unique<Renderer>(s,48000);float level=0;
+    for(int i=0;i<12;++i){r->render(i*256,256,true);level=std::max(level,r->mix.getMagnitude(0,256));}return level;
+   };
+   auto both=loud();s.tracks[1].mute=true;auto dry=loud();
+   ok(dry>.01&&std::abs(both-dry*2)<.00001,"Send and direct path sum once each");
+   s.tracks[1].mute=false;s.tracks[1].solo=true;ok(std::abs(loud()-dry)<.00001,"Soloed return keeps source without direct output");
+   s.tracks[0].db=-72;ok(loud()==0,"Post fader send follows gain");
+   s.tracks[0].preSend=true;ok(std::abs(loud()-dry)<.00001,"Pre fader send remains audible");
+   s.tracks[0].db=0;s.tracks[1].solo=false;s.tracks[1].polarity=true;ok(loud()<.000001,"Inverted unity return nulls precisely");
+   s.tracks[0].sendBus=0;s.tracks[0].parent=s.tracks[1].id;s.tracks[1].mute=true;ok(loud()==0,"Muted processing folder mutes members");
+  }
+  {
+   int passes=0;auto path=dir.getChildFile("effect-recall.vtxsong");
+   for(auto& item:bank){
+    Song s;auto& t=s.add(lead);s.note(s.region(t,0,4,"Pluck"),57,0,.5);
+    auto p=create(item.name,{},48000,true,{});if(p->count()>0)p->write(0,.46f);
+    auto state=p->state();t.inserts.push_back({item.name,state,false,s.next++});
+    SessionIO::write(path,s);auto reopened=SessionIO::read(path);
+    auto r=make_unique<Renderer>(reopened,48000,Catalog{},true);auto& proc=*r->strips[0]->fx.fx[0];
+    require(p->count()==proc.count(),"Parameter count changed");
+    for(int i=0;i<p->count();++i)require(std::abs(p->read(i)-proc.read(i))<.00001f,"Parameter mismatch "+String(item.name));
+    for(int j=0;j<10;++j){r->render(j*256,256,true);auto& buf=r->strips[0]->post;
+     for(int ch=0;ch<2;++ch)for(int k=0;k<256;++k)require(std::isfinite(buf.getSample(ch,k)),"Nonfinite "+String(item.name));
+    }
+    ++passes;
+   }
+   ok(passes==100,"100 effects independently restored and run through the song renderer");
+  }
   auto rendered=dir.getChildFile("Violet Hours.wav");
   auto render=make_unique<Renderer>(restored,48000,Catalog{},true);int lag=render->lag;
   bounce(*render,rendered,restored.length());auto decoded=readSound(rendered);

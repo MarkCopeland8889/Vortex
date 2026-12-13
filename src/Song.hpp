@@ -72,7 +72,8 @@ inline const uint32 palette[]={0xffad96ff,0xff52ccba,0xff669ff0,0xfff6ae65,0xffe
 struct Track {
  Id id=0;String name;int colour=0,sound=keys,parent=0;
  float db=-5,pan=0,tone=.65f,attack=.008f,release=.32f,detune=.09f,blend=.25f,sub=.15f;
- bool mute=false,solo=false,ghost=false;
+ bool mute=false,solo=false,ghost=false,polarity=false,postKey=false,preSend=false;
+ float trim=0,sendDb=-12,sendPan=0;int sendBus=0;
  int side=0;float keyGain=17,relMs=120;
  shared_ptr<Audio> sample;int root=60;
  vector<Region> clips; vector<Fx> inserts;vector<Point> curve;
@@ -142,6 +143,8 @@ inline void Song::validate()const{
   require(t.name.isNotEmpty()&&t.name.length()<=128&&t.colour>=0&&t.colour<10&&t.sound>=keys&&t.sound<=group&&t.root>=0&&t.root<=127&&
    (t.sound!=external||pluginKey(t.instrument))&&t.voiceState.length()<=8000000,"Invalid track");
   require(finite(t.db,-72,12)&&finite(t.pan,-1,1)&&finite(t.tone,0,1)&&finite(t.attack,0,4)&&finite(t.release,0,8)&&finite(t.detune,0,2)&&finite(t.blend,0,1)&&finite(t.sub,0,1)&&finite(t.keyGain,0,36)&&finite(t.relMs,1,2000),"Invalid channel setting");
+  require(finite(t.trim,-24,24)&&finite(t.sendDb,-72,12)&&finite(t.sendPan,-1,1),"Invalid channel trim or send");
+  if(t.sendBus)require(t.sound!=group&&index(t.sendBus)>=0&&tracks[index(t.sendBus)].sound==group&&t.parent!=t.sendBus,"Choose a separate group as the return");
   if(t.side)require(index(t.side)>=0&&t.id!=t.side&&tracks[index(t.side)].sound!=group&&t.sound!=group,"Invalid key source");
   int p=t.parent;for(int depth=0;p;++depth){
    int i=index(p);require(i>=0&&tracks[i].sound==group&&depth<8&&p!=t.id,"Invalid or cyclic group");p=tracks[i].parent;

@@ -35,7 +35,7 @@ inline int verifyInterface(File dir){
   mouse(88,170);pump();check(!ui.song.tracks.front().mute,"Unmute");
   key('X');redraw();check(ui.dock==Studio::mixer,"Dedicated mixer via X");
   int low=ui.height-26;
-  mouse(62,low-132,0,36);pump();check(ui.song.tracks[0].db<-5,"Drag channel fader");
+  mouse(79,low-100,0,26);pump();check(ui.song.tracks[0].db<-5,"Drag channel fader");
   mouse(ui.edgeX-70,ui.rowsBottom+103);check(ui.dock==Studio::effects&&ui.masterSelected,"Open Granite on master");
   mouse(335,ui.rowsBottom+60);pump();check(!ui.song.limit,"Bypass Granite");
   key('Z',true);pump();check(ui.song.limit,"Undo limiter bypass");

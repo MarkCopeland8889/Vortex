@@ -152,7 +152,7 @@ inline void Studio::drawSynth(Graphics& g,Box b){
  }
 }
 inline void Studio::drawMixer(Graphics& g,Box b){
- int w=std::clamp((edgeX-130)/std::max(1,(int)song.tracks.size()),109,148);
+ int w=std::clamp((edgeX-130)/std::max(1,(int)song.tracks.size()),109,181);
  int maxScroll=std::max(0,w*(int)song.tracks.size()-edgeX+130);mixX=std::clamp(mixX,0,maxScroll);
  int y=b.getY(),low=b.getBottom();
  for(int i=0;i<=(int)song.tracks.size();++i){
@@ -163,7 +163,7 @@ inline void Studio::drawMixer(Graphics& g,Box b){
   Graphics::ScopedSaveState sc(g);g.reduceClipRegion(clip);
   box(g,r,active?RGB(0xff30313e):out?RGB(0xff252f32):panel);rule(g,x,y,sw-1,3,color);
   center(g,{x+6,y+4,sw-12,23},out?"Master":t->name,14,color,true);
-  bind(clip,out?"Master inserts":"Select track",[=,this]{if(out){masterSelected=true;fxIndex=0;}else{select(id);if(right)trackMenu();}});
+  bind(clip,out?"Master inserts":"Select track",[=,this]{if(out){masterSelected=true;fxIndex=0;}else{select(id);if(right)routing(id);}});
   auto btn=[&](int dx,int top,int wide,String tag,Fn action,bool on=false,RGB tint=violet){
    Box a{x+dx,top,wide,21};box(g,a,on?tint:a.contains(mouse)?edge:rail,4);center(g,a.reduced(2,0),tag,12.5,on?back:white,true);bind(a.getIntersection(clip),tag,action);
   };
@@ -184,7 +184,11 @@ inline void Studio::drawMixer(Graphics& g,Box b){
   auto* rr=engine.newest;auto* st=out?nullptr:rr->strip(id);if(!out&&!st)continue;
   float db=out?rr->volume.load():st->db.load();
   int end=low-52,top=y+89;int mid=x+sw/2;
-  if(end-top>80&&!out){
+  if(!out&&end-top>92){
+   btn(8,y+81,sw-16,t->sendBus?"Send   "+song.track(t->sendBus)->name:"Routing",[this,id]{routing(id);},t->sendBus!=0,color);
+   top+=25;
+  }
+  if(end-top>58&&!out){
    auto pan=st->pan.load();Box area{x+14,top-9,sw-28,20};int mx=mid+roundToInt(pan*(sw-34)*.5f);
    rule(g,x+17,top,sw-34,2,edge);rule(g,mid,top-4,1,10,quiet);dot(g,mx,top+1,4,color);
    bind(area.getIntersection(clip),"Pan   /   Double-click to center",[=,this]{
@@ -197,6 +201,12 @@ inline void Studio::drawMixer(Graphics& g,Box b){
   float rpeak=out?rr->peakR.load():l;
   float gr=out?rr->reduction.load():st->reduction.load();
   int mh=std::max(10,end-top);
+  if(sw>=128&&mh>=45){
+   int tx=mid-58;
+   label(g,{tx,top-7,23,15},"+12",11,dim,false,Justification::centredRight,true);
+   if(mh>74)label(g,{tx,top+mh/2-7,23,15},"-51",11,dim,false,Justification::centredRight,true);
+   label(g,{tx,end-8,23,15},"-72",11,dim,false,Justification::centredRight,true);
+  }
   meter(g,{mid+13,top,5,mh},l,true);meter(g,{mid+20,top,5,mh},rpeak,true);
   if(gr>0)box(g,{mid+29,top,3,roundToInt(mh*std::min(gr/24.f,1.f))},sun);
   auto dbY=[=](float d){return top+roundToInt((1-std::sqrt(std::clamp((d+72)/84.f,0.f,1.f)))*mh);};

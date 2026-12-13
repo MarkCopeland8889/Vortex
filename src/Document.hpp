@@ -43,6 +43,10 @@ struct SessionIO {
   seq(root,"strip",s.tracks,[&](XmlElement& z,Track& t){
    FIELD(z,t,id);FIELD(z,t,name);FIELD(z,t,sound);FIELD(z,t,colour);FIELD(z,t,parent);FIELD(z,t,db);FIELD(z,t,pan);
    FIELD(z,t,mute);FIELD(z,t,solo);FIELD(z,t,ghost);FIELD(z,t,side);FIELD(z,t,keyGain);FIELD(z,t,relMs);
+   if(!loading||z.hasAttribute("sendBus")){
+    FIELD(z,t,sendBus);FIELD(z,t,sendDb);FIELD(z,t,sendPan);FIELD(z,t,preSend);
+    FIELD(z,t,postKey);FIELD(z,t,trim);FIELD(z,t,polarity);
+   }
    FIELD(z,t,tone);FIELD(z,t,attack);FIELD(z,t,release);FIELD(z,t,detune);FIELD(z,t,blend);FIELD(z,t,sub);
    FIELD(z,t,root);FIELD(z,t,instrument);FIELD(z,t,voiceState);audio(z,t.sample);chain(z,t.inserts);
    seq(z,"point",t.curve,[&](XmlElement& p,Point& v){FIELD(p,v,at);FIELD(p,v,db);});

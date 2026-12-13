@@ -200,7 +200,7 @@ struct Transport final:AudioIODeviceCallback,MidiInputCallback {
     if(take.audio){
      const Buffer* tap=nullptr;
      if(take.tap<0)tap=&live->mix;
-     else if(take.tap>0)if(auto* r=live->strip(take.tap))tap=take.pre?&r->bus:&r->post;
+     else if(take.tap>0)if(auto* r=live->strip(take.tap))tap=take.pre?&r->pre:&r->post;
      for(int ch=0;ch<2;++ch){
       if(tap)take.sound.copyFrom(ch,(int)take.used,*tap,ch,0,n);
       else if(!take.tap&&inputs>0&&in[std::min(ch,inputs-1)])take.sound.copyFrom(ch,(int)take.used,in[std::min(ch,inputs-1)]+base,n);

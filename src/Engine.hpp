@@ -25,20 +25,20 @@ struct Chain {
 };
 struct Strip {
  const Track& t;
- Buffer bus{2,block},post{2,block};
+ Buffer bus{2,block},post{2,block},pre{2,block};
  MidiBuffer midi;Synth synth;
  Chain fx;
  unique_ptr<Processor> instrument;
  unique_ptr<granite::Engine> duck;
  Align before,after;
  vector<Event> events;
- int depth=0,keyIndex=-1,parent=-1;
- bool audible=true;
+ int depth=0,keyIndex=-1,parent=-1,sendIdx=-1;
+ bool audible=true,direct=true;
  std::atomic<float> peak{0},reduction{0},db,pan;
  explicit Strip(const Track& track):t(track),db(t.db),pan(t.pan){midi.ensureSize(65536);}
  void reset(){synth={};before.clear();after.clear();if(duck)duck->reset();}
  void prepare(const Song& s,double rate,bool offline,const Catalog& trusted){
-  parent=s.index(t.parent);keyIndex=s.index(t.side);
+  parent=s.index(t.parent);sendIdx=s.index(t.sendBus);keyIndex=s.index(t.side);
   for(auto id=t.parent;id;id=s.tracks[s.index(id)].parent)++depth;
   if(t.sound==external)instrument=create(t.instrument,t.voiceState,rate,offline,trusted);
   fx.prepare(t.inserts,rate,offline,trusted);
@@ -79,16 +79,25 @@ struct Strip {
    }
   }
   if(instrument)instrument->process(bus,midi,n,clock);else synth.render(t,bus,rate,offset,n);
-  midi.clear();fx.run(bus,midi,n,clock);before.run(bus,n);
+  midi.clear();bus.applyGain(0,n,toGain(t.trim)*(t.polarity?-1.f:1.f));
+  fx.run(bus,midi,n,clock);before.run(bus,n);
  }
- void finish(const Buffer* key,double ppq,double spb,int n){
+ void finish(const Strip* key,double ppq,double spb,int n){
   if(key&&duck){
    float gain=toGain(t.keyGain);
-   for(int ch=0;ch<2;++ch)post.copyFrom(ch,0,key->getReadPointer(ch),n,gain);
+   for(int ch=0;ch<2;++ch){
+    auto* samples=key->bus.getReadPointer(ch);post.copyFrom(ch,0,samples,n,gain);
+    if(t.postKey){
+     float pan=key->pan.load();auto balance=std::sqrt(1-std::max(0.f,ch?-pan:pan));auto sourceDb=key->db.load();
+     float first=toGain(sourceDb+automationAt(key->t.curve,ppq)),last=toGain(sourceDb+automationAt(key->t.curve,ppq+n/spb));
+     post.applyGainRamp(ch,0,n,balance*first,balance*last);
+    }
+   }
    duck->process(bus.getReadPointer(0),bus.getReadPointer(1),post.getWritePointer(0),post.getWritePointer(1),n,post.getReadPointer(0),post.getReadPointer(1));
    reduction.store(duck->meterGr());
   }else for(int ch=0;ch<2;++ch)post.copyFrom(ch,0,bus,ch,0,n);
   after.run(post,n);
+  for(int ch=0;ch<2;++ch)pre.copyFrom(ch,0,post,ch,0,n);
   float vol=db.load(),p=pan.load();
   float a=toGain(vol+automationAt(t.curve,ppq)),b=toGain(vol+automationAt(t.curve,ppq+n/spb));
   for(int ch=0;ch<2;++ch){
@@ -114,6 +123,8 @@ struct Renderer {
    maxInsert=std::max(maxInsert,r->fx.latency);if(r->duck)maxDuck=std::max(maxDuck,(int)r->duck->latency());
    bool solo=t.solo;
    for(auto p=r->parent;p>=0;p=s.index(s.tracks[p].parent))solo|=s.tracks[p].solo;
+   r->direct=!anySolo||solo||t.sound==group;
+   if(r->sendIdx>=0)solo|=s.tracks[r->sendIdx].solo;
    r->audible=!t.mute&&!t.ghost&&(!anySolo||solo||t.sound==group);
    strips.push_back(std::move(r));
   }
@@ -168,12 +179,21 @@ struct Renderer {
   }
   auto route=[&](Strip& r){
    auto* dest=r.parent<0?&sum:&strips[r.parent]->bus;
-   if(r.audible)for(int ch=0;ch<2;++ch)dest->addFrom(ch,0,r.post,ch,0,n);
+   if(!r.audible)return;
+   if(r.direct)for(int ch=0;ch<2;++ch)dest->addFrom(ch,0,r.post,ch,0,n);
+   if(r.sendIdx>=0){
+    auto& returnBus=strips[r.sendIdx]->bus;auto& tap=r.t.preSend?r.pre:r.post;
+    for(int ch=0;ch<2;++ch){
+     float bal=std::sqrt(1-std::max(0.f,ch?-r.t.sendPan:r.t.sendPan));
+     returnBus.addFrom(ch,0,tap,ch,0,n,toGain(r.t.sendDb)*bal);
+    }
+   }
   };
   for(auto& r:strips)if(r->t.sound!=group){
-   r->finish(r->keyIndex<0?nullptr:&strips[r->keyIndex]->bus,ppq,spb,n);route(*r);
+   r->finish(r->keyIndex<0?nullptr:strips[r->keyIndex].get(),ppq,spb,n);route(*r);
   }
   for(int d=deepest;d>=0;--d)for(auto& r:strips)if(r->t.sound==group&&r->depth==d){
+   r->bus.applyGain(0,n,toGain(r->t.trim)*(r->t.polarity?-1.f:1.f));
    r->fx.run(r->bus,r->midi,n,clock);r->finish(nullptr,ppq,spb,n);route(*r);
   }
   master.run(sum,scratch,n,clock);sum.applyGain(0,n,toGain(volume.load()));

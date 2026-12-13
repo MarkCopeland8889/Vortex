@@ -1,5 +1,5 @@
 #pragma once
-#include "../src/Plugins.hpp"
+#include "../src/Song.hpp"
 namespace va {
 inline int verifyPlugins(File folder,String mode,File ext={}){
  if(mode!="bank"&&mode!="native")return 2;
@@ -11,7 +11,7 @@ inline int verifyPlugins(File folder,String mode,File ext={}){
   try {
    unique_ptr<Processor> p;
    if(mode=="native")p=make_unique<Native>(name,48000,"",true);
-   else p=make_unique<Legacy>(bankPath().getChildFile(name+"64.dll"),48000,false);
+   else p=make_unique<Legacy>(effectFile(name),48000,false);
    if(name=="BitDualPan"||name=="PurestGain")p->write(0,.36f);
    ClockInfo clock;Buffer b(2,block);MidiBuffer events;
    double sum=0,diff=0;
@@ -35,14 +35,14 @@ inline int verifyPlugins(File folder,String mode,File ext={}){
     p->write(0,prev<0.5?.75f:.25f);
     p->write(0,prev);
     if(mode=="bank"){
-     Legacy restored(bankPath().getChildFile(name+"64.dll"),48000,false,raw);
+     Legacy restored(effectFile(name),48000,false,raw);
      for(int i=0;i<p->count();++i)require(std::abs(restored.read(i)-p->read(i))<.0001f,"state restore failed "+String(i));
     }
    }
    p.reset();report.appendText(r+"\n");++good;
   } catch(const std::exception& e){report.appendText("FAIL "+name.substring(0,90)+" "+e.what()+"\n");}
  };
- if(mode=="bank")for(auto n:bankNames())test(n);
+ if(mode=="bank")for(auto& item:bank)test(item.name);
  if(mode=="native"){
   auto xml=folder.getChildFile("probe.xml");if(probe(ext,xml))return 4;
   auto doc=parseXML(xml);for(auto* c:doc->getChildIterator())test(c->toString());
