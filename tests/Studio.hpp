@@ -28,6 +28,8 @@ struct Checks {
    clip.notes[0].at=-100001;reject([&]{loaded.validate();},"Reject out-of-range note data even with overhang enabled");
   }
   {
+   ok(harmony(60,0,false,4,0,false,true)==vector<int>{60,64,67,72},"Triad with upper octave doubles the major root");
+   ok(harmony(62,0,false,4,0,false,true)==vector<int>{62,65,69,74},"Upper octave follows the played minor chord root");
    auto spread=harmony(48,0,false,4,3,false);auto regular=harmony(48,0,false,4,0);
    ok(spread.front()==48&&spread.back()>regular.back()&&harmony(48,0,false,4,1,true).front()==52,"Anchored spread and true inversion");
    ok(harmony(36,0,false,13,9,false).size()==13,"Ten-row pad supports thirteen distinct pitches");

@@ -308,7 +308,8 @@ inline void Studio::clipMenu(){
 inline void Studio::press(int key){
  if(!tr()||!tr()->midi()||key<0||key>127||held.count(key))return;
  liveDest=selected;
- auto pitches=chord==1||tr()->sound==kit?vector<int>{key}:harmony(key,song.key,song.minor,chord,inversion,inversions);
+ auto shape=voicings[voicing];
+ auto pitches=shape.voices==1||tr()->sound==kit?vector<int>{key}:harmony(key,song.key,song.minor,shape.voices,inversion,inversions,shape.doubleRoot);
  for(int n:pitches){
   bool duplicate=false;for(auto& [k,old]:held)duplicate|=std::find(old.begin(),old.end(),n)!=old.end();
   if(!duplicate){

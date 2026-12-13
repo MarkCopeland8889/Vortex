@@ -42,7 +42,7 @@ inline int verifyInterface(File dir){
   mouse(101,153+Studio::masterH);key('K');key('S');pump(512);
   check(ui.typing&&ui.engine.lit[62],"S plays D in keyboard focus");
   key(KeyPress::escapeKey);pump();check(!ui.engine.lit[62]&&!ui.typing,"Escape releases held notes");
-  ui.engine.go(0);pump();ui.chord=4;key('R');pump();check(ui.recordRequest&&ui.engine.count==4,"R arms one recording with lead-in");
+  ui.engine.go(0);pump();ui.voicing=3;key('R');pump();check(ui.recordRequest&&ui.engine.count==4,"R arms one recording with lead-in");
   pump((int)ui.song.frame(ui.song.bar(),48000)-128);ui.press(62);pump(12000);ui.release(62);pump();key(KeyPress::spaceKey);pump();
   check(!ui.recordRequest&&ui.region()&&ui.region()->notes.size()==4,"Commit four generated notes once");
   int track=ui.selected;size_t n=ui.tr()->clips.size();key('Z',true);pump();check(ui.song.track(track)->clips.size()==n-1,"One undo removes complete take");
@@ -116,8 +116,20 @@ inline int verifyInterface(File dir){
   mouse(320,py);pump();check(std::abs(ui.region()->notes[2].at-.5*old)<1.e-6&&ui.region()->notes[1].at==unmoved,"Partial quantization only moves selected notes");
   auto pitch=ui.region()->notes[1].pitch;ui.transpose(3,true);pump();check(ui.region()->notes[1].pitch==pitch+3,"Transpose all across a smaller selection");
   ui.dock=Studio::instrument;ui.gridSize=10;ui.inversions=false;redraw();
-  auto pad=boxFor("Voicing /");mouse(pad.x-97,pad.y+36);pump();check(ui.chord==4&&ui.inversion==0,"Voicing starts on a four-note chord");
-  mouse(pad.x+94,pad.y-36);pump();check(ui.inversion==9&&ui.chord>=12&&ui.held.empty(),"Ten-column voicing and release");
+  Box pad;for(auto& hit:ui.hits)if(hit.tip.startsWith("Voicing /"))pad=hit.area;
+  require(!pad.isEmpty(),"Missing voicing pad");
+  auto playRow=[&](int row){
+   mouse(pad.getX()+3,pad.getBottom()-1-(2*row+1)*pad.getHeight()/(2*ui.gridSize));pump();
+   ui.press(60);auto result=ui.held.at(60);ui.release(60);pump();return result;
+  };
+  ui.song.key=0;ui.song.minor=false;
+  check(playRow(0)==vector<int>{60,64,67}&&ui.inversion==0,"First pad row plays the triad");
+  check(playRow(1)==vector<int>{60,64,67,72},"Second row doubles the root one octave up");
+  check(playRow(2)==vector<int>{60,64,67,71},"Third row plays the seventh");
+  check(playRow(3)==vector<int>{60,64,67,71,74},"Ninth follows seventh");
+  mouse(pad.getRight()-3,pad.getY()+1);pump();check(ui.inversion==9&&ui.voicing==10&&ui.held.empty(),"Ten-column voicing and release");
+  ui.gridSize=Studio::maxRows;redraw();
+  check(playRow(11).size()==13,"Expanded pad retains the 13-voice chord");
   Song dragSong;dragSong.bpm=120;dragSong.setSection({1,120,3,4});
   auto& dragTrack=dragSong.add(keys,"Drag test");auto& clip=dragSong.region(dragTrack,.125,12,"Offset region");
   dragSong.note(clip,60,2.2,.75);dragSong.note(clip,65,2.282,.5);

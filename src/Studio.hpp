@@ -107,7 +107,15 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
  void drawPads(Graphics&,Box);
  void chooseSound();
  void pickBank(bool add);
- int octave=4,chord=1,inversion=0,arp=0;
+ struct Voicing {const char* label;int voices;bool doubleRoot=false;};
+ // The menu and pad share an order. The two four-voice rows sound different.
+ static constexpr Voicing voicings[]={
+  {"Single note",1,false},{"Triad",3,false},{"1-3-5-1",4,true},{"Seventh",4,false},
+  {"Ninth",5,false},{"Eleventh",6,false},{"Thirteenth",7,false},{"8 voices",8,false},
+  {"9 voices",9,false},{"10 voices",10,false},{"11 voices",11,false},{"12 voices",12,false},{"13 voices",13,false}
+ };
+ static constexpr int maxRows=int(std::size(voicings))-1;
+ int octave=4,voicing=0,inversion=0,arp=0;
  int liveDest=0;
  std::map<int,vector<int>> held;bool typing=false;
  bool safeMode=false;

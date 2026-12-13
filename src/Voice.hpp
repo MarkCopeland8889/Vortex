@@ -113,7 +113,7 @@ struct Synth {
   }
  }
 };
-inline vector<int> harmony(int root,int key,bool minor,int size,int inversion,bool rotate=true){
+inline vector<int> harmony(int root,int key,bool minor,int size,int inversion,bool rotate=true,bool doubleRoot=false){
  const int majorScale[]={0,2,4,5,7,9,11},minorScale[]={0,2,3,5,7,8,10};
  auto* scale=minor?minorScale:majorScale;
  int base=root-(root-key+120)%12;int d=0;
@@ -121,6 +121,7 @@ inline vector<int> harmony(int root,int key,bool minor,int size,int inversion,bo
  if(base+scale[d]!=root)return {root};
  vector<int> notes;
  for(int i=0;i<size;++i){
+  if(doubleRoot&&size==4&&i==3){notes.push_back(root+12);continue;}
   int j=d+2*i;notes.push_back(base+12*(j/7)+scale[j%7]);
  }
  // Each rightward step either raises the lowest voice, or opens the upper voices above a held bass.

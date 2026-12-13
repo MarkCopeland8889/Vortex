@@ -321,11 +321,10 @@ inline void Studio::drawSynth(Graphics& g,Box b){
  int hx=28+w;
  button(g,{hx,y,98,29},typing?"Typing on":"Typing off",[this]{releaseKeys();typing=!typing;},typing,mint);
  button(g,{hx+105,y,88,29},"Oct  "+String(octave),[this]{int i=menu({"0","1","2","3","4","5","6","7","8"},octave);if(i>=0){releaseKeys();octave=i;}});
- button(g,{hx+200,y,104,29},chord==1?"Single note":"Chord   "+String(chord),[this]{
-  StringArray menuItems{"Single note","Seventh (4 voices)","Ninth (5 voices)","Eleventh (6 voices)","Thirteenth (7 voices)"};
-  for(int k=8;k<=13;++k)menuItems.add(String(k)+" voices");
-  int i=menu(menuItems,chord==1?0:chord-3);if(i>=0){releaseKeys();chord=i?i+3:1;gridSize=std::max(gridSize,chord-3);}
- },chord>1);
+ button(g,{hx+200,y,104,29},voicings[voicing].label,[this]{
+  StringArray menuItems;for(auto shape:voicings)menuItems.add(shape.label);
+  int i=menu(menuItems,voicing);if(i>=0){releaseKeys();voicing=i;gridSize=std::max(gridSize,voicing);}
+ },voicing>0);
  button(g,{hx+311,y,100,29},arp?"Sync   1/"+String(arp):"Arp off",[this]{arpOptions();},arp!=0,mint,"Tempo-synced arpeggiator");
  if(t.sound<kick)button(g,{hx+419,y,std::min(138,edgeX-hx-425),29},StringArray{"Shape","Oscillators","Filter","Envelope"}[synthPage],[this]{int i=menu({"Shape","Oscillators","Filter","Envelope"},synthPage);if(i>=0)synthPage=i;});
  if(edgeX>hx+700)label(g,{hx+573,y,edgeX-hx-585,29},keyNames[song.key]+(song.minor?" minor":" major")+"   /   "+(inversions?"Inversion ":"Spread ")+String(inversion),14,quiet,true);
@@ -365,8 +364,8 @@ inline void Studio::drawSynth(Graphics& g,Box b){
  }
  int left=edgeX-219;
  button(g,{left,y,75,23},String(gridSize)+" x "+String(gridSize),[this]{
-  StringArray items;for(int i=4;i<=10;++i)items.add(String(i)+" x "+String(i));auto n=menu(items,gridSize-4);
-  if(n>=0){releaseKeys();gridSize=n+4;inversion=std::min(inversion,gridSize-1);chord=std::clamp(chord,4,gridSize+3);}
+  StringArray items;for(int i=4;i<=maxRows;++i)items.add(String(i)+" x "+String(i));auto n=menu(items,gridSize-4);
+  if(n>=0){releaseKeys();gridSize=n+4;inversion=std::min(inversion,gridSize-1);voicing=std::min(voicing,gridSize);}
  },false,violet,"Voicing grid size");
  button(g,{left+80,y,122,23},inversions?"Inversions on":"Inversions off",[this]{releaseKeys();inversions=!inversions;},inversions,mint,"Rotate chord tones or hold the bass and spread upper voices");
  Box padBox{left,y+28,202,std::max(21,ky-y-34)};box(g,padBox,rail,5);
@@ -376,18 +375,18 @@ inline void Studio::drawSynth(Graphics& g,Box b){
   rule(g,gx(float(i)),padBox.getY(),1,padBox.getHeight(),edge);
   rule(g,left,gy(float(i)),padBox.getWidth(),1,edge);
  }
- int column=std::clamp(inversion,0,gridSize-1),row=std::clamp(chord-4,0,gridSize-1);
- dot(g,gx(column+.5f),gy(row+.5f),std::clamp(padBox.getHeight()/(gridSize*2),3,7),chord>1?mint:dim);
- bind(padBox,"Voicing / Up adds notes, right opens the chord. Drag the divider up to enlarge.",[this,padBox]{
+ int column=std::clamp(inversion,0,gridSize-1),row=std::clamp(voicing-1,0,gridSize-1);
+ dot(g,gx(column+.5f),gy(row+.5f),std::clamp(padBox.getHeight()/(gridSize*2),3,7),voicing>0?mint:dim);
+ bind(padBox,"Voicing / Up selects triad, 1-3-5-1, seventh and extensions. Right opens the chord. Drag the divider up to enlarge.",[this,padBox]{
   auto set=[this,padBox]{
    inversion=std::clamp((mouse.x-padBox.getX())*gridSize/padBox.getWidth(),0,gridSize-1);
-   chord=4+std::clamp((padBox.getBottom()-mouse.y-1)*gridSize/padBox.getHeight(),0,gridSize-1);
-   say(String(chord)+" voices   /   "+(inversions?"Inversion ":"Spread ")+String(inversion));
+   voicing=1+std::clamp((padBox.getBottom()-mouse.y-1)*gridSize/padBox.getHeight(),0,gridSize-1);
+   say(String(voicings[voicing].label)+"   /   "+(inversions?"Inversion ":"Spread ")+String(inversion));
   };
   releaseKeys();set();press(48+song.key);
   drag=[this,set](int,int,bool end){
    if(end){releaseKeys();return;}
-   int prev=chord*16+inversion;set();if(prev!=chord*16+inversion){releaseKeys();press(48+song.key);}
+   int prev=voicing*16+inversion;set();if(prev!=voicing*16+inversion){releaseKeys();press(48+song.key);}
   };
  });
  int base=(octave+1)*12;int whites=std::min(35,(128-base)/12*7+5);

@@ -56,7 +56,7 @@ public:
     app->setSize(1024,650);app->showFiles=true;app->dock=Studio::instrument;capture("Small");app->dock=Studio::effects;app->masterSelected=true;capture("Master");
     app->showFiles=false;app->setSize(1366,768);app->make(2);capture("Pads");
     app->make(0);app->dock=Studio::instrument;app->synthPage=2;capture("Filter");
-    app->setSize(1450,960);app->bottom=400;app->chord=7;app->gridSize=10;app->inversion=3;app->arp=16;capture("Voicing");
+    app->setSize(1450,960);app->bottom=400;app->voicing=6;app->gridSize=10;app->inversion=3;app->arp=16;capture("Voicing");
     app->bottom=275;app->automation=true;
     app->edit("Example automation",[](Song& song){
      song.setSection({4,124,4,4});song.setSection({6,98,4,4});
