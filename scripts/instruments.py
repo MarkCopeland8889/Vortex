@@ -25,12 +25,26 @@ def put(where,name,src):
     if not p.is_relative_to(where.resolve()):raise ValueError(name)
     p.parent.mkdir(exist_ok=True,parents=True)
     with p.open('wb') as out:shutil.copyfileobj(src,out)
+if '--lsp' in sys.argv:
+    toolchain=root/'local/toolchain'
+    for name,where in (('php.zip',toolchain/'php'),('mingw.zip',toolchain)):
+        with zipfile.ZipFile(take(name)) as z:
+            for item in z.infolist():
+                if not item.is_dir():put(where,item.filename,z.open(item))
+    lsp=root/'third_party/lsp'
+    if not lsp.is_dir():
+        lsp.mkdir(parents=True)
+        subprocess.run(['tar.exe','-xzf',str(take('lsp.tar.gz')),'-C',str(lsp),'--strip-components=1'],check=True)
+    stage=plugins/'Linux Studio Plugins'
+    stage.mkdir(exist_ok=True,parents=True)
+    shutil.copyfile(take('winpthreads-LICENSE.txt'),stage/'winpthreads-LICENSE.txt')
+    sys.exit()
 for name in ('tsf.h','sfizz.h','sfizz_message.h','sfizz-license'):shutil.copyfile(take(name),third/name)
 with zipfile.ZipFile(take('sfizz.zip')) as z:
     for name in ('bin/Release/sfizz.dll','lib/Release/sfizz.lib'):put(third,Path(name).name,z.open(name))
+if '--deps' in sys.argv:sys.exit()
 shutil.copyfile(take("generaluser.sf2"),dest/'GeneralUser GS.sf2')
 shutil.copyfile(take('GeneralUser-LICENSE.txt'),dest/'GeneralUser-LICENSE.txt')
-if '--deps' in sys.argv:sys.exit()
 print('Preparing FluidR3',flush=True)
 subprocess.run(['tar.exe','-xf',str(take('fluid.deb')),'-C',str(vault),'data.tar.xz'],check=True)
 with tarfile.open(vault/'data.tar.xz','r|xz') as z:

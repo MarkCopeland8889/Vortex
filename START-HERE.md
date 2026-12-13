@@ -1,6 +1,24 @@
-# Vortex 0.2.1 for Windows x64
+# Vortex 0.3.0 for Windows x64
 
-Run Vortex.exe from the writable out/Vortex folder. Keep the entire folder together, including Airwindows and Notices. This is a personal preview. No installer or account is needed.
+Run Vortex.exe from the writable out/Vortex-0.3 folder. Keep the entire folder together, including Sounds, Processors, Airwindows, the two DLLs and Notices. This is a personal preview. No installer or account is needed.
+
+## Find the new controls
+
+- Press A or click Automation beside Tracks. The colored button under each track opens its parameter list. Choose Volume, Pan, a synth control, a channel parameter or an insert. Use Find a parameter for a long list. Shift + right-click an automatable insert slider to jump to its lane.
+- Click the lane to add a point. Drag to move it. Right-click a point to delete it. Read enables playback. Click the curve name to choose Linear, Step or Smooth, or to clear the current lane. All active curves play when hidden. Read automation controls the automated value during playback.
+- Master is the first row. Click FX for its inserts and Granite limiter. Master automation starts on Tempo. Changes apply at bar boundaries. Drag vertically to change a tempo or click the BPM value to type it. Choose Master volume, pan or an insert from the same picker.
+- Drag over the track numbers to select a range. Shift-click a header for a range or Ctrl-click to add or remove tracks. Drag the name of a selected track to reorder a group. Drag in empty arrangement space to select regions across tracks. Ctrl+D duplicates the selected regions. Delete removes the selected regions.
+- The arrangement and piano roll have independent magnets. A lit magnet snaps your next edit. Pick a resolution down to 1/128, including dotted and triplet choices. Existing notes and regions stay put until edited.
+- In the piano roll, wheel or pinch over the notes to zoom horizontally at the pointer. Shift-wheel pans. Scroll over the keys to move up and down. The Oct buttons position the view and change the playable keyboard. Transpose accepts signed semitone amounts for the whole region or selected notes.
+- Set quantization with the resolution beside Quantize. The percentage menu controls strength, swing, starts, ends and scope. Press Q to apply. This works with either magnet setting. Ctrl+Z reverses it.
+- In Instrument, the voicing pad starts at a seventh chord. Move up for more voices. Move right to open the upper voices over a fixed bass, or switch on Inversions to rotate voices. Pick a grid up to 10 x 10 and drag the panel divider up for more room. Arp off opens the song-synced rate, gate, order, octave and swing options. Single note is the default when playing a keyboard.
+- Drag a track's sidebar level or its mixer fader. Hold Shift before dragging for 0.01 dB per pixel. Right-click to type a level and double-click for unity. The mixer width menu offers Slim, Narrow and Wide.
+- Choose Library > Sound library, or Add track > Sound library. Find a sound searches the 938 entries. The current sound button in Instrument can replace a patch on the current track. Bass and percussion often use lower keys. Try C2 for drums. See Sound catalog.csv for available patches.
+- Choose Add track > VST3 instrument for Surge XT. In Inserts, use + Insert effect > Linux Studio Plugins (LSP) or Surge Synth Team. Scroll the parameter list, or choose Open native editor. The first plug-in or library load can pause the interface.
+
+Examples/Library.vtxsong plays the two SoundFonts, strings, brass and drums. Examples/Surge.vtxsong plays Surge XT through a compressor with a changing threshold. Each has a rendered WAV for comparison.
+
+Use Save As on older projects to keep a copy in their original format. Vortex 0.3 reads format 1 and saves format 2. The 0.2.1 version cannot open these new saves.
 
 ## Hear the demo
 
@@ -21,7 +39,7 @@ Use the menu beside the Vortex icon to return to Projects. Try Keys & voice, Bea
 - Double-click an empty instrument lane to add a region. In Piano roll, drag in empty space to draw, drag a note to move it or pull its right edge to resize. Shift-drag selects several notes. Right-click a note for velocity.
 - Click the ruler to seek. Right-click it for tempo, meter or a one-bar cycle. Right-click the Cycle button to set a range in beats from zero. Ctrl+wheel zooms the arrangement. Shift+wheel scrolls across it.
 - Right-click a track for naming, color, grouping and volume automation. Right-click a clip to rename it, transpose MIDI or save to the library. B opens the library. Ctrl+I imports audio or MIDI.
-- S splits at the cursor. Q quantizes notes to the grid. Ctrl+D duplicates. Ctrl+C, Ctrl+X and Ctrl+V work within the editor. Delete removes the selection. Ctrl+Z undoes and Ctrl+Y redoes.
+- S splits at the cursor. Q applies the chosen quantize settings. Ctrl+D duplicates. Ctrl+C, Ctrl+X and Ctrl+V work within the editor. Delete removes the selection. Ctrl+Z undoes and Ctrl+Y redoes.
 
 ## Record a part
 

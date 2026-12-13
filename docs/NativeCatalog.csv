@@ -1,0 +1,201 @@
+﻿Provider,Class,Version,Category,Plugin type,File
+LSP VST3,A/B Tester x2 Mono,1.0.28,Fx|Tools|Mono,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,A/B Tester x2 Stereo,1.0.28,Fx|Tools|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,A/B Tester x4 Mono,1.0.28,Fx|Tools|Mono,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,A/B Tester x4 Stereo,1.0.28,Fx|Tools|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,A/B Tester x8 Mono,1.0.28,Fx|Tools|Mono,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,A/B Tester x8 Stereo,1.0.28,Fx|Tools|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Artistic Delay Mono,1.0.37,Fx|Delay|Mono,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Artistic Delay Stereo,1.0.37,Fx|Delay|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Autogain Mono,1.0.22,Fx|Dynamics|Mono,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Autogain Stereo,1.0.22,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Beat Breather Mono,1.0.25,Fx|Dynamics|Mono,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Beat Breather Stereo,1.0.25,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Chorus Mono,1.0.18,Fx|Modulation|Mono,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Chorus Stereo,1.0.18,Fx|Modulation|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Clipper Mono,1.0.20,Fx|Dynamics|Mono,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Clipper Stereo,1.0.20,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Compressor LeftRight,1.0.41,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Compressor MidSide,1.0.41,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Compressor Mono,1.0.41,Fx|Dynamics|Mono,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Compressor Stereo,1.0.41,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Crossover LeftRight x8,1.0.37,Fx|Tools|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Crossover MidSide x8,1.0.37,Fx|Tools|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Crossover Mono x8,1.0.37,Fx|Tools|Mono,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Crossover Stereo x8,1.0.37,Fx|Tools|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Deesser Mono,1.0.2,Fx|Dynamics|Mono,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Deesser Stereo,1.0.2,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Delay Compensator Mono,1.0.40,Fx|Delay|Mono,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Delay Compensator Stereo,1.0.40,Fx|Delay|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Delay Compensator x2 Stereo,1.0.40,Fx|Delay|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Dynamics Processor LeftRight,1.0.40,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Dynamics Processor MidSide,1.0.40,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Dynamics Processor Mono,1.0.40,Fx|Dynamics|Mono,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Dynamics Processor Stereo,1.0.40,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Expander LeftRight,1.0.40,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Expander MidSide,1.0.40,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Expander Mono,1.0.40,Fx|Dynamics|Mono,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Expander Stereo,1.0.40,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Filter Mono,1.0.25,Fx|EQ|Mono,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Filter Stereo,1.0.25,Fx|EQ|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Flanger Mono,1.0.25,Fx|Modulation|Mono,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Flanger Stereo,1.0.25,Fx|Modulation|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,GOTT Compressor LeftRight,1.0.25,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,GOTT Compressor MidSide,1.0.25,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,GOTT Compressor Mono,1.0.25,Fx|Dynamics|Mono,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,GOTT Compressor Stereo,1.0.25,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Gate LeftRight,1.0.40,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Gate MidSide,1.0.40,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Gate Mono,1.0.40,Fx|Dynamics|Mono,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Gate Stereo,1.0.40,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Graphic Equalizer x16 LeftRight,1.0.40,Fx|EQ|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Graphic Equalizer x16 MidSide,1.0.40,Fx|EQ|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Graphic Equalizer x16 Mono,1.0.40,Fx|EQ|Mono,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Graphic Equalizer x16 Stereo,1.0.40,Fx|EQ|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Graphic Equalizer x32 LeftRight,1.0.40,Fx|EQ|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Graphic Equalizer x32 MidSide,1.0.40,Fx|EQ|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Graphic Equalizer x32 Mono,1.0.40,Fx|EQ|Mono,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Graphic Equalizer x32 Stereo,1.0.40,Fx|EQ|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Impulse Responses Mono,1.0.40,Fx|Reverb|Mono,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Impulse Responses Stereo,1.0.40,Fx|Reverb|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Impulse Reverb Mono,1.0.37,Fx|Reverb|Mono,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Impulse Reverb Stereo,1.0.37,Fx|Reverb|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Latency Meter,1.0.36,Fx|Analyzer|Mono,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Limiter Mono,1.0.38,Fx|Dynamics|Mono,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Limiter Stereo,1.0.38,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Loudness Compensator Mono,1.0.36,Fx|Distortion|Mono,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Loudness Compensator Stereo,1.0.36,Fx|Distortion|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Matcher Mono,1.0.7,Fx|EQ|Mono,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Matcher Stereo,1.0.7,Fx|EQ|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Mixer x16 Mono,1.0.28,Fx|Tools|Mono,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Mixer x16 Stereo,1.0.28,Fx|Tools|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Mixer x4 Mono,1.0.28,Fx|Tools|Mono,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Mixer x4 Stereo,1.0.28,Fx|Tools|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Mixer x8 Mono,1.0.28,Fx|Tools|Mono,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Mixer x8 Stereo,1.0.28,Fx|Tools|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Multi-Sampler x12 DirectOut,1.0.40,Instrument|Instrument|Sampler|Instrument|Drum|Stereo,Instrument,Linux Studio Plugins/LSP.vst3
+LSP VST3,Multi-Sampler x12 Stereo,1.0.40,Instrument|Instrument|Sampler|Instrument|Drum|Stereo,Instrument,Linux Studio Plugins/LSP.vst3
+LSP VST3,Multi-Sampler x24 DirectOut,1.0.40,Instrument|Instrument|Sampler|Instrument|Drum|Stereo,Instrument,Linux Studio Plugins/LSP.vst3
+LSP VST3,Multi-Sampler x24 Stereo,1.0.40,Instrument|Instrument|Sampler|Instrument|Drum|Stereo,Instrument,Linux Studio Plugins/LSP.vst3
+LSP VST3,Multi-Sampler x48 DirectOut,1.0.40,Instrument|Instrument|Sampler|Instrument|Drum|Stereo,Instrument,Linux Studio Plugins/LSP.vst3
+LSP VST3,Multi-Sampler x48 Stereo,1.0.40,Instrument|Instrument|Sampler|Instrument|Drum|Stereo,Instrument,Linux Studio Plugins/LSP.vst3
+LSP VST3,Multiband Clipper Mono,1.0.20,Fx|Dynamics|Mono,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Multiband Clipper Stereo,1.0.20,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Multiband Compressor LeftRight x8,1.0.38,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Multiband Compressor MidSide x8,1.0.38,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Multiband Compressor Mono x8,1.0.38,Fx|Dynamics|Mono,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Multiband Compressor Stereo x8,1.0.38,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Multiband Dynamics Processor LeftRight x8,1.0.33,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Multiband Dynamics Processor MidSide x8,1.0.33,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Multiband Dynamics Processor Mono x8,1.0.33,Fx|Dynamics|Mono,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Multiband Dynamics Processor Stereo x8,1.0.33,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Multiband Expander LeftRight x8,1.0.36,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Multiband Expander MidSide x8,1.0.36,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Multiband Expander Mono x8,1.0.36,Fx|Dynamics|Mono,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Multiband Expander Stereo x8,1.0.36,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Multiband Gate LeftRight x8,1.0.36,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Multiband Gate MidSide x8,1.0.36,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Multiband Gate Mono x8,1.0.36,Fx|Dynamics|Mono,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Multiband Gate Stereo x8,1.0.36,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Multiband Limiter Mono,1.0.25,Fx|Dynamics|Mono,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Multiband Limiter Stereo,1.0.25,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Multiband Ring Modulated Sidechain Mono,1.0.9,Fx|Dynamics|Mono,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Multiband Ring Modulated Sidechain Stereo,1.0.9,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Noise Generator x1,1.0.31,Fx|Tools,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Noise Generator x2,1.0.31,Fx|Tools,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Noise Generator x4,1.0.31,Fx|Tools,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Oscillator Mono,1.0.36,Fx|Generator,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Oscilloscope x1,1.0.36,Fx|Tools,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Oscilloscope x2,1.0.36,Fx|Tools,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Oscilloscope x4,1.0.36,Fx|Tools,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Parametric Equalizer x16 LeftRight,1.0.41,Fx|EQ|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Parametric Equalizer x16 MidSide,1.0.41,Fx|EQ|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Parametric Equalizer x16 Mono,1.0.41,Fx|EQ|Mono,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Parametric Equalizer x16 Stereo,1.0.41,Fx|EQ|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Parametric Equalizer x32 LeftRight,1.0.41,Fx|EQ|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Parametric Equalizer x32 MidSide,1.0.41,Fx|EQ|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Parametric Equalizer x32 Mono,1.0.41,Fx|EQ|Mono,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Parametric Equalizer x32 Stereo,1.0.41,Fx|EQ|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Parametric Equalizer x8 LeftRight,1.0.41,Fx|EQ|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Parametric Equalizer x8 MidSide,1.0.41,Fx|EQ|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Parametric Equalizer x8 Mono,1.0.41,Fx|EQ|Mono,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Parametric Equalizer x8 Stereo,1.0.41,Fx|EQ|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Phase Detector,1.0.36,Fx|Analyzer,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Phaser Mono,1.0.11,Fx|Modulation|Mono,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Phaser Stereo,1.0.11,Fx|Modulation|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Profiler Mono,1.0.36,Fx|Tools|Mono,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Profiler Stereo,1.0.36,Fx|Tools|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Referencer Mono,1.0.13,Fx|Tools|Mono,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Referencer Stereo,1.0.13,Fx|Tools|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Return Mono,1.0.15,Fx|Tools|Mono,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Return Stereo,1.0.15,Fx|Tools|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Ring Modulated Sidechain Mono,1.0.9,Fx|Dynamics|Mono,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Ring Modulated Sidechain Stereo,1.0.9,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Room Builder Mono,1.0.37,Fx|Reverb|Mono,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Room Builder Stereo,1.0.37,Fx|Reverb|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Sampler Mono,1.0.40,Instrument|Instrument|Sampler|Instrument|Drum|Mono,Instrument,Linux Studio Plugins/LSP.vst3
+LSP VST3,Sampler Stereo,1.0.40,Instrument|Instrument|Sampler|Instrument|Drum|Stereo,Instrument,Linux Studio Plugins/LSP.vst3
+LSP VST3,Send Mono,1.0.15,Fx|Tools|Mono,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Send Stereo,1.0.15,Fx|Tools|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Sidechain Autogain Mono,1.0.22,Fx|Dynamics|Mono,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Sidechain Autogain Stereo,1.0.22,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Sidechain Compressor LeftRight,1.0.41,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Sidechain Compressor MidSide,1.0.41,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Sidechain Compressor Mono,1.0.41,Fx|Dynamics|Mono,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Sidechain Compressor Stereo,1.0.41,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Sidechain Deesser Mono,1.0.2,Fx|Dynamics|Mono,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Sidechain Deesser Stereo,1.0.2,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Sidechain Dynamics Processor LeftRight,1.0.40,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Sidechain Dynamics Processor MidSide,1.0.40,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Sidechain Dynamics Processor Mono,1.0.40,Fx|Dynamics|Mono,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Sidechain Dynamics Processor Stereo,1.0.40,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Sidechain Expander LeftRight,1.0.40,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Sidechain Expander MidSide,1.0.40,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Sidechain Expander Mono,1.0.40,Fx|Dynamics|Mono,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Sidechain Expander Stereo,1.0.40,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Sidechain GOTT Compressor LeftRight,1.0.25,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Sidechain GOTT Compressor MidSide,1.0.25,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Sidechain GOTT Compressor Mono,1.0.25,Fx|Dynamics|Mono,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Sidechain GOTT Compressor Stereo,1.0.25,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Sidechain Gate LeftRight,1.0.40,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Sidechain Gate MidSide,1.0.40,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Sidechain Gate Mono,1.0.40,Fx|Dynamics|Mono,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Sidechain Gate Stereo,1.0.40,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Sidechain Limiter Mono,1.0.38,Fx|Dynamics|Mono,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Sidechain Limiter Stereo,1.0.38,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Sidechain Matcher Mono,1.0.7,Fx|EQ|Mono,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Sidechain Matcher Stereo,1.0.7,Fx|EQ|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Sidechain Multiband Compressor LeftRight x8,1.0.38,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Sidechain Multiband Compressor MidSide x8,1.0.38,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Sidechain Multiband Compressor Mono x8,1.0.38,Fx|Dynamics|Mono,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Sidechain Multiband Compressor Stereo x8,1.0.38,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Sidechain Multiband Dynamics Processor LeftRight x8,1.0.33,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Sidechain Multiband Dynamics Processor MidSide x8,1.0.33,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Sidechain Multiband Dynamics Processor Mono x8,1.0.33,Fx|Dynamics|Mono,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Sidechain Multiband Dynamics Processor Stereo x8,1.0.33,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Sidechain Multiband Expander LeftRight x8,1.0.36,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Sidechain Multiband Expander MidSide x8,1.0.36,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Sidechain Multiband Expander Mono x8,1.0.36,Fx|Dynamics|Mono,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Sidechain Multiband Expander Stereo x8,1.0.36,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Sidechain Multiband Gate LeftRight x8,1.0.36,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Sidechain Multiband Gate MidSide x8,1.0.36,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Sidechain Multiband Gate Mono x8,1.0.36,Fx|Dynamics|Mono,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Sidechain Multiband Gate Stereo x8,1.0.36,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Sidechain Multiband Limiter Mono,1.0.25,Fx|Dynamics|Mono,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Sidechain Multiband Limiter Stereo,1.0.25,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Slapback Delay Mono,1.0.37,Fx|Delay|Mono,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Slapback Delay Stereo,1.0.37,Fx|Delay|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Spectrum Analyzer x1,1.0.42,Fx|Analyzer,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Spectrum Analyzer x12,1.0.42,Fx|Analyzer,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Spectrum Analyzer x16,1.0.42,Fx|Analyzer,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Spectrum Analyzer x2,1.0.42,Fx|Analyzer,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Spectrum Analyzer x4,1.0.42,Fx|Analyzer,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Spectrum Analyzer x8,1.0.42,Fx|Analyzer,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Surge Filter Mono,1.0.36,Fx|Dynamics|Mono,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Surge Filter Stereo,1.0.36,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Trigger MIDI Mono,1.0.38,Fx|Dynamics|Mono,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Trigger MIDI Stereo,1.0.38,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Trigger Mono,1.0.38,Fx|Dynamics|Mono,Effect,Linux Studio Plugins/LSP.vst3
+LSP VST3,Trigger Stereo,1.0.38,Fx|Dynamics|Stereo,Effect,Linux Studio Plugins/LSP.vst3
+Surge Synth Team,Surge XT,1.3.4,Instrument|Synth,Instrument,Surge Synth Team/Surge XT.vst3
+Surge Synth Team,Surge XT Effects,1.3.4,Fx,Effect,Surge Synth Team/Surge XT Effects.vst3

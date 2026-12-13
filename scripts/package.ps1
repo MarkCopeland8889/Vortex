@@ -1,4 +1,4 @@
-param([string]$Name='Vortex')
+param([string]$Name='Vortex-0.3')
 $ErrorActionPreference='Stop'
 Set-Location (Split-Path -Parent $PSScriptRoot)
 if ($Name -notmatch '^Vortex(?:-[a-zA-Z0-9.]+)?$') { throw 'Use a versioned name under out' }
@@ -14,6 +14,11 @@ foreach($file in @('results.txt','bank.txt','interface.txt')){
  $last=Get-Content -LiteralPath $result.FullName -Tail 1
  if($build.LastWriteTimeUtc -gt $result.LastWriteTimeUtc -or $last -notmatch '^[1-9].*passed$'){throw "Re-run Release -Test first. $file is missing a current pass."}
 }
+foreach($pair in @(@('stock.txt','RENDER Surge XT'),@('sounds.txt','PASS library render'))){
+ $report=Get-Item -LiteralPath (Join-Path $artifacts $pair[0])
+ if($build.LastWriteTimeUtc -gt $report.LastWriteTimeUtc -or !(Get-Content -LiteralPath $report.FullName -Tail 1).StartsWith($pair[1])){throw "Run the stock and sounds checks before packaging"}
+}
+if ((Select-String -Path (Join-Path $artifacts 'stock.txt') -Pattern '^PASS ').Count -ne 200){throw 'Stock catalog mismatch'}
 $bank=Import-Csv 'scripts/bank.csv'
 if ($bank.Count -ne 100 -or ($bank.name|Sort-Object -Unique).Count -ne 100) {throw 'Unexpected effect inventory'}
 foreach($row in $bank){
@@ -22,6 +27,16 @@ foreach($row in $bank){
 }
 foreach($sub in @('Airwindows','Examples','Notices','Checks','Previews')){New-Item -ItemType Directory -Path (Join-Path $dest $sub) -Force | Out-Null}
 Copy-Item -LiteralPath $exe -Destination $dest
+foreach ($file in @('sfizz.dll','libwinpthread-1.dll')) {Copy-Item -LiteralPath (Join-Path $build.DirectoryName $file) -Destination $dest}
+foreach ($sub in @('Sounds','Processors')){
+ $source=Join-Path $root "build/$sub"
+ if(Get-ChildItem -LiteralPath $source -Recurse -Attributes ReparsePoint){throw 'Linked content detected'}
+ Copy-Item -LiteralPath $source -Destination $dest -Recurse
+}
+foreach ($file in @('docs/SourceIndex.csv','docs/NativeCatalog.csv','docs/SoundLibrary.md','scripts/instruments.lock.json','third_party/music/sfizz-license','third_party/music/tsf.h')){
+ Copy-Item -LiteralPath $file -Destination (Join-Path $dest 'Notices')
+}
+Copy-Item -LiteralPath (Join-Path $artifacts 'Sound catalog.csv') -Destination $dest
 Copy-Item -LiteralPath 'START-HERE.md' -Destination (Join-Path $dest 'Start here.txt')
 foreach($row in $bank){
  $item=Join-Path $root ('build\Airwindows\'+$row.name+'64.dll')
@@ -33,17 +48,17 @@ Copy-Item -LiteralPath 'third_party/granite/LICENSE' -Destination (Join-Path $de
 Copy-Item -LiteralPath 'third_party/fst/LICENSE' -Destination (Join-Path $dest 'Notices\FST.txt')
 Copy-Item -LiteralPath 'third_party/JUCE/modules/juce_audio_processors_headless/format_types/VST3_SDK/LICENSE.txt' -Destination (Join-Path $dest 'Notices\VST3.txt')
 Copy-Item -LiteralPath 'scripts/bank.csv' -Destination (Join-Path $dest 'Notices\Effects.csv')
-foreach($asset in @('Violet Hours.wav','Violet Hours.vtxsong','score.mid')){
+foreach($asset in @('Violet Hours.wav','Violet Hours.vtxsong','score.mid','Library.vtxsong','Library.wav','Surge.vtxsong','Surge.wav')){
  Copy-Item -LiteralPath (Join-Path $artifacts $asset) -Destination (Join-Path $dest 'Examples')
 }
-foreach($check in @('bank.txt','results.txt','interface.txt')){
+foreach($check in @('bank.txt','results.txt','interface.txt','stock.txt','sounds.txt')){
  Copy-Item -LiteralPath (Join-Path $artifacts $check) -Destination (Join-Path $dest 'Checks')
 }
-foreach($view in @('Start','Arrange','Synth','Mixer','Filter','Pads')){
+foreach($view in @('Start','Arrange','Synth','Mixer','Filter','Pads','Voicing','Automation','Inserts')){
  Copy-Item -LiteralPath "build/Release/views/$view.png" -Destination (Join-Path $dest 'Previews')
 }
 $summary = foreach($item in (Get-ChildItem -LiteralPath $dest -File -Recurse|Sort-Object FullName)){
  [PSCustomObject]@{Path=[IO.Path]::GetRelativePath($dest,$item.FullName);SHA256=(Get-FileHash -LiteralPath $item.FullName).Hash;Size=$item.Length}
 }
 $summary |Export-Csv -LiteralPath (Join-Path $dest 'Files.csv') -NoTypeInformation
-Write-Output "Prepared $dest\Vortex.exe with $($bank.Count) effects."
+Write-Output "Prepared $dest\Vortex.exe with $($bank.Count) Airwindows effects and 200 stock VST3 classes."
