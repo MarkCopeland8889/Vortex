@@ -19,10 +19,13 @@ struct Take {
  vector<Event> events;
  Frame start=0,used=0;
  double rate=0;
- void prepare(int id,bool capturesSound,double hz,int source=0,bool before=false){
+ void prepare(int id,bool capturesSound,double hz,int source=0,bool before=false,Frame available=32000000){
   dest=id;audio=capturesSound;tap=source;pre=before;rate=hz;used=0;full=false;
   events.clear();events.reserve(65536);
-  if(audio){sound.setSize(2,(int)std::min(240.*rate,32000000.));sound.clear();}
+  if(audio){
+   require(available>0,"Project has no room for another take");
+   sound.setSize(2,int(std::min<Frame>(Frame(240.*rate),std::min<Frame>(32000000,available))));sound.clear();
+  }
  }
  void put(Song& song)const{
   auto* track=song.track(dest);require(track&&track->midi()!=audio,"Take target unavailable");

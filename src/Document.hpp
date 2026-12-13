@@ -27,10 +27,31 @@ struct SessionIO {
   String k=a?a->key:String{};attr(x,"audio",k);if(k.isEmpty())return;
   require(guid(k),"Invalid media identity");
   auto dir=folder.getChildFile("Audio");require(!dir.isSymbolicLink(),"Cannot use linked media folders");auto file=dir.getChildFile(k+".wav");
+  require(!file.isSymbolicLink(),"Cannot use linked media");
+  auto signature=[&]{return std::pair<Time,int64_t>(file.getLastModificationTime(),file.getSize());};
+  auto location=file.getFullPathName();
   if(loading){
-   if(!cache.count(k)){require(file.existsAsFile()&&!file.isSymbolicLink(),"Missing media "+k+".wav");cache[k]=readSound(file);cache[k]->key=k;frames+=cache[k]->b.getNumSamples();require(frames<=96000000,"Media limit exceeded");}
-   a=cache[k];
-  }else if(!file.existsAsFile()){require(dir.createDirectory().wasOk(),"Cannot create media folder");saveAudio(*a,file);}
+   auto expected=x.getStringAttribute("sha256");
+   if(!cache.count(k)){
+    require(file.existsAsFile()&&file.getSize()>0&&file.getSize()<=400000000,"Missing or invalid media "+k+".wav");
+    auto digest=SHA256(file).toHexString();
+    require(expected.isEmpty()||expected==digest,"Recording changed on disk. Restore "+k+".wav from a backup.");
+    auto decoded=readSound(file);decoded->key=k;decoded->archiveHash=digest;decoded->verified[location]=signature();
+    frames+=decoded->b.getNumSamples();require(frames<=96000000,"Media limit exceeded");cache[k]=decoded;
+   }
+   a=cache.at(k);require(expected.isEmpty()||expected==a->archiveHash,"Inconsistent media checksum");
+  }else{
+   bool fresh=!file.existsAsFile();
+   if(fresh){require(dir.createDirectory().wasOk(),"Cannot create media folder");saveAudio(*a,file);}
+   auto known=a->verified.find(location);
+   if(fresh||known==a->verified.end()||known->second!=signature()){
+    require(file.getSize()>0&&file.getSize()<=400000000,"Bad media size");
+    auto digest=SHA256(file).toHexString();
+    require((fresh&&a->archiveHash.isEmpty())||a->archiveHash==digest,"Recording changed. Save a copy to a new folder.");
+    a->archiveHash=digest;a->verified[location]=signature();
+   }
+   x.setAttribute("sha256",a->archiveHash);
+  }
  }
  void chain(XmlElement& root,vector<Fx>& z){
   seq(root,"insert",z,[&](XmlElement& f,Fx& a){attr(f,"id",a.id);attr(f,"name",a.name);attr(f,"bypass",a.bypass);attr(f,"state",a.state);});
@@ -77,7 +98,10 @@ struct SessionIO {
   song.validate();auto folder=path.getParentDirectory();require(folder.createDirectory().wasOk(),"Cannot create song folder");
   SessionIO io{folder};XmlElement xml("vortex-session");xml.setAttribute("version",1);xml.setAttribute("revision",revision);io.visit(xml,song);
   TemporaryFile work(path);
-  require(xml.writeTo(work.getFile())&&work.getFile().getSize()<64000000&&work.overwriteTargetFileWithTemporary(),"Project write failed. Check free space and permissions.");
+  require(xml.writeTo(work.getFile())&&work.getFile().getSize()<64000000,"Project write failed. Check free space and permissions.");
+  auto check=parseXML(work.getFile());
+  require(check&&check->isEquivalentTo(&xml,true),"Incomplete project write. Original preserved.");
+  require(work.overwriteTargetFileWithTemporary(),"Cannot commit project. Check permissions.");
  }
  static Song read(File path){
   require(path.getSize()>0&&path.getSize()<64000000,"Missing or oversized project");

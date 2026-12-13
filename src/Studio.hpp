@@ -43,6 +43,8 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
  int octave=4,chord=1,inversion=0,arp=0;
  int liveDest=0;
  std::map<int,vector<int>> held;bool typing=false;
+ bool safeMode=false;
+ File protectedSource;
  bool home=true,automation=false,showFiles=false,armed=false,recordRequest=false,masterSelected=false;
  bool noteFocus=false;
  Dock dock=piano;
@@ -104,18 +106,18 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
   engine.selected=selected;
  }
  void rebuild(){
-  auto r=make_unique<Renderer>(song,engine.hz.load(),catalog);engine.publish(std::move(r));
+  auto r=make_unique<Renderer>(song,engine.hz.load(),catalog,false,safeMode);engine.publish(std::move(r));
  }
  template<class F>void edit(String name,F f){
   require(!recordRequest,"Finish the current take first");
   unique_ptr<Renderer> built;
-  doc.edit(name,[&](Song& s){f(s);s.validate();built=make_unique<Renderer>(s,engine.hz.load(),catalog);});
+  doc.edit(name,[&](Song& s){f(s);s.validate();built=make_unique<Renderer>(s,engine.hz.load(),catalog,false,safeMode);});
   engine.publish(std::move(built));reconcile();autosaveCountdown=35;say(name);
  }
  void undo(bool redo){
   require(!recordRequest,"Finish the current take first");auto& stack=redo?doc.future:doc.past;
   if(stack.empty()){say(redo?"Nothing to redo":"Nothing to undo");return;}
-  auto built=make_unique<Renderer>(stack.back().before,engine.hz.load(),catalog);
+  auto built=make_unique<Renderer>(stack.back().before,engine.hz.load(),catalog,false,safeMode);
   say(doc.history(redo));engine.publish(std::move(built));reconcile();autosaveCountdown=35;
  }
  void playStop(){
@@ -127,7 +129,9 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
   require(engine.connected||verify,"Choose an output device first");auto* t=tr();require(t&&t->sound!=group,"Choose one instrument or audio track");
   if(t->sound==wave&&!tap)require(engine.inputCount.load()>0,"Choose an input in Audio settings or a mixer recording source");
   require(!tap||tap<0||song.track(tap),"Missing recording source");
-  engine.take.prepare(t->id,t->sound==wave,engine.hz,tap,pre);
+  const auto room=96000000-song.mediaFrames();
+    if(t->sound==wave)require(room>engine.hz.load(),"Less than a second of recording space in this song");
+    engine.take.prepare(t->id,t->sound==wave,engine.hz,tap,pre,room);
   armed=recordRequest=true;engine.send({Action::record});say("Recording to "+t->name+"   /   Space to finish");
  }
  bool discard(){
@@ -136,8 +140,18 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
   int answer=AlertWindow::showYesNoCancelBox(MessageBoxIconType::QuestionIcon,"Save "+song.name+"?","This song has unsaved edits.","Save","Discard","Cancel",this);
   if(answer==1){attempt([&]{save(false);});return !doc.dirty;}return answer==2;
  }
- void activate(Song s,File path={}){
-  auto r=make_unique<Renderer>(s,engine.hz.load(),catalog);
+ String pluginName(String id)const{
+  auto it=catalog.find(id);
+  return it==catalog.end()?String("Unavailable ")+id.substring(3,11):parseDesc(it->second).name;
+ }
+ void enablePlugins(){
+  require(!recordRequest,"Finish recording first");
+  auto ready=make_unique<Renderer>(song,engine.hz.load(),catalog);
+  engine.publish(std::move(ready));safeMode=false;say("Plug-ins restored from saved settings");
+ }
+ void activate(Song s,File path={},bool suspended=false){
+  auto r=make_unique<Renderer>(s,engine.hz.load(),catalog,false,suspended);
+  safeMode=suspended;protectedSource=File{};tap=0;pre=false;masterSelected=false;
   releaseKeys();engine.send({Action::stop});engine.go(0);doc.load(std::move(s),path);engine.publish(std::move(r));
   leftBeat=0;zoom=1;scrollY=mixX=0;heights.clear();selectFirst();home=false;keyTop=71;dock=piano;armed=typing=automation=false;autosaveCountdown=0;say("Opened "+song.name);
  }
@@ -151,7 +165,7 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
   releaseKeys();PopupMenu m;for(int i=0;i<items.size();++i)if(items[i]=="-")m.addSeparator();else m.addItem(i+1,items[i],true,i==checked);
   return m.show()-1;
  }
- String title(){return song.name+(doc.dirty?" *":"");}
+ String title(){return (safeMode?String("Safe   "):String{})+song.name+(doc.dirty?" *":"");}
  static File projects(){return dataRoot().getChildFile("Projects");}
  void refreshFiles(){
   recent.clear();library.clear();
@@ -181,20 +195,32 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
    if(!fc.browseForFileToSave(true))return;
    f=fc.getResult().withFileExtension("vtxsong");
   }
+  require(f!=protectedSource,"Choose another name to keep the original intact");
   if(f.existsAsFile()){
    auto backup=f.getSiblingFile("Backups");backup.createDirectory();
    require(f.copyFileTo(backup.getChildFile(f.getFileNameWithoutExtension()+"-"+String(Time::currentTimeMillis())+".vtxbackup")),"Cannot create backup");
   }
   doc.save(f);autosaveCountdown=0;remember(f);say("Saved "+f.getFullPathName());
  }
- void openFile(File f={}){
+ void openFile(File f={},bool suspended=false){
   if(f==File()){
    projects().createDirectory();FileChooser fc("Open song",projects(),"*.vtxsong;*.vtxbackup");if(!fc.browseForFileToOpen())return;f=fc.getResult();
   }
   if(!discard())return;
   bool backup=f.hasFileExtension("vtxbackup");
   auto s=SessionIO::read(f);bool recovery=f.getFileName()=="Autosave.vtxsong"||backup;
-  activate(std::move(s),recovery?File{}:f);if(recovery){doc.dirty=true;say("Recovered a copy. Save to a new project.");}else remember(f);
+  // A song never supplies a load path. Unknown classes reopen silently as an editable copy.
+  auto absent=[&](const String& id){return pluginKey(id)&&!catalog.count(id);};
+  auto inspect=[&](auto& chain){for(auto& fx:chain)if(!fx.bypass&&absent(fx.name))suspended=true;};
+  inspect(s.inserts);for(auto& t:s.tracks){inspect(t.inserts);if(t.sound==external&&absent(t.instrument))suspended=true;}
+  const bool copy=recovery||suspended;
+  if(copy)s.uid=Uuid().toString();
+  if(suspended)s.name=s.name.substring(0,136)+" (safe copy)";
+  activate(std::move(s),copy?File{}:f,suspended);
+  if(copy){
+   protectedSource=f;doc.dirty=true;
+   say(suspended?"Plug-ins offline. Scan missing files and use Enable plug-ins in the project menu.":"Recovered a copy. Save to a new project.");
+  }else remember(f);
  }
  void make(int kind){
   if(!discard())return;
@@ -207,6 +233,7 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
   if(job){job->cancel=true;return;}
   auto i=menu({"WAV     24-bit stereo","WAV     16-bit stereo","WAV     32-bit float","FLAC   24-bit stereo","MIDI    All instruments","Stems   32-bit WAV before master"});
   if(i<0)return;
+  require(!safeMode||i==4,"Enable plug-ins in the project menu before exporting audio. MIDI is available.");
   auto dir=dataRoot().getChildFile("Exports");dir.createDirectory();
   String ext=i==3?"flac":i==4?"mid":"wav";String name=File::createLegalFileName(song.name);
   double from=0,length=song.length(),tail=1.25,rate=engine.hz.load();

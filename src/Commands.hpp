@@ -68,6 +68,7 @@ inline void Studio::scans(){
  scanner=make_unique<ScanQueue>(catalog,dir,paths);
 }
 inline void Studio::pluginWindow(){
+ if(safeMode){enablePlugins();return;}
  const bool instr=dock==instrument;
  auto& chain=masterSelected?song.inserts:tr()->inserts;
  require(instr||(fxIndex>=0&&fxIndex<(int)chain.size()),"Select an effect first");
@@ -89,6 +90,7 @@ inline void Studio::pluginWindow(){
  });
 }
 inline void Studio::insertFX(){
+ require(!safeMode,"Enable plug-ins in the project menu before adding effects");
  require(masterSelected||tr(),"Select a track");
  PopupMenu menu;std::map<String,PopupMenu> groups;StringArray names;
  for(auto& z:bank){names.add(z.name);groups[z.group].addItem(names.size(),z.name);}
@@ -103,7 +105,7 @@ inline void Studio::insertFX(){
  dock=effects;scrollFX=0;
 }
 inline void Studio::fileMenu(){
- int i=menu({"Projects","New song     Ctrl+N","Open...     Ctrl+O","Save     Ctrl+S","Save as...     Ctrl+Shift+S","Rename song","-","Import audio or MIDI","Bounce or export...","-","Audio & MIDI","Reset workspace","About Vortex","Exit"});
+ int i=menu({"Projects","New song     Ctrl+N","Open...     Ctrl+O","Save     Ctrl+S","Save as...     Ctrl+Shift+S","Rename song","-","Import audio or MIDI","Bounce or export...","-","Audio & MIDI","Reset workspace","About Vortex","Exit","-","Open a safe copy...",safeMode?"Enable plug-ins":"Suspend plug-ins"});
  switch(i){
  case 0:if(discard()){doc.dirty=false;engine.send({Action::stop});refreshFiles();home=true;}break;
  case 1:make(3);break;
@@ -116,6 +118,13 @@ inline void Studio::fileMenu(){
  case 11:split=255;bottom=292;heights.clear();zoom=1;scrollY=0;leftBeat=0;showFiles=false;dock=piano;break;
  case 12:AlertWindow::showMessageBox(MessageBoxIconType::InfoIcon,"Vortex","Version 0.2.0  /  Windows preview\n\nSpace    Play or stop\nX    Mixer     R    Record     S    Split\nCtrl+D    Duplicate selection\nDouble-click an empty lane to draw a region.\nRight-click a track or clip for more actions.\n\nAudio tools by JUCE, Granite and Airwindows.","Done",this);break;
  case 13:JUCEApplication::getInstance()->systemRequestedQuit();break;
+ case 15:openFile({},true);break;
+ case 16:if(safeMode)enablePlugins();
+  else{
+   require(!recordRequest,"Finish recording first");
+   auto suspended=make_unique<Renderer>(song,engine.hz.load(),catalog,false,true);
+   safeMode=true;engine.publish(std::move(suspended));say("Plug-ins suspended. Saved settings retained.");
+  }break;
  }
 }
 inline void Studio::addTrack(int type){
@@ -128,6 +137,7 @@ inline void Studio::addTrack(int type){
  if(type==sampler){importFile({},true);return;}
  String title;
  if(type==external){
+  require(!safeMode,"Enable plug-ins in the project menu before adding a VST3");
   StringArray ids,items;
   for(auto& [id,xml]:catalog){auto d=parseDesc(xml);if(d.isInstrument){items.add(d.name);ids.add(id);}}
   items.add("Scan a VST3 instrument...");
@@ -325,7 +335,7 @@ inline bool Studio::keyPressed(const KeyPress& k){
  if(home&&!cmd){if(code==KeyPress::returnKey)attempt([&]{make(0);});else return false;return true;}
  attempt([&]{
   if(cmd){
-   if(code=='S')save(sh);else if(code=='O')openFile();else if(code=='N')make(3);
+   if(code=='S')save(sh);else if(code=='O')openFile({},sh);else if(code=='N')make(3);
    else if(code=='Z'||code=='Y')undo(sh||code=='Y');else if(code=='D')paste(true);
    else if(code=='X'||code=='C')copy(code=='X');else if(code=='V')paste();
    else if(code=='A'){if(noteFocus&&region()){for(auto n:region()->notes)notes.insert(n.id);}else for(auto& t:song.tracks)for(auto& c:t.clips)regions.insert(c.id);}

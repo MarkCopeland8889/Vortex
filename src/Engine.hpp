@@ -37,11 +37,11 @@ struct Strip {
  std::atomic<float> peak{0},reduction{0},db,pan;
  explicit Strip(const Track& track):t(track),db(t.db),pan(t.pan){midi.ensureSize(65536);}
  void reset(){synth.voices={};before.clear();after.clear();if(duck)duck->reset();}
- void prepare(const Song& s,double rate,bool offline,const Catalog& trusted){
+ void prepare(const Song& s,double rate,bool offline,const Catalog& trusted,bool suspended){
   synth.bpm=s.bpm;parent=s.index(t.parent);sendIdx=s.index(t.sendBus);keyIndex=s.index(t.side);
   for(auto id=t.parent;id;id=s.tracks[s.index(id)].parent)++depth;
-  if(t.sound==external)instrument=create(t.instrument,t.voiceState,rate,offline,trusted);
-  fx.prepare(t.inserts,rate,offline,trusted);
+  if(!suspended&&t.sound==external)instrument=create(t.instrument,t.voiceState,rate,offline,trusted);
+  if(!suspended)fx.prepare(t.inserts,rate,offline,trusted);
   if(instrument)fx.latency+=instrument->latency();
   require(t.sound!=group||fx.latency==0,"Choose a zero-latency processor for this group");
   if(t.side){
@@ -71,6 +71,7 @@ struct Strip {
  }
  void source(const Song& s,double rate,Frame start,int n,bool running,const ClockInfo& clock){
   bus.clear();int offset=0;
+  if(t.sound==external&&!instrument){midi.clear();before.run(bus,n);return;}
   if(running){
    if(t.sound==wave)for(auto& clip:t.clips){
     Frame at=s.frame(clip.at,rate),end=s.frame(clip.end(),rate);
@@ -127,12 +128,12 @@ struct Renderer {
  granite::Engine limiter;
  ClockInfo clock;Chain master; MidiBuffer scratch;
  std::atomic<float> volume,peakL{0},peakR{0},reduction{0};
- Renderer(const Song& s,double hz,const Catalog& catalog={},bool offline=false):song(s),rate(hz),volume(s.master){
+ Renderer(const Song& s,double hz,const Catalog& catalog={},bool offline=false,bool suspended=false):song(s),rate(hz),volume(s.master){
   song.validate();require(finite(hz,8000,384000),"Invalid sample rate");
   bool anySolo=std::any_of(s.tracks.begin(),s.tracks.end(),[](auto& t){return t.solo;});
   int maxInsert=0,maxDuck=0;
   for(auto& t:song.tracks){
-   auto r=make_unique<Strip>(t);r->prepare(song,rate,offline,catalog);
+   auto r=make_unique<Strip>(t);r->prepare(song,rate,offline,catalog,suspended);
    maxInsert=std::max(maxInsert,r->fx.latency);if(r->duck)maxDuck=std::max(maxDuck,(int)r->duck->latency());
    bool solo=t.solo;
    for(auto p=r->parent;p>=0;p=s.index(s.tracks[p].parent))solo|=s.tracks[p].solo;
@@ -147,7 +148,7 @@ struct Renderer {
   }
   limiter.p[granite::kCeiling]=song.ceiling;limiter.p[granite::kGain]=song.drive;
   limiter.p[granite::kTruePeakLimit]=1;limiter.setSampleRate((float)rate);
-  master.prepare(song.inserts,rate,offline,catalog);
+  if(!suspended)master.prepare(song.inserts,rate,offline,catalog);
   lag=maxInsert+maxDuck+master.latency+(s.limit?(int)limiter.latency():0);
   scratch.ensureSize(16384);
  }
@@ -171,7 +172,7 @@ struct Renderer {
   }
  }
  void live(int id,int note,float vel){
-  auto* r=strip(id);if(!r||!r->t.midi())return;
+  auto* r=strip(id);if(!r||!r->t.midi()||(r->t.sound==external&&!r->instrument))return;
   if(r->instrument)r->midi.addEvent(vel>0?MidiMessage::noteOn(1,note,vel):MidiMessage::noteOff(1,note),0);
   else r->synth.event(r->t,{0,note,vel,-note-1},rate);
  }

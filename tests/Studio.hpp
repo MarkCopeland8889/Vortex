@@ -52,6 +52,20 @@ struct Checks {
    t->send({Action::stop});t->process(nullptr,0,nullptr,0,32);t->take.put(s);
    auto f=dir.getChildFile("input.vtxsong");SessionIO::write(f,s);auto copy=SessionIO::read(f);
    ok(std::abs(copy.tracks[0].clips[0].audio->b.getSample(1,200)-.42f)<.00001,"Synthetic mono input to stereo recording and media reopen");
+   auto again=dir.getChildFile("Media copy").getChildFile("saved.vtxsong");
+   SessionIO::write(again,copy);auto check=SessionIO::read(again);
+   auto clip=check.tracks[0].clips[0];check.tracks[0].clips.push_back(clip);
+   ok(copy.mediaFrames()==500&&check.mediaFrames()==500&&clip.audio->archiveHash.length()==64,"Checksum follows a copied recording and duplicate clips share storage");
+   auto wav=again.getSiblingFile("Audio").getChildFile(clip.audio->key+".wav");
+   auto original=SHA256(again).toHexString();
+   require(wav.appendText("damaged"),"Cannot prepare media test");
+   reject([&]{SessionIO::read(again);},"Changed WAV is rejected during reopen");
+   reject([&]{SessionIO::write(again,copy);},"Changed WAV prevents replacing last good project");
+   ok(SHA256(again).toHexString()==original,"Failed media transaction keeps the original project bytes");
+   t->take.prepare(id,true,48000,0,false,193);t->send({Action::record});t->send({Action::play});
+   t->process(nullptr,0,nullptr,0,(int)s.frame(s.bar(),48000));
+   t->process(input.getArrayOfReadPointers(),1,nullptr,0,500);
+   ok(t->take.used==193&&t->take.full&&t->done,"Capture honors the remaining song media budget");
   }
   {
    Song s;s.limit=false;s.master=0;

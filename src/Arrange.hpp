@@ -28,7 +28,8 @@ inline void Studio::slider(Graphics& g,Box b,String name,float v,float lo,float 
 }
 inline void Studio::dashboard(Graphics& g){
  int w=std::min(width-92,1100),x=(width-w)/2,top=std::max(30,(height-720)/2),hero=std::min(218,height/4);
- mark(g,{x-4,top,46,46});label(g,{x+50,top,w-250,44},"Vortex",30,white,true);
+ mark(g,{x-4,top,46,46});label(g,{x+50,top,w-445,44},"Vortex",30,white,true);
+ button(g,{x+w-380,top+5,136,34},"Open safe copy",[this]{openFile({},true);},false,sun,"Open without inserts or VST3 instruments   Ctrl+Shift+O");
  button(g,{x+w-235,top+5,113,34},"Open song",[this]{openFile();});
  button(g,{x+w-112,top+5,112,34},"New song",[this]{make(3);},true);
  int y=top+72;
@@ -68,7 +69,7 @@ inline void Studio::dashboard(Graphics& g){
   icon(g,{x+6,y+14,18,18},waveIcon,mint);label(g,{x+36,y,w/3,47},title,15,white,true);
   label(g,{x+w/3+40,y,w/3,47},f.getParentDirectory().getFileName(),14,quiet);
   label(g,{x+w-245,y,233,47},f.getLastModificationTime().formatted("%b %d, %Y    %H:%M"),14,quiet,false,Justification::centredRight);
-  bind(b,f.getFullPathName(),[this,f]{openFile(f);});++found;y+=48;rule(g,x,y,w,1);
+  bind(b,f.getFullPathName(),[this,f]{openFile(f,shift);});++found;y+=48;rule(g,x,y,w,1);
  }
  if(!found)label(g,{x+4,y+11,w-10,28},filter.isEmpty()?"Saved sessions and recovery copies will appear here.":"No songs match the search.",15,quiet);
  label(g,{x,height-47,w-180,28},messageAt&&Time::getMillisecondCounterHiRes()-messageAt<8000?message:projects().getFullPathName(),13,quiet);
@@ -87,6 +88,7 @@ inline void Studio::paint(Graphics& g){
  if(scanner)msg=scanner->status;
  else if(job)msg="Exporting  "+String(roundToInt(100*job->progress.load()))+"%   /   Click Export to cancel";
  else if(!engine.connected&&!verify&&Time::getMillisecondCounterHiRes()-messageAt>5000)msg="No output device. Open Audio & MIDI settings to connect.";
+ else if(safeMode&&Time::getMillisecondCounterHiRes()-messageAt>6500)msg="Plug-ins suspended   /   Project menu to enable   /   MIDI export available";
  else if(Time::getMillisecondCounterHiRes()-messageAt>6500)msg=typing?"Typing keyboard on   /   A W S E D F T G Y H U J   /   Esc to exit":"Space   Play / stop       R   Record       X   Mixer       S   Split       Ctrl + wheel   Zoom";
  label(g,{16,height-26,width-400,26},msg,13,quiet);
  double rate=engine.hz.load();

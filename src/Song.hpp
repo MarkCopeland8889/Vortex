@@ -22,6 +22,9 @@ struct Audio {
  Buffer b;
  double rate=48000;
  String key=Uuid().toString();
+ // Accessed only during document I/O on the owning thread. PCM stays immutable.
+ String archiveHash;
+ std::map<String,std::pair<Time,int64_t>> verified;
  // Display peaks, with separate source samples for audio.
  vector<float> peaks;
  double seconds()const{return b.getNumSamples()/rate;}
@@ -219,11 +222,25 @@ struct Song {
  void tempo(double v){
   setSection({0,v,num,den});
  }
+ Frame mediaFrames()const{
+  Frame total=0;
+  std::map<String,const Audio*> found;
+  auto tally=[&](const shared_ptr<Audio>& a){
+   if(!a)return;
+   auto [it,first]=found.emplace(a->key,a.get());
+   if(!first){require(it->second==a.get()||(!a->archiveHash.isEmpty()&&a->archiveHash==it->second->archiveHash),"Conflicting media identity");return;}
+   require(a->b.getNumChannels()==2&&a->b.getNumSamples()>0&&a->b.getNumSamples()<=48000000&&finite(a->rate,8000,384000),"Invalid stereo media");
+   total+=a->b.getNumSamples();require(total<=96000000,"Project media limit reached. Save the recording in a smaller song.");
+  };
+  for(auto& t:tracks){tally(t.sample);for(auto& a:t.pads)tally(a);for(auto& c:t.clips)tally(c.audio);}
+  return total;
+ }
  void validate()const;
 };
 inline bool guid(const String& s){return s.length()==32 && s.containsOnly("0123456789abcdefABCDEF");}
 inline bool pluginKey(String s){return s.startsWith("v3-")&&guid(s.substring(3));}
 inline void Song::validate()const{
+ mediaFrames();
  require(guid(uid)&&name.isNotEmpty()&&name.length()<=150&&next>0&&next<1000000000,"Invalid project identity");
  require(finite(bpm,30,300)&&num>=1&&num<=16&&(den==2||den==4||den==8||den==16)&&key>=0&&key<12&&finite(loopA,0,100000)&&finite(loopB,loopA+.0625,100010),"Invalid tempo, cycle or meter");
  require(finite(master,-72,12)&&finite(ceiling,-18,0)&&finite(drive,0,24)&&tracks.size()<=maxTracks,"Invalid master");

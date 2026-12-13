@@ -64,6 +64,22 @@ inline int verifyInterface(File dir){
   auto second=boxFor("C#2");mouse(second.x,second.y);pump();check(ui.padIndex==1,"Select a different drum pad");
   FloatingConsole detached(ui);detached.setSize(1200,430);auto snapshot=detached.createComponentSnapshot(detached.getLocalBounds());
   check(snapshot.getWidth()==1200&&!ui.hits.empty(),"Detached mixer paints independently of arrangement hit tests");
+  ui.doc.dirty=false;
+  Song missing;auto& inst=missing.add(external,"Unavailable instrument");inst.instrument="v3-"+Uuid().toString();
+  inst.voiceState="opaque-state";auto& part=missing.region(inst,0,1,"Solo");missing.note(part,60,0,.7);
+  inst.inserts.push_back({"v3-"+Uuid().toString(),"saved-settings",false,missing.next++});
+  missing.inserts.push_back({"PurestGain","",false,missing.next++});
+  auto orphan=dir.getChildFile("missing_plugin.vtxsong");SessionIO::write(orphan,missing);
+  ui.openFile(orphan);pump();ui.dock=Studio::instrument;redraw();
+  check(ui.safeMode&&ui.doc.file==File{}&&ui.doc.dirty&&ui.song.uid!=missing.uid&&ui.protectedSource==orphan,"Unknown VST3 opens a separate safe working copy");
+  ui.dock=Studio::effects;redraw();key(KeyPress::spaceKey);pump(1024);
+  check(ui.engine.newest->master.fx.empty()&&ui.engine.newest->peakL==0,"Suspended inserts and absent instruments do not load or emit substitute audio");
+  ui.edit("Edit offline",[](Song& s){s.tracks.front().clips.front().notes.front().pitch=68;});pump();
+  auto saved=dir.getChildFile("safe_edit.vtxsong");ui.doc.save(saved);auto recovered=SessionIO::read(saved);
+  check(recovered.tracks[0].voiceState=="opaque-state"&&recovered.tracks[0].inserts[0].state=="saved-settings"&&recovered.tracks[0].clips[0].notes[0].pitch==68&&SessionIO::read(orphan).tracks[0].clips[0].notes[0].pitch==60,"Editing a safe copy retains native state and original MIDI");
+  ui.attempt([&]{ui.enablePlugins();});check(ui.safeMode,"Unsuccessful restore keeps the safe graph");
+  ui.openFile(path,true);pump();check(ui.safeMode&&ui.tr()!=nullptr,"Explicit safe open of saved sampler session");
+  ui.enablePlugins();pump();check(!ui.safeMode,"Restore the graph after safe open");
   log.appendText(String(total)+" interface checks passed\n");return 0;
  }catch(const std::exception& e){log.appendText("FAIL "+String(e.what())+"\n");return 1;}
 }

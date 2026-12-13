@@ -197,7 +197,7 @@ inline void Studio::drawSynth(Graphics& g,Box b){
  if(tr()->sound==kit){drawPads(g,b);return;}
  auto& t=*tr();auto color=RGB(palette[t.colour]);int y=b.getY()+11;
  int w=std::min(205,(edgeX-64)/5);int kh=std::clamp(b.getHeight()/3,50,100);int ky=b.getBottom()-kh-10;
- button(g,{17,y,w,29},t.sound==external?parseDesc(catalog.at(t.instrument)).name:t.patchName.isEmpty()?sounds[t.sound]:t.patchName,[this]{chooseSound();},true,color);
+ button(g,{17,y,w,29},t.sound==external?pluginName(t.instrument):t.patchName.isEmpty()?sounds[t.sound]:t.patchName,[this]{chooseSound();},true,color);
  int hx=28+w;
  button(g,{hx,y,98,29},typing?"Typing on":"Typing off",[this]{releaseKeys();typing=!typing;},typing,mint);
  button(g,{hx+105,y,88,29},"Oct  "+String(octave),[this]{int i=menu({"0","1","2","3","4","5","6","7","8"},octave);if(i>=0){releaseKeys();octave=i;}});
@@ -206,7 +206,7 @@ inline void Studio::drawSynth(Graphics& g,Box b){
  if(t.sound<kick)button(g,{hx+419,y,std::min(138,edgeX-hx-425),29},StringArray{"Shape","Oscillators","Filter","Envelope"}[synthPage],[this]{int i=menu({"Shape","Oscillators","Filter","Envelope"},synthPage);if(i>=0)synthPage=i;});
  if(edgeX>hx+700)label(g,{hx+573,y,edgeX-hx-585,29},keyNames[song.key]+(song.minor?" minor":" major")+"   /   "+String(inversion)+" inv.",14,quiet,true);
  y+=40;int cw=(edgeX-244)/3;
- if(t.sound==external)button(g,{17,y,176,30},"Open native editor",[this]{pluginWindow();});
+ if(t.sound==external)button(g,{17,y,176,30},safeMode?"Enable plug-ins":"Open native editor",[this]{pluginWindow();});
  else{
   auto param=[&](int i,String n,float Track::*key,float low,float high){
    int row=i/3;int ty=y+row*42;if(ty+33>ky)return;
@@ -343,7 +343,7 @@ inline void Studio::drawFX(Graphics& g,Box b){
   tool(g,{w+1,y+26,23,24},plusIcon,"Next insert",[this,count]{fxIndex=std::min(count-1,fxIndex+1);});
  }
  for(int i=start;i<std::min(count,start+visible);++i){
-  auto& a=chain[i];auto text=knownFX(a.name)?a.name:parseDesc(catalog.at(a.name)).name;
+  auto& a=chain[i];auto text=knownFX(a.name)?a.name:pluginName(a.name);
   button(g,{14,y+37+28*(i-start),w-23,24},String(i+1)+"    "+text+(a.bypass?"   Off":""),[this,i]{
    fxIndex=i;scrollFX=0;if(!right)return;
    int op=menu({"Move up","Move down","Copy","Duplicate","Remove"});if(op<0)return;
@@ -376,16 +376,21 @@ inline void Studio::drawFX(Graphics& g,Box b){
   y+=46;
  }
  if(!count){label(g,{x,y+12,room,26},"Add an insert to edit its parameters.",16,quiet);return;}
- auto& fx=chain[fxIndex];auto title=knownFX(fx.name)?fx.name:parseDesc(catalog.at(fx.name)).name;
+ auto& fx=chain[fxIndex];auto title=knownFX(fx.name)?fx.name:pluginName(fx.name);
  label(g,{x,y,room-188,26},title,18,white,true);
  button(g,{edgeX-190,y,83,26},"Bypass",[this]{edit("Effect bypass",[&](Song& s){auto& fx=(masterSelected?s.inserts:s.track(selected)->inserts)[fxIndex];fx.bypass=!fx.bypass;});},fx.bypass,sun);
  button(g,{edgeX-99,y,82,26},"Remove",[this]{edit("Removed insert",[&](Song& s){auto& v=masterSelected?s.inserts:s.track(selected)->inserts;v.erase(v.begin()+fxIndex);});});
+ if(safeMode){
+  button(g,{x,y+34,170,28},"Enable plug-ins",[this]{enablePlugins();},true,sun);
+  label(g,{x+186,y+34,room-190,28},"Saved settings retained",14,quiet);
+  return;
+ }
  if(fx.bypass)return;
  int liveIndex=0;for(int i=0;i<fxIndex;++i)if(!chain[i].bypass)++liveIndex;
  auto& active=masterSelected?engine.newest->master:engine.newest->strip(selected)->fx;
  if(liveIndex>=active.fx.size())return;
  auto& params=active.controls[liveIndex];int countParams=(int)params.size();y+=35;
- if(pluginKey(fx.name)){button(g,{x,y,176,28},"Open native editor",[this]{pluginWindow();});return;}
+ if(pluginKey(fx.name)){button(g,{x,y,176,28},safeMode?"Enable plug-ins":"Open native editor",[this]{pluginWindow();});return;}
  if(!countParams){label(g,{x,y,room,24},"Fixed processor  /  No exposed controls",14,quiet);return;}
  int cols=std::clamp(room/158,1,4),span=room/cols,rows=std::max(1,(b.getBottom()-y)/44);
  scrollFX=std::clamp(scrollFX,0,std::max(0,(countParams+cols-1)/cols-rows));
