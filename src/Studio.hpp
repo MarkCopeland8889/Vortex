@@ -394,7 +394,8 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
  bool keyPressed(const KeyPress&)override;
  bool keyStateChanged(bool)override;
  void focusLost(FocusChangeType)override{
-  if(!nativePanel){releaseKeys();engine.send({Action::panic});}
+  // A menu or preset browser can take focus without ending a performance.
+  if(!nativePanel)releaseKeys();
   if(gesture!=idle)cancelDrag();
  }
  bool isInterestedInFileDrag(const StringArray& files)override{return !files.isEmpty()&&File(files[0]).hasFileExtension("wav;flac;mp3;aiff;aif;mid;midi;vtxsong");}

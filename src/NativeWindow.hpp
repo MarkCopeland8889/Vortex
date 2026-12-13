@@ -60,7 +60,11 @@ struct EditorHost final:Component,private AudioProcessorListener {
   if(code=='K'&&!app.typing){waitForK=true;toggleKeys();return true;}
   if(code==KeyPress::spaceKey){app.attempt([&]{app.playStop();});return true;}
   if(app.typing&&typingKeys().indexOfChar((juce_wchar)code)>=0){
-   if(code!='K'||!waitForK)app.keyPressed(k);
+   if(code!='K'||!waitForK){
+    app.keyPressed(k);
+    int key=baseKey()+typingKeys().indexOfChar((juce_wchar)code);
+    if(key<128)playingKeys[key]=true;
+   }
    return true;
   }
   return false;
@@ -72,16 +76,16 @@ struct EditorHost final:Component,private AudioProcessorListener {
  // Some VST3 windows consume JUCE key events in their embedded child. Only
  // check the musical mapping while this editor has focus and Play keys is on.
  void pollKeys(){
-  if(!app.typing||!isShowing()||!getTopLevelComponent()->hasKeyboardFocus(true)&&!app.nativePanel->isActiveWindow())return;
-  if(Component::getCurrentlyModalComponent())return;
+  if(!app.typing||!isShowing())return;
+  bool listen=(getTopLevelComponent()->hasKeyboardFocus(true)||app.nativePanel->isActiveWindow())&&!Component::getCurrentlyModalComponent();
   auto mods=ModifierKeys::getCurrentModifiersRealtime();auto map=typingKeys();
   for(int i=0;i<map.length();++i){
    int pitch=baseKey()+i;if(pitch>127)continue;
    bool pressed=KeyPress::isKeyCurrentlyDown(map[i]);
    if(map[i]=='K'&&waitForK){if(pressed)continue;waitForK=false;}
-   if(pressed&&!playingKeys[pitch]&&!mods.isCommandDown()&&!mods.isAltDown())app.press(pitch);
-   if(!pressed&&mouseKey!=pitch&&(playingKeys[pitch]||app.held.count(pitch)))app.release(pitch);
-   playingKeys[pitch]=pressed;
+   if(listen&&pressed&&!playingKeys[pitch]&&!mods.isCommandDown()&&!mods.isAltDown())app.press(pitch);
+   if(!pressed&&mouseKey!=pitch&&(playingKeys[pitch]||(listen&&app.held.count(pitch))))app.release(pitch);
+   playingKeys[pitch]=pressed&&(listen||playingKeys[pitch]);
   }
  }
  Box piano()const{return {9,getHeight()-foot+35,getWidth()-18,foot-42};}

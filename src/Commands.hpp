@@ -358,7 +358,7 @@ inline bool Studio::keyPressed(const KeyPress& k){
    return;
   }
   if(code==KeyPress::escapeKey){releaseKeys();typing=false;
-   if(drag){cancelDrag();engine.send({Action::panic});return;}
+   if(drag){cancelDrag();repaint();return;}
    trackSelection.clear();notes.clear();regions.clear();focused=0;engine.send({Action::panic});return;}
   if(code==KeyPress::spaceKey){playStop();return;}
   if(code==KeyPress::homeKey){engine.go(0);leftBeat=0;return;}

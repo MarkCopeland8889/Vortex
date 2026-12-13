@@ -33,8 +33,21 @@ inline int checkLiveEditor(File dir){
   playMidi(65,true);peak=render(12000);check(ui.engine.lit[65]&&peak>.0001f,"MIDI callback reaches instrument while editor is open");
   ui.edit("Channel trim",[&](Song& edit){edit.track(id)->db=-8;});render(128);
   check(ui.nativePanel&&ui.nativeLink.processor==ui.engine.live->processorAt(id,0)&&ui.engine.lit[65],"Live instance survives an unrelated edit with a held key");
+  {
+   Component browser;host.addAndMakeVisible(browser);browser.enterModalState(false);
+   ui.focusLost(Component::focusChangedDirectly);ui.serviceNative();
+   auto stillHeld=render(4096);playMidi(70,true);auto response=render(4096);
+   bool heard=ui.engine.lit[65]&&ui.engine.lit[70]&&stillHeld>.0001f&&response>.0001f;
+   browser.exitModalState(0);playMidi(70,false);render(128);
+   check(heard,"Simulated browser focus keeps held MIDI and new notes audible");
+  }
   playMidi(65,false);render(128);check(!ui.engine.lit[65],"MIDI note-off reaches the original processor");
-  ui.engine.send({Action::play});render(512);ui.record();host.keyPressed(KeyPress('D',{},0));render(9000);ui.release(64);render(400);ui.playStop();render(128);ui.timerCallback();render(256);
+  ui.engine.send({Action::play});render(512);
+  auto* channel=ui.engine.live->strip(id);
+  auto moved=*ui.tr();moved.clips[0].notes[0].at=3.75;
+  channel->preview(ui.song,&moved,48000);render(512);
+  check(!channel->sounding[55].vel&&channel->playingEvents().back().time==ui.song.frame(4,48000),"Live VST3 drag releases displaced notes and clips their new end");
+  channel->preview(ui.song,nullptr,48000);render(512);ui.record();host.keyPressed(KeyPress('D',{},0));render(9000);ui.release(64);render(400);ui.playStop();render(128);ui.timerCallback();render(256);
   check(ui.nativePanel&&ui.region()&&ui.region()->notes.size()==1&&ui.region()->notes[0].pitch==64,"Record and commit played notes without closing the editor");
   ui.closeNative();ui.dock=Studio::effects;ui.fxIndex=0;ui.pluginWindow();
   auto effectInstance=ui.nativeLink.processor;
@@ -58,6 +71,9 @@ inline int checkLiveEditor(File dir){
   check(ui.engine.lit[68]&&ui.nativePanel&&ui.nativeLink.track==0,"Master editor leaves selected MIDI instrument playable");
   playMidi(68,false);ui.nativePanel->closeButtonPressed();ui.timerCallback();render(512);
   check(!ui.nativePanel&&ui.engine.running&&!ui.engine.lit[68],"Closing the native window keeps transport running");
+  playMidi(72,true);render(512);ui.focusLost(Component::focusChangedDirectly);render(4096);
+  check(ui.engine.running&&ui.engine.lit[72],"Host browser focus without an editor leaves the MIDI stream running");
+  playMidi(72,false);render(512);
   log.appendText(String(checks)+" live editor checks passed\n");return 0;
  }catch(const std::exception& e){log.appendText("FAIL "+String(e.what())+"\n");return 1;}
 }

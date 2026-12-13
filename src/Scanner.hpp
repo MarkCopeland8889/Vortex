@@ -52,8 +52,16 @@ struct ScanQueue {
   Catalog batch;
   for(auto* child:xml->getChildIterator()){
    auto text=child->toString();auto d=parseDesc(text);
-   require(d.fileOrIdentifier.equalsIgnoreCase(candidate.getFullPathName()),"Unexpected plug-in path");
-   batch[keyForClass(d)]=text;
+   // JUCE may report the module inside a Windows VST3 bundle. Only
+   // accept this exact child of the bundle the user explicitly selected.
+   if(!d.fileOrIdentifier.equalsIgnoreCase(candidate.getFullPathName())){
+    auto contents=candidate.getChildFile("Contents"),arch=contents.getChildFile("x86_64-win");
+    auto binary=arch.getChildFile(candidate.getFileName());
+    require(candidate.isDirectory()&&!candidate.isSymbolicLink()&&!contents.isSymbolicLink()&&!arch.isSymbolicLink()&&
+     !binary.isSymbolicLink()&&binary.existsAsFile()&&d.fileOrIdentifier.equalsIgnoreCase(binary.getFullPathName()),"Unexpected plug-in path");
+   }
+   d.fileOrIdentifier=candidate.getFullPathName();
+   batch[keyForClass(d)]=d.createXml()->toString();
   }
   for(auto& [id,text]:batch){
    require(dir.getChildFile(id+".xml").replaceWithText(text),"Cannot save scan results");known[id]=text;++ok;

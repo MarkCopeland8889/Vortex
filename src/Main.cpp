@@ -69,6 +69,16 @@ public:
     for(auto& [key,xml]:app->catalog)if(parseDesc(xml).name=="Compressor Stereo"){
      app->edit("Insert compressor",[&](Song& song){song.inserts.push_back({key,"",false,song.next++});});capture("Inserts");break;
     }
+    app->masterSelected=false;app->dock=Studio::piano;app->bottom=388;app->showFiles=false;
+    app->select(app->song.tracks[0].id,app->song.tracks[0].clips[0].id);
+    app->edit("Note edges",[](Song& song){
+     auto& c=song.tracks[0].clips[0];c.notes.clear();
+     for(int i=0;i<4;++i){
+      auto pitches=harmony(55+(i==1?5:i==2?2:0),0,false,4,0,false);
+      for(auto pitch:pitches)song.note(c,pitch,i*2.+(i==0?-.5:0),i==3?2.5:1.75);
+     }
+    });
+    app->keyTop=71;app->rollGrid=.5;app->fitRoll();capture("Piano");
     quit();return;
    }
    if(a.size()&&!a[0].endsWithIgnoreCase(".vtxsong")){setApplicationReturnValue(2);quit();return;}

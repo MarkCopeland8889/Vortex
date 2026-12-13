@@ -5,6 +5,14 @@ inline int checkStock(File dir,int offset){
  dir.createDirectory();auto file=dir.getChildFile("stock.txt");if(!offset)file.replaceWithText("");
  Catalog all;stockCatalog(all);int index=0;
  require(!all.empty(),"Missing stock catalog");
+ if(offset==0){
+  Catalog rescanned;auto bundle=assets("Processors").getChildFile("Linux Studio Plugins/LSP.vst3");
+  ScanQueue scan(rescanned,dir.getChildFile("BundleCheck"),{bundle});
+  for(int i=0;i<9000&&!scan.finished;++i){scan.poll();if(!scan.finished)MessageManager::getInstance()->runDispatchLoopUntil(5);}
+  require(scan.finished&&scan.failed==0&&scan.ok==198,"The selected LSP bundle did not scan");
+  for(auto& [key,xml]:rescanned)require(all.count(key)&&parseDesc(xml).fileOrIdentifier==bundle.getFullPathName(),"Inconsistent scanned class");
+  file.appendText("RESCAN 198 LSP classes with stable bundle paths\n");
+ }
  ClockInfo clock;Buffer b(2,block);MidiBuffer events;
  for(auto& [id,xml]:all){
   if(index++<offset)continue;auto d=parseDesc(xml);file.appendText("LOAD "+String(index)+" "+d.name+"\n");
