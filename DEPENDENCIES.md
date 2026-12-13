@@ -1,6 +1,6 @@
 # Personal development dependencies
 
-Check the locked artifact digests in scripts/build.ps1, scripts/setup.ps1 and scripts/bank.csv. Pin approved source tags, SHA-256, local use rights, retrieval date, tested architecture, supported channels and upgrade notes before changing any dependency. Re-run save/restore, native-editor and render tests on an update.
+Check the locked artifact digests in scripts/build.ps1, scripts/setup.ps1, scripts/bank.csv and [the pinned instrument artifacts](scripts/instruments.lock.json). Pin approved source tags, SHA-256, local use rights, retrieval date, tested architecture, supported channels and upgrade notes before changing any dependency. Re-run save/restore, native-editor and render tests on an update.
 
 | Component | Evidence | Work still needed |
 | --- | --- | --- |
@@ -11,7 +11,9 @@ Check the locked artifact digests in scripts/build.ps1, scripts/setup.ps1 and sc
 | [Airwindows](https://www.airwindows.com/vsts/) | The personal build packages 100 effects from WinVST64s. SHA-256 4F30CA7586838058535B3E442322D52728104CF627036BB2A710908FE30570A3 | Local 100-entry [manifest](scripts/bank.csv) includes individual hashes and byte counts. Treat the upstream archive as mutable |
 | [VST3](https://github.com/steinbergmedia/vst3sdk) | Vital 1.5.5 and ValhallaFreqEcho 1.2.0 ran together, including editor creation, state recall and bounce | User input in native editors, MIDI output, many instances and additional bus layouts |
 | [CLAP](https://github.com/free-audio/clap) | Planned | Verify the SDK, multi-class factories, extension negotiation, event IDs, main-thread callbacks and editor teardown |
-| [FluidSynth](https://github.com/FluidSynth/fluidsynth), [sfizz](https://github.com/sfztools/sfizz), [Signalsmith Stretch](https://signalsmith-audio.co.uk/code/stretch/) | Candidates | Test footprint, latency, sound, licensing, supported opcodes, large files and shutdown |
+| [Instruments and players](docs/SoundLibrary.md) | TinySoundFont a3621a1, sfizz 1.2.3, FluidR3, GeneralUser GS, Virtual Playing Orchestra and Salamander | Full sample and articulation coverage, long streaming runs |
+| [Bundled VST3s](docs/NativeCatalog.csv) | LSP 1.2.37 built locally for Windows x64 and portable Surge XT 1.3.4. 200 classes passed short runs. | Individual effect validation, performance and additional buses |
+| [FluidSynth](https://github.com/FluidSynth/fluidsynth) and [Signalsmith Stretch](https://signalsmith-audio.co.uk/code/stretch/) | Candidates | Test footprint, latency, sound, licensing, supported opcodes, large files and shutdown |
 | [WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/overview-features-apis), local agents and optional cloud | Research only | Recheck runtime, policy, account, quota and feature capability at point of use |
 
 Toolchain detection was local. No legacy project build, old dependency cache or original workstation code is a dependency.

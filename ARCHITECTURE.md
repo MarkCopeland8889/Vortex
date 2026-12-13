@@ -2,15 +2,18 @@
 
 > The song is the source of truth. The audio callback consumes a prepared snapshot. The user can keep playing while a sample or AI response loads.
 
-## Implemented in 0.2.1
+## Implemented in 0.3.0
 
 - Main.cpp and Studio.hpp own the application, window, editor shell, device manager, snapshot publication, export worker and shutdown. Commands.hpp, Arrange.hpp, Editors.hpp, MixWindow.hpp and Ink.hpp handle actions, drawing and both mixer views.
 - Song.hpp defines the typed document, validation limits, tempo and meter sections. Document.hpp owns transactions, 64 undo records in memory, project XML, SHA-256 media checks and MIDI files. Split notes share one timing algorithm between the render and MIDI export paths.
 - Transport.hpp owns bounded queues and the sample clock, generated steps, pedal, lead-in and a preallocated take. Engine.hpp renders strips, group sends, external key detection, latency compensation and file exports. Voice.hpp runs built-in instruments.
 - Plugins.hpp hosts the allowlisted effects and registered VST3 processors. Scanner.hpp polls a child per selected VST3 candidate. The editor can suspend all plug-ins while preserving the song state. A plug-in that crashes during processing can still bring down the host.
-- tests/Host.hpp, Studio.hpp and Interface.hpp exercise DSP, files and simulated input. NativeSession.hpp separately requires real plug-ins and the device check is separately invoked.
+- A region retains the complete note event. Document.hpp computes its intersection with the region for both export and playback. Interaction.hpp computes the nearest project grid or bar, tracks the grab offset and previews the selected track. A three-buffer exchange publishes a new immutable event list at a block boundary while playing. A drag commits once on release. Esc returns to the document timeline. Native MIDI note-offs are issued for displaced scheduled notes.
+- NativeWindow.hpp owns one nonmodal window and its keyboard strip. A live editor link holds the active processor across compatible edits. A state change is captured on the UI thread, including before save and export. Bypass, removal or incompatible graph changes detach the window. Offline renders have separate instances. Banks.hpp owns TinySoundFont and sfizz playback. Unchanged library instruments can reuse the device's streaming pool.
+- Track and master target lists include VST3 parameters declared writable. Insert identity and parameter IDs persist in schema 2. Parameter writes follow block boundaries. Tempo follows bar sections.
+- tests/Host.hpp, Studio.hpp and Interface.hpp exercise DSP, files and simulated input. LiveEditor.hpp and Libraries.hpp exercise the bundled content, active plug-in editors, MIDI events, playback and recall. NativeSession.hpp separately requires real plug-ins and the device check is separately invoked.
 
-The remaining sections describe the target design. In the current preview graph preparation, project I/O and native editor operations happen on the owner thread. The audio thread swaps prepared renderers and returns retired graphs for owner-thread destruction. Worker-based loading, disk streaming, a durable edit journal and the assistant service are outstanding.
+The remaining sections describe the target design. In the current preview graph preparation, project I/O and native editor operations happen on the owner thread. The audio thread swaps prepared renderers and returns retired graphs for owner-thread destruction. Worker-based loading, disk-backed recording, a durable edit journal and the assistant service are outstanding.
 
 ## The document owns intent
 

@@ -1,8 +1,12 @@
 # Vortex
 
-[Launch Vortex](out/Vortex/Vortex.exe) · [Portable ZIP](out/Vortex-0.2.1-Windows-x64.zip) · [Quick start](START-HERE.md) · [Hear the example](out/Vortex/Examples/Violet%20Hours.wav) · [See the mixer](out/Vortex/Previews/Mixer.png)
+[Launch Vortex](out/Vortex-0.3/Vortex.exe) · [Portable ZIP](out/Vortex-0.3.0-Windows-x64.zip) · [Quick start](START-HERE.md) · [Hear the example](out/Vortex-0.3/Examples/Violet%20Hours.wav) · [See the mixer](out/Vortex-0.3/Previews/Mixer.png)
 
-**Vortex 0.2.1** is a playable personal Windows x64 preview. Open Violet Hours and press Space. Press X to mix or Shift+X for a second mixer window. The portable folder includes the application, 100 verified effects, an example project, its WAV and MIDI exports, notices and repeatable test results. The folder and local data are excluded from source control.
+**Vortex 0.3.0** is a playable personal Windows x64 preview. Open Violet Hours and press Space. Drag a note in the [piano roll](out/Vortex-0.3/Previews/Piano.png) while it plays. Use Fit to see muted parts outside the clip. Press A for automation, X for the mixer or Shift+X for a second mixer window. Open a native editor and use its Play keys strip to audition sounds.
+
+[Browse 938 sounds](out/Vortex-0.3/Sound%20catalog.csv) · [200 stock VST3 classes](docs/NativeCatalog.csv) · [100 Airwindows effects](scripts/bank.csv) · [Source inventory and limits](docs/SoundLibrary.md) · [Hear the orchestra and drums](out/Vortex-0.3/Examples/Library.wav) · [Hear Surge with LSP](out/Vortex-0.3/Examples/Surge.wav)
+
+Keep the complete folder together. Use Save As on older projects. The portable files and personal data stay outside source control.
 
 The application is **Vortex**. The development folder is Vortex-Astra. This project has independent code, storage and tests.
 

@@ -1,17 +1,20 @@
 # Evidence matrix
 
-Local Windows x64 build 0.2.1, December 12, 2026, source 490a195. See [Progress](../PROGRESS.md) for measured results and direct evidence. Read [target workflows](../TESTING.md) separately from the short tests below.
+Local Windows x64 build 0.3.0, December 13, 2026, application source dd15f8f. See [Progress](../PROGRESS.md) for measured results and direct evidence. Read [target workflows](../TESTING.md) separately from the short tests below.
 
 | Capability | Verified in this build | Still to verify or implement |
 | --- | --- | --- |
-| Native UI | 39 simulated input and layout checks. Dashboard and panels rendered offscreen. | Human interaction, focus, high-DPI displays, touch and window shutdown during operations |
-| Engine | 78 assertions including timing, file rejection, audio capture, routing, media integrity, pre-master stems and output decoding | Long arrangements, graph rebuild stress, crash recovery, multi-device operation |
+| Native UI | 77 simulated input and layout checks. Dashboard and panels rendered offscreen. | Human interaction, focus, high-DPI displays, touch and window shutdown during operations |
+| Engine | 92 assertions including timing, file rejection, audio capture, routing, media integrity, pre-master stems and output decoding | Long arrangements, graph rebuild stress, crash recovery, multi-device operation |
+| Piano roll | While the mouse is held, timing and rendering change at the same grid boundary. Esc cancels the gesture. Both edges, scroll, offset clips, meter changes, group offsets, save and MIDI export are covered. | Physical pinch, high-DPI drag feedback and large arrangements |
+| Live editor | 17 offscreen checks with Surge XT and LSP Compressor Stereo, typing key events, MIDI callback, simulated modal focus, recording, fader edit, bypass, live gain and saved state | Native preset search fields, keyboard focus on real hardware and concurrent third-party dialogs |
+| Stock | 198 LSP classes re-scanned. All 200 VST3 classes loaded and processed short buffers. Two stock editors created. Compressor automation values 0.4 and 0.8 read back. | Per-effect correctness, CPU and long playback |
 | Plug-in bank | 100 distinct hashes and probes. Every exposed parameter compared after restore in independent song sessions. | Listening, complex chains, prolonged runtime and latency sweeps |
 | VST3 | Installed Vital and ValhallaFreqEcho together. Child scan, editor creation, parameter state, song recall and bounce. Missing-class recovery tested separately. | Human interaction with native editors, relocated files, aux buses, CLAP and runtime isolation |
 | Granite | External key isolation and recovery, latency alignment, bypass, overloaded sample peak | Independent true-peak meter, extreme modulation, dense sessions |
 | Recording | Five count-in meters, rolling punch, generated notes, synthetic mono input, channel tap, sample reuse, simulated CC64 sustain | Physical keyboard and microphone recording, long takes, loop modes, interruption recovery |
 | Device | Silent Realtek output run, 48 kHz and 480 frames per callback | Human listening, other devices and buffer settings |
-| Library | Original 24 patches, pad sound recall, project media, imported MIDI and local clips | Content rights and full library inventory, SF2/SFZ and preview workflows |
+| Library | 24 original patches, both GM banks, all 462 SFZ mappings parsed, representative violin, brass and drums rendered, live voice retention, separate offline voice | All velocity layers and articulations, streaming load, third-party content review and preview workflows |
 | Providers and generation | Pending | Codex, Antigravity, MCP, browser and generation tests with authorized inputs |
 | Singularity and X1-X4 | Planned | Separate workstation acceptance, DSP, musical review and production use |
 

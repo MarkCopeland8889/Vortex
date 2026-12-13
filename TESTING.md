@@ -2,7 +2,7 @@
 
 > Keep unit results, actual mouse and keyboard tests, live devices, plug-in compatibility, provider runs and human listening in separate columns.
 
-The [current results](PROGRESS.md) and [build commands](HANDOFF.md) apply to 0.2.1. The following release criteria extend beyond the preview.
+The [current results](PROGRESS.md) and [build commands](HANDOFF.md) apply to 0.3.0. Run the offscreen editor, stock catalog and sounds checks alongside CTest. For a human pass, drag notes across both clip edges while looping, undo and recover the tails with Fit. Play a hardware keyboard while browsing native presets, record from the plug-in strip and confirm note-offs after switching focus. The following release criteria extend beyond the preview.
 
 ## Repeatable audio tests
 
