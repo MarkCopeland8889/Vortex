@@ -1,0 +1,24 @@
+# How to prove a release works
+
+> Keep unit results, actual mouse and keyboard tests, live devices, plug-in compatibility, provider runs and human listening in separate columns.
+
+## Repeatable audio tests
+
+Use deterministic offline fixtures for impulses, sines, silence, clipped input, key pulses, note boundaries, tempo ramps and meter changes. Exercise 44.1, 48 and 96 kHz, block sizes 64 through 1,024 and irregular tail blocks. Require zero dropped note-offs and finite output. Target a maximum one-sample error for conversions and compensated impulse alignment.
+
+**Timing.** A 128-frame buffer at 48 kHz gives roughly 2.67 ms before the next callback. Start with a proposed p99.9 budget of 70% of that interval on a recorded reference configuration. Report maximum duration, missed deadlines and driver dropouts separately. No performance claim without a logged workload and device.
+
+## Workload ladder
+
+Begin with a quiet two-track fixture. Progress to 32 mixed tracks with 128 clips and eight active effects, then stress 100 tracks, hundreds of clips and multiple independent third-party instances. Record while dragging panels and scanning. Measure startup, shutdown, latency, processing, memory and disk use. Run 30-minute stress, then an eight-hour soak. Track each setting and hardware limit.
+
+## End-to-end release run
+
+In Debug and Release, create a song, instantiate a third-party instrument, perform, record, edit, add and automate a native effect, save, quit, reopen and render. Compare the decoded result. Exercise the same steps with real GUI input. Run the browser, libraries and both approved agent tests separately. Complete a clean-install and recovery drill.
+
+**Stop conditions**  
+Block release on a hang, crash, corrupted project, unaccounted lost take, unsafe routing or reproducible severe dropout. Keep a third-party issue separate only after a minimal reproduction identifies it.
+
+Further reading   [ITU-R BS.1770-5](https://www.itu.int/dms_pubrec/itu-r/rec/bs/R-REC-BS.1770-5-202311-I%21%21PDF-E.pdf) · [Plug-in latency](https://support.apple.com/en-ng/guide/logicpro/lgcpe11997ba/mac) · [Windows audio](https://learn.microsoft.com/en-us/windows-hardware/drivers/audio/low-latency-audio)
+
+[Plan index](README.md) · [Requirements](docs/Coverage.md)

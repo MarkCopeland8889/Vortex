@@ -8,3 +8,5 @@ Read the three supplied attachments without opening any other project. This reco
 |Workflow|2803|82308|65C54612966BEDEEC53F0CA888BE923EF5B3D7DA77EC88951BC8F85ACEB91B67|
 
 References below the briefs directory preserve product wishes and acceptance examples, including historical names. Superseded repository instructions have been left out. The original clipboard line is outside these files.
+
+The complete attachments were read. The stored abridged briefs retain product requirements. W01-W03 and W31 govern process. S01, F01-F03 and F64 supply mission or transition instructions. See the [crosswalk](Coverage.md) for their handling. The old codebase is out of scope. Later direct messages take precedence.

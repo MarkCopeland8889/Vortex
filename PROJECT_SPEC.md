@@ -1,8 +1,11 @@
-# Vortex Astra
+# Vortex
+
+The application is **Vortex**. Use `Vortex.exe` for the Windows release. `Vortex-Astra` is the development folder name only. Do not reuse another application’s settings or project identifiers.
+
 A personal, Windows-first production instrument for writing, tracking, arranging, editing, mixing and finishing music in one undoable session. The goal is fast, reversible musical work with pro-level audio integrity. Logic Pro is a workflow reference. This product has its own interface and project format.
 
 ## Source of truth
-The three supplied briefs were read in full. The full functional requirements below are retained for traceability. Older assumptions about repository locations, legacy code, preserving an installed release, test counts, licensing and implementing Singularity immediately do not apply. For this independent line use only new tests, fresh code and primary upstream libraries. No legacy migration without a separate, user-supplied interchange specification. New priority requirements include an independent mixer, an open-source limiter with external key selection, approximately 100 individual open-source plugins and the option to use a licensed local FL installation.
+The three supplied briefs were read in full. The functional requirements below are retained for traceability. Older assumptions about repository locations, legacy code, preserving an installed release, test counts, licensing and implementing Singularity immediately do not apply. For this independent line use only new tests, fresh code and primary upstream libraries. No legacy migration without a separate, user-supplied interchange specification. New priority requirements include an independent mixer, an open-source limiter with external key selection, approximately 100 individual open-source plugins and original native tools for instant sound selection and in-mixer recording. Dedicated FL integration has been dropped. No FL license, bridge or content will be used.
 
 * [DAW vision and required capabilities](docs/briefs/Workstation.md)
 * [Editing, recording, plugins and providers](docs/briefs/Workflow.md)
@@ -13,3 +16,5 @@ The three supplied briefs were read in full. The full functional requirements be
 The pasted clipboard example is data, not a request to load code. Its opaque legacy payload does not describe any EQ bands. Do not invent them. A compatibility reader must safely reject unsupported state. A producer should be able to recover the original of any generated, bounced, or processed part.
 
 The editor and an authorized assistant eventually call identical validated operations. The owner can work entirely offline, inspect a proposed change and undo a whole action. Never require a paid model for core DAW functions.
+
+Read the [complete plan](README.md) and [requirements crosswalk](docs/Coverage.md). Each acceptance row includes all subrequirements in the supplied section. The current activity ends with planning and a review pause.

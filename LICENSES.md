@@ -1,0 +1,12 @@
+# Rights and provenance
+
+Keep this build local and personal. These are engineering inventory notes. No commercial distribution, public releases, reverse migration, account access or purchases are authorized by the plan.
+
+- [JUCE 9 terms](https://github.com/juce-framework/JUCE/blob/9.0.7/LICENSE.md) describe AGPLv3 and commercial licensing alternatives. Keep the upstream material and license notices. Review obligations before sharing.
+- [FST](https://github.com/pierreguillot/FTS) is a GPLv3-or-later compatibility header set. Verify permitted binaries and licenses individually. No Steinberg VST2 SDK bundle.
+- [Granite](https://github.com/epsilon-records/granite) uses the MIT license. Preserve notice for Nate Houk / Epsilon Records. [Airwindows source](https://github.com/airwindows/airwindows) has an MIT notice. Preserve [Chris Johnson's notice](docs/Airwindows-LICENSE.txt). Keep the 100 local binaries tied to their exact provenance.
+- For [FLEX](https://www.image-line.com/flex) and [Edison](https://www.image-line.com/vst-downloads), use the presets and capture workflows as inspiration only. No FL integration, content extraction, repackaging or dependency on a trial. No separate purchase is planned.
+- The user's original project is outside scope. The original attachment line describing an effect is opaque, non-executable example data. The new work uses a different schema.
+- Inventory SF2, SFZ, MIDI, wavetables, impulse responses and individual recordings separately from playback engines. Log origin URL, owner, version, dates, SHA-256, bytes, modifications, terms, required attribution and release classification. Preserve watermark and model metadata for authorized AI generations. Never make public-use assumptions based on price.
+
+See [asset admission](docs/Content.md), [dependencies](DEPENDENCIES.md) and [product decisions](DECISIONS.md).
