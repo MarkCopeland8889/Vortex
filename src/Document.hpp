@@ -47,6 +47,11 @@ struct SessionIO {
     FIELD(z,t,sendBus);FIELD(z,t,sendDb);FIELD(z,t,sendPan);FIELD(z,t,preSend);
     FIELD(z,t,postKey);FIELD(z,t,trim);FIELD(z,t,polarity);
    }
+   if(!loading||z.hasAttribute("oscA")){
+    FIELD(z,t,oscA);FIELD(z,t,oscB);FIELD(z,t,interval);FIELD(z,t,mode);FIELD(z,t,patchName);
+    FIELD(z,t,noise);FIELD(z,t,resonance);FIELD(z,t,env);FIELD(z,t,wobble);FIELD(z,t,width);
+    FIELD(z,t,decay);FIELD(z,t,sustain);FIELD(z,t,drive);
+   }
    FIELD(z,t,tone);FIELD(z,t,attack);FIELD(z,t,release);FIELD(z,t,detune);FIELD(z,t,blend);FIELD(z,t,sub);
    FIELD(z,t,root);FIELD(z,t,instrument);FIELD(z,t,voiceState);audio(z,t.sample);chain(z,t.inserts);
    seq(z,"point",t.curve,[&](XmlElement& p,Point& v){FIELD(p,v,at);FIELD(p,v,db);});

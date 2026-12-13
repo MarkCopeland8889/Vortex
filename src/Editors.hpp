@@ -99,21 +99,56 @@ inline void Studio::drawRoll(Graphics& g,Box b){
  }
  double play=engine.beat-c.at;if(play>=0&&play<c.len)rule(g,xp(play),y,1,b.getHeight(),white);
 }
+inline void Studio::chooseSound(){
+ if(!tr())return;
+ if(tr()->sound==external){pluginWindow();return;}
+ PopupMenu choose;
+ for(int i=keys;i<=lead;++i){
+  PopupMenu sub;sub.addItem(i+1,sounds[i]);
+  int n=0;for(auto& patch:patches){if(patch.kind==i)sub.addItem(100+n,patch.name,true,tr()->patchName==patch.name);++n;}
+  choose.addSubMenu(StringArray{"Keys","Bass","Pads","Plucks","Leads"}[i],sub);
+ }
+ PopupMenu drums;for(int i:{kick,snare,hats,kit})drums.addItem(i+1,sounds[i]);choose.addSubMenu("Drums",drums);
+ choose.addSeparator();choose.addItem(450,"Find a preset...");
+ choose.addItem(451,"Save sound as...");choose.addItem(452,"Load saved sound...");
+ int code=choose.show();if(!code)return;
+ if(code==450){
+  String term=input("Find preset",{});if(term.isEmpty())return;StringArray found;vector<int> matches;int i=0;
+  for(auto& p:patches){if((String(p.name)+" "+sounds[p.kind]).containsIgnoreCase(term)){found.add(p.name);matches.push_back(i);}++i;}
+  require(!found.isEmpty(),"No matching preset");int k=menu(found);if(k<0)return;code=100+matches[k];
+ }
+ if(code>=451){
+  auto dir=dataRoot().getChildFile("Sounds");dir.createDirectory();
+  if(code==451){
+   auto title=input("Save sound",tr()->patchName.isEmpty()?tr()->name:tr()->patchName);if(title.isEmpty())return;
+   Song snapshot;snapshot.name=title;auto& voice=snapshot.add(keys);voice=*tr();voice.clips.clear();voice.curve.clear();voice.inserts.clear();
+   voice.id=1;voice.parent=voice.side=voice.sendBus=0;voice.patchName=title;
+   SessionIO::write(dir.getNonexistentChildFile(File::createLegalFileName(title),".vtxsound"),snapshot);say("Saved "+title);return;
+  }
+  FileChooser fc("Open a Vortex sound",dir,"*.vtxsound");if(!fc.browseForFileToOpen())return;
+  auto model=SessionIO::read(fc.getResult());require(model.tracks.size()==1&&model.tracks.front().midi()&&model.tracks.front().sound!=external,"Select a native sound");
+  auto patch=model.tracks.front();
+  edit("Loaded "+model.name,[&](Song& s){
+   auto& t=*s.track(selected);auto old=t;
+   t=patch;t.id=old.id;t.name=old.name;t.parent=old.parent;t.colour=old.colour;t.clips=old.clips;t.inserts=old.inserts;t.curve=old.curve;
+   t.mute=old.mute;t.solo=old.solo;t.pan=old.pan;t.db=old.db;t.ghost=old.ghost;t.trim=old.trim;t.polarity=old.polarity;
+   t.side=old.side;t.relMs=old.relMs;t.keyGain=old.keyGain;t.postKey=old.postKey;t.sendBus=old.sendBus;t.sendDb=old.sendDb;t.sendPan=old.sendPan;t.preSend=old.preSend;
+  });return;
+ }
+ edit("Changed sound",[&](Song& s){auto* t=s.track(selected);t->sample.reset();if(code>=100)t->loadPatch(patches[code-100]);else t->preset(code-1);});
+}
 inline void Studio::drawSynth(Graphics& g,Box b){
  if(!tr()||!tr()->midi()){center(g,b,"Select an instrument, or choose Add track",16,quiet);return;}
  auto& t=*tr();auto color=RGB(palette[t.colour]);int y=b.getY()+11;
  int w=std::min(205,(edgeX-64)/5);int kh=std::clamp(b.getHeight()/3,50,100);int ky=b.getBottom()-kh-10;
- button(g,{17,y,w,29},t.sound==external?parseDesc(catalog.at(t.instrument)).name:sounds[t.sound],[this]{
-  if(tr()->sound==external){pluginWindow();return;}
-  int type=menu({"Velvet keys","Sub bass","Halo pad","Glass pluck","Saw lead","Kick","Snare","Hi-hat","Drum kit"},tr()->sound);
-  if(type>=0)edit("Changed sound",[&](Song& s){s.track(selected)->preset(type==8?kit:type);});
- },true,color);
+ button(g,{17,y,w,29},t.sound==external?parseDesc(catalog.at(t.instrument)).name:t.patchName.isEmpty()?sounds[t.sound]:t.patchName,[this]{chooseSound();},true,color);
  int hx=28+w;
  button(g,{hx,y,98,29},typing?"Typing on":"Typing off",[this]{releaseKeys();typing=!typing;},typing,mint);
  button(g,{hx+105,y,88,29},"Oct  "+String(octave),[this]{int i=menu({"0","1","2","3","4","5","6","7","8"},octave);if(i>=0){releaseKeys();octave=i;}});
  button(g,{hx+200,y,104,29},chord==1?"Single note":"Chord   "+String(chord),[this]{int i=menu({"Single note","Triad","Seventh","Ninth"});if(i>=0){releaseKeys();chord=i?i+2:1;}},chord>1);
  button(g,{hx+311,y,100,29},arp?"Arp   1/"+String(arp):"Arp off",[this]{arpOptions();},arp!=0,mint);
- if(edgeX>hx+545)label(g,{hx+432,y,edgeX-hx-445,29},keyNames[song.key]+(song.minor?" minor":" major")+"   /   "+String(inversion)+" inv.",14,quiet,true);
+ if(t.sound<kick)button(g,{hx+419,y,std::min(138,edgeX-hx-425),29},StringArray{"Shape","Oscillators","Filter","Envelope"}[synthPage],[this]{int i=menu({"Shape","Oscillators","Filter","Envelope"},synthPage);if(i>=0)synthPage=i;});
+ if(edgeX>hx+700)label(g,{hx+573,y,edgeX-hx-585,29},keyNames[song.key]+(song.minor?" minor":" major")+"   /   "+String(inversion)+" inv.",14,quiet,true);
  y+=40;int cw=(edgeX-244)/3;
  if(t.sound==external)button(g,{17,y,176,30},"Open native editor",[this]{pluginWindow();});
  else{
@@ -121,11 +156,27 @@ inline void Studio::drawSynth(Graphics& g,Box b){
    int row=i/3;int ty=y+row*42;if(ty+33>ky)return;
    slider(g,{19+i%3*cw,ty,cw-22,34},n,t.*key,low,high,"",[this,key,n](float v){edit(n,[&](Song& s){s.track(selected)->*key=v;});},color);
   };
+  if(t.sound<kick&&synthPage==1){
+   StringArray choices{"Factory","Sine","Triangle","Saw","Square","Pulse"};
+   for(int k=0;k<2;++k)button(g,{17+k*cw,y,cw-19,29},String(k?"B   ":"A   ")+choices[k?t.oscB:t.oscA],[this,k,choices]{
+    int n=menu(choices,k?tr()->oscB:tr()->oscA);if(n>=0)edit("Oscillator",[&](Song& s){auto& t=*s.track(selected);(k?t.oscB:t.oscA)=n;});
+   });
+   button(g,{17+2*cw,y,cw-19,29},"B    "+String(t.interval)+" st",[this]{String v=input("Oscillator B semitones",String(tr()->interval));if(v.isNotEmpty())edit("Interval",[&](Song& s){s.track(selected)->interval=v.getIntValue();});});
+   param(3,"Width",&Track::width,.05f,.95f);param(4,"Detune",&Track::detune,0,2);param(5,"Noise",&Track::noise,0,.5f);
+  }else if(t.sound<kick&&synthPage==2){
+   StringArray modes{"Low pass","Band pass","High pass"};button(g,{17,y,cw-19,29},modes[t.mode],[this,modes]{auto n=menu(modes,tr()->mode);if(n>=0)edit("Filter type",[&](Song& s){s.track(selected)->mode=n;});});
+   param(1,"Cutoff",&Track::tone,0,1);param(2,"Resonance",&Track::resonance,0,1);
+   param(3,"Drive",&Track::drive,0,1);param(4,"Envelope",&Track::env,-1,1);param(5,"LFO   /   4 beats",&Track::wobble,0,.48f);
+  }else if(t.sound<kick&&synthPage==3){
+   param(0,"Attack",&Track::attack,0,4);param(1,"Decay",&Track::decay,0,4);param(2,"Sustain",&Track::sustain,0,1);
+   param(3,"Release",&Track::release,0,8);param(4,"Filter depth",&Track::env,-1,1);
+  }else{
   if(t.sound==sampler)button(g,{17,y,cw-22,30},"Root  "+noteName(t.root),[this]{auto v=input("Root MIDI note",String(tr()->root));if(v.isNotEmpty())edit("Root note",[&](Song& s){s.track(selected)->root=v.getIntValue();});});
   else param(0,"Tone",&Track::tone,0,1);
   if(t.sound<kick||t.sound==sampler){
    param(1,"Attack",&Track::attack,0,2);param(2,"Release",&Track::release,0,3);
    if(t.sound!=sampler){param(3,"Blend",&Track::blend,0,1);param(4,"Detune",&Track::detune,0,.55f);param(5,"Sub",&Track::sub,0,1);}
+  }
   }
   if(t.sound>=kick&&t.sound<=hats||t.sound==kit)label(g,{cw+25,y,cw*2-36,32},t.sound==kit?"C2   Kick       D2   Snare       F#2   Hats":"One-shot percussion",14,quiet);
  }

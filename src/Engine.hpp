@@ -36,9 +36,9 @@ struct Strip {
  bool audible=true,direct=true;
  std::atomic<float> peak{0},reduction{0},db,pan;
  explicit Strip(const Track& track):t(track),db(t.db),pan(t.pan){midi.ensureSize(65536);}
- void reset(){synth={};before.clear();after.clear();if(duck)duck->reset();}
+ void reset(){synth.voices={};before.clear();after.clear();if(duck)duck->reset();}
  void prepare(const Song& s,double rate,bool offline,const Catalog& trusted){
-  parent=s.index(t.parent);sendIdx=s.index(t.sendBus);keyIndex=s.index(t.side);
+  synth.bpm=s.bpm;parent=s.index(t.parent);sendIdx=s.index(t.sendBus);keyIndex=s.index(t.side);
   for(auto id=t.parent;id;id=s.tracks[s.index(id)].parent)++depth;
   if(t.sound==external)instrument=create(t.instrument,t.voiceState,rate,offline,trusted);
   fx.prepare(t.inserts,rate,offline,trusted);
@@ -164,7 +164,7 @@ struct Renderer {
  }
  void panic(){
   for(auto& r:strips){
-   r->synth={};r->midi.clear();if(r->instrument){r->midi.addEvent(MidiMessage::allNotesOff(1),0);r->midi.addEvent(MidiMessage::allSoundOff(1),0);}
+   r->synth.voices={};r->midi.clear();if(r->instrument){r->midi.addEvent(MidiMessage::allNotesOff(1),0);r->midi.addEvent(MidiMessage::allSoundOff(1),0);}
   }
  }
  void reset(){panic();limiter.reset();for(auto& r:strips)r->reset();}

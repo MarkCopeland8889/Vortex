@@ -151,6 +151,19 @@ struct Checks {
    reject([&]{bounce(*engine,target,1.,0.,nullptr,&abort);},"Abort rendering");
    ok(SHA256(target)==hash,"Cancelled export preserves destination");
   }
+  {
+   std::set<String> hashes;
+   for(auto& patch:patches){
+    auto s=Song{};auto& t=s.add(keys);t.loadPatch(patch);s.note(s.region(t,0,4,"Tone"),57,0,1);
+    auto f=dir.getChildFile("sound.vtxsound");SessionIO::write(f,s);auto loaded=SessionIO::read(f);
+    require(loaded.tracks[0].patchName==patch.name,"Patch name lost");
+    auto r=make_unique<Renderer>(loaded,48000);MemoryOutputStream audio;
+    float peak=0;for(int j=0;j<52;++j){r->render(j*256,256,true);auto* b=r->mix.getReadPointer(0);audio.write(b,sizeof(float)*256);peak=std::max(peak,r->mix.getMagnitude(0,256));}
+    require(peak>.001&&peak<1,"Patch output "+String(patch.name));
+    hashes.insert(SHA256(audio.getData(),audio.getDataSize()).toHexString());
+   }
+   ok(hashes.size()==std::size(patches),"24 original patches, distinct non-silent test renders after reopen");
+  }
   auto rendered=dir.getChildFile("Violet Hours.wav");
   auto render=make_unique<Renderer>(restored,48000,Catalog{},true);int lag=render->lag;
   bounce(*render,rendered,restored.length());auto decoded=readSound(rendered);

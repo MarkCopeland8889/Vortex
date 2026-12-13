@@ -35,6 +35,8 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
  Drag drag;
  int selected=0,focused=0,fxIndex=0;
  std::set<int> notes,regions;
+ int synthPage=0;
+ void chooseSound();
  int octave=4,chord=1,inversion=0,arp=0;
  int liveDest=0;
  std::map<int,vector<int>> held;bool typing=false;

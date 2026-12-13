@@ -69,11 +69,46 @@ struct Fx {String name;String state;bool bypass=false; Id id=0;};
 enum Sound {keys,bass,pad,pluck,lead,kick,snare,hats,wave,sampler,kit,external,group};
 inline const StringArray sounds{"Velvet keys","Sub bass","Halo pad","Glass pluck","Saw lead","Kick","Snare","Hi-hat","Audio","Sampler","Drum kit","VST3","Group"};
 inline const uint32 palette[]={0xffad96ff,0xff52ccba,0xff669ff0,0xfff6ae65,0xffec859b,0xff75bcf6,0xff9ed57c,0xffd88bdf,0xff7891ef,0xffc49cff};
+struct Patch {
+ const char* name;
+ int kind,a,b,shift;
+ float mix,tuning,low,noise,hue,peak,env,move,rise,fall,hold,tail;
+};
+// Each row is an original voicing of the two-oscillator instrument.
+inline constexpr Patch patches[]{
+ {"Moss electric",keys,1,1,19,.23f,.06f,.04f,.001f,.49f,.15f,.21f,.04f,.004f,.56f,.60f,.48f},
+ {"Celeste",keys,1,2,24,.38f,.10f,0,0,.78f,.08f,.15f,0,.002f,.44f,.23f,.76f},
+ {"Morning organ",keys,1,1,12,.38f,0,.17f,0,.68f,.1f,0,.012f,.015f,.08f,.99f,.12f},
+ {"Tape room",keys,2,1,7,.22f,.16f,.18f,.024f,.38f,.05f,.11f,.11f,.067f,.66f,.67f,.48f},
+ {"Dark upright",keys,2,1,12,.16f,0,.08f,.01f,.25f,.05f,.38f,0,.008f,.44f,.48f,.26f},
+ {"Half light",keys,1,4,12,.16f,.05f,.05f,.012f,.35f,.22f,.2f,.13f,.06f,.43f,.7f,.62f},
+ {"Foundation",bass,1,2,0,.16f,0,.46f,0,.19f,.1f,.06f,0,.006f,.15f,.82f,.14f},
+ {"Low brass",bass,3,4,0,.36f,.055f,.31f,.01f,.21f,.18f,.27f,.04f,.025f,.25f,.69f,.2f},
+ {"Elastic pulse",bass,5,3,12,.24f,0,.39f,0,.17f,.47f,.57f,0,.002f,.22f,.48f,.09f},
+ {"Night train",bass,3,1,0,.67f,.04f,.2f,.014f,.19f,.15f,.4f,0,.007f,.34f,.68f,.1f},
+ {"House square",bass,4,2,-12,.26f,.025f,.09f,0,.22f,.35f,.25f,0,.004f,.13f,.58f,.1f},
+ {"Tidal",pad,3,3,0,.51f,.14f,.1f,.018f,.44f,.16f,.04f,.21f,.52f,1.2f,.77f,1.8f},
+ {"Warm film",pad,2,3,12,.27f,.085f,.28f,.04f,.39f,.22f,.12f,.095f,.21f,.48f,.84f,1.28f},
+ {"Suspended fifth",pad,3,2,7,.46f,.09f,.13f,.005f,.53f,.31f,.08f,.19f,.37f,1.74f,.83f,2.5f},
+ {"Dune",pad,5,2,0,.67f,.11f,.29f,.025f,.28f,.28f,.19f,.10f,.33f,.68f,.72f,1.35f},
+ {"Frosted air",pad,1,3,19,.28f,.09f,.10f,.11f,.65f,.35f,-.23f,.24f,.71f,2.4f,.83f,2.6f},
+ {"Copper",pluck,3,2,12,.56f,.024f,.18f,.016f,.29f,.4f,.64f,0,.003f,.14f,.52f,.22f},
+ {"Thumb piano",pluck,1,2,19,.38f,.05f,.1f,.009f,.58f,.24f,.16f,.04f,.001f,.2f,.65f,.45f},
+ {"Paper reed",pluck,5,1,12,.45f,.09f,.24f,.084f,.38f,.2f,.38f,0,.003f,.17f,.72f,.38f},
+ {"Hollow bell",pluck,1,1,24,.32f,.09f,.15f,0,.75f,.09f,0,0,.002f,.56f,.88f,.61f},
+ {"Wide wire",lead,3,3,0,.48f,.15f,.04f,0,.61f,.17f,.15f,.03f,.011f,.36f,.83f,.32f},
+ {"Flute",lead,1,2,12,.14f,.02f,.03f,.06f,.58f,.27f,.04f,.09f,.052f,.2f,.68f,.16f},
+ {"Arcade",lead,4,5,12,.3f,.035f,.15f,0,.78f,.13f,.03f,0,.002f,.12f,.71f,.08f},
+ {"Velour",lead,2,5,7,.19f,.12f,.11f,.003f,.42f,.31f,.25f,.09f,.05f,.21f,.69f,.32f}
+};
 struct Track {
  Id id=0;String name;int colour=0,sound=keys,parent=0;
  float db=-5,pan=0,tone=.65f,attack=.008f,release=.32f,detune=.09f,blend=.25f,sub=.15f;
  bool mute=false,solo=false,ghost=false,polarity=false,postKey=false,preSend=false;
  float trim=0,sendDb=-12,sendPan=0;int sendBus=0;
+ int oscA=0,oscB=0,interval=0,mode=0;
+ float noise=0,resonance=0,env=0,wobble=0,width=.32f,decay=.4f,sustain=1,drive=0;
+ String patchName;
  int side=0;float keyGain=17,relMs=120;
  shared_ptr<Audio> sample;int root=60;
  vector<Region> clips; vector<Fx> inserts;vector<Point> curve;
@@ -81,11 +116,17 @@ struct Track {
  bool midi()const{return sound!=wave&&sound!=group;}
  Region* clip(int idToFind){for(auto& c:clips)if(c.id==idToFind)return &c;return nullptr;}
  void preset(int type){
+  oscA=oscB=interval=mode=0;patchName={};noise=resonance=env=wobble=drive=0;width=.32f;decay=.4f;sustain=1;
   sound=type;attack=.006f;release=.22f;tone=.68f;blend=.24f;sub=.1f;detune=.06f;
   if(type==pad){attack=.16f;release=.6f;tone=.43f;blend=.52f;detune=.12f;}
   if(type==bass){attack=.004f;release=.08f;tone=.36f;sub=.52f;detune=0;}
   if(type==pluck){attack=.002f;release=.12f;tone=.78f;blend=.46f;}
   if(type==lead){blend=.5f;detune=.09f;tone=.6f;}
+ }
+ void loadPatch(const Patch& p){
+  preset(p.kind);patchName=p.name;oscA=p.a;oscB=p.b;interval=p.shift;
+  blend=p.mix;detune=p.tuning;sub=p.low;noise=p.noise;tone=p.hue;resonance=p.peak;
+  env=p.env;wobble=p.move;attack=p.rise;decay=p.fall;sustain=p.hold;release=p.tail;
  }
 };
 struct Song {
@@ -142,6 +183,8 @@ inline void Song::validate()const{
   checkId(t.id);checkFX(t.inserts);
   require(t.name.isNotEmpty()&&t.name.length()<=128&&t.colour>=0&&t.colour<10&&t.sound>=keys&&t.sound<=group&&t.root>=0&&t.root<=127&&
    (t.sound!=external||pluginKey(t.instrument))&&t.voiceState.length()<=8000000,"Invalid track");
+  require(t.oscA>=0&&t.oscA<=5&&t.oscB>=0&&t.oscB<=5&&t.interval>=-24&&t.interval<=24&&t.mode>=0&&t.mode<=2&&
+   finite(t.noise,0,1)&&finite(t.resonance,0,1)&&finite(t.env,-1,1)&&finite(t.wobble,0,1)&&finite(t.width,.05,.95)&&finite(t.decay,0,4)&&finite(t.sustain,0,1)&&finite(t.drive,0,1)&&t.patchName.length()<129,"Invalid synth patch");
   require(finite(t.db,-72,12)&&finite(t.pan,-1,1)&&finite(t.tone,0,1)&&finite(t.attack,0,4)&&finite(t.release,0,8)&&finite(t.detune,0,2)&&finite(t.blend,0,1)&&finite(t.sub,0,1)&&finite(t.keyGain,0,36)&&finite(t.relMs,1,2000),"Invalid channel setting");
   require(finite(t.trim,-24,24)&&finite(t.sendDb,-72,12)&&finite(t.sendPan,-1,1),"Invalid channel trim or send");
   if(t.sendBus)require(t.sound!=group&&index(t.sendBus)>=0&&tracks[index(t.sendBus)].sound==group&&t.parent!=t.sendBus,"Choose a separate group as the return");

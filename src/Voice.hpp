@@ -6,12 +6,13 @@ struct Voice {
  int key=0,uid=0,kind=0;Frame offset=0;
  double phase=0,phase2=0,sub=0,pos=0,step=0,drift=0,sampleSpeed=0;
  float level=0,value=0,filter=0,prev=0,releaseStep=0;
+ float integrator1=0,integrator2=0;double cyclesPerSec=.5;
  int age=0;uint32 seed=0;bool alive=false;
  void start(const Track& t,const Event& e,double rate){
   *this={};offset=e.time;key=e.key;uid=e.uid;alive=true;kind=t.sound;value=e.vel;
   if(kind==kit)kind=key<=36?kick:(key==38||key==40||key==37)?snare:hats;
   seed=1+(uint32)key*331;step=std::min(.46,MidiMessage::getMidiNoteInHertz(key)/rate);
-  drift=std::min(.47,step*std::pow(2.,t.detune/12.));
+  drift=std::min(.47,step*std::pow(2.,(t.detune+t.interval)/12.));
   if(t.sample)sampleSpeed=t.sample->rate/rate*std::pow(2.,(key-t.root)/12.);
  }
  void off(float amount,double rate){
@@ -23,6 +24,14 @@ struct Voice {
   if(x<dt){double f=x/dt;y+=(1-f)*(1-f);}
   if(x>1-dt){double f=(x-1)/dt;y-=(1+f)*(1+f);}
   return float(y);
+ }
+ static float shape(int wave,double phase,double dt,float width,float fallback){
+  if(!wave)return fallback;
+  if(wave==1)return (float)std::sin(tau*phase);
+  if(wave==2)return (float)(1.-4.*std::abs(phase-.5));
+  if(wave==3)return saw(phase,dt);
+  double shifted=phase+(wave==4?.5:width);shifted-=int(shifted);
+  return saw(phase,dt)-saw(shifted,dt);
  }
  float tick(const Track& t,double rate,float cutoff){
   if(!alive)return 0;
@@ -37,6 +46,7 @@ struct Voice {
    return value*.23f*high*float(std::exp(-sec*38));
   }
   if(releaseStep>0){level-=releaseStep;if(level<=0){alive=false;return 0;}}
+  else if(sec>t.attack)level=t.sustain+(1-t.sustain)*float(std::exp(-4*(sec-t.attack)/std::max(.001f,t.decay)));
   else level=std::min(1.f,level+float(1/std::max(5.,rate*t.attack)));
   if(kind==sampler){
    if(!t.sample||pos>=t.sample->b.getNumSamples()-1){alive=false;return 0;}
@@ -49,8 +59,18 @@ struct Voice {
    first+=.27f*float(std::sin(tau*2*a)*std::exp(-sec*2.3));second=float(std::sin(tau*b*3)*std::exp(-sec*3.7));
   }else if(kind==pad||kind==lead)first=saw(a,step);
   if(kind==pluck)second=float(std::sin(tau*b*2));
-  float x=first+(second-first)*t.blend+t.sub*(float)std::sin(tau*sub);
-  filter+=cutoff*(x-filter);
+  first=shape(t.oscA,a,step,t.width,first);second=shape(t.oscB,b,drift,t.width,second);
+  float x=first+(second-first)*t.blend+t.sub*(float)std::sin(tau*sub)+noise*t.noise;
+  if(t.drive>0)x=std::tanh(x*(1+5*t.drive));
+  if(t.oscA||t.oscB||t.mode||t.env||t.resonance||t.wobble){
+   float m=t.tone+t.env*float(std::exp(-4*sec/std::max(.005f,t.decay)))+t.wobble*(float)std::sin(tau*sec*cyclesPerSec);
+   m=std::clamp(m,0.f,1.f);
+   auto hz=std::min(.42*rate,55.+m*m*14500*(.65+.35*value));
+   float g=(float)std::tan(std::numbers::pi*hz/rate),k=1.95f-1.82f*t.resonance;
+   const float bp=(integrator1+g*(x-integrator2))/(1+g*(g+k)),lp=integrator2+g*bp;
+   integrator1=2*bp-integrator1;integrator2=2*lp-integrator2;
+   filter=t.mode==2?x-k*bp-lp:t.mode==1?bp:lp;
+  }else filter+=cutoff*(x-filter);
   float amp=kind==bass?.42f:kind==lead?.26f:.19f;
   if(kind==keys)amp*=.25f+.75f*float(std::exp(-.92*sec));
   if(kind==pluck)amp*=float(std::exp(-6*sec));
@@ -58,11 +78,11 @@ struct Voice {
  }
 };
 struct Synth {
- std::array<Voice,32> voices{};
+ std::array<Voice,32> voices{};double bpm=120;
  void event(const Track& t,Event e,double rate){
   if(e.vel<=0){for(auto& v:voices)if(v.alive&&v.uid==e.uid&&v.key==e.key)v.off(t.release,rate);return;}
   auto* dst=&voices[0];for(auto& v:voices){if(!v.alive){dst=&v;break;}if(v.age>dst->age)dst=&v;}
-  dst->start(t,e,rate);
+  dst->start(t,e,rate);dst->cyclesPerSec=bpm/240.;
  }
  void render(const Track& t,Buffer& a,double rate,int start,int end){
   float cutoff=float(1-std::exp(-tau*(120.+t.tone*t.tone*13200)/rate));
