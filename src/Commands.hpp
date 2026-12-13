@@ -5,6 +5,7 @@ inline void Studio::timerCallback(){
  if(engine.lost.exchange(false)){armed=false;releaseKeys();say("Audio device changed");}
  if(engine.newest&&std::abs(engine.newest->rate-engine.hz.load())>.1&&!recordRequest)attempt([&]{rebuild();});
  if(engine.done.exchange(false)){
+  releaseKeys();
   recordRequest=false;armed=false;
   attempt([&]{
    edit("Recorded take",[&](Song& s){engine.take.put(s);s.loopB=std::max(s.loopB,s.length());});
@@ -16,7 +17,7 @@ inline void Studio::timerCallback(){
  if(autosaveCountdown>0&&!recordRequest&&!drag&&!home&&--autosaveCountdown==0&&doc.dirty){
   attempt([&]{SessionIO::write(doc.recovery(),song,doc.revision);savedRev=doc.revision;});
  }
- if(arp&&!held.empty())advanceArp();
+
  if(engine.running&&!home&&beatX(engine.beat)>=edgeX&&edgeX>split)leftBeat=std::floor(engine.beat.load()/song.bar())*song.bar();
  if(engine.running&&engine.loop&&engine.beat<leftBeat-.02)leftBeat=0;
  if(!home)repaint();
@@ -235,24 +236,39 @@ inline void Studio::press(int key){
  if(!tr()||!tr()->midi()||key<0||key>127||held.count(key))return;
  liveDest=selected;
  auto pitches=chord==1?vector<int>{key}:harmony(key,song.key,song.minor,chord,inversion);
- if(!arp)for(int n:pitches)engine.note(liveDest,n,.78f);
+ for(int n:pitches){
+  bool duplicate=false;for(auto& [k,old]:held)duplicate|=std::find(old.begin(),old.end(),n)!=old.end();
+  if(!duplicate){
+   if(arp){engine.division=arp;engine.send({Action::arpNote,liveDest,n,.8f});}
+   else engine.note(liveDest,n,.78f);
+  }
+ }
  held[key]=pitches;
- if(arp&&held.size()==1){arpTime=0;arpPos=0;advanceArp();}
 }
 inline void Studio::release(int key){
  if(!held.count(key))return;
  auto sounding=held[key];held.erase(key);
- if(!arp)for(int n:sounding){bool found=false;for(auto& [k,a]:held)found|=std::find(a.begin(),a.end(),n)!=a.end();if(!found)engine.note(liveDest,n,0);}
- if(held.empty()&&lastArp>=0){engine.note(liveDest,lastArp,0);lastArp=-1;}
+ for(int n:sounding){
+  bool found=false;for(auto& [k,a]:held)found|=std::find(a.begin(),a.end(),n)!=a.end();
+  if(!found){if(arp)engine.send({Action::arpNote,liveDest,n,0});else engine.note(liveDest,n,0);}
+ }
 }
 inline void Studio::releaseKeys(){while(!held.empty())release(held.begin()->first);}
-inline void Studio::advanceArp(){
- double now=Time::getMillisecondCounterHiRes();
- if(now<arpTime||held.empty()||!arp)return;
- vector<int> sequence;for(auto& [k,a]:held)sequence.insert(sequence.end(),a.begin(),a.end());
- if(sequence.empty())return;std::sort(sequence.begin(),sequence.end());
- if(lastArp>=0)engine.note(liveDest,lastArp,0);lastArp=sequence[arpPos++%sequence.size()];engine.note(liveDest,lastArp,.78f);
- double interval=60000/song.bpm*4/arp;arpTime=arpTime<now-interval?now+interval:arpTime+interval;
+inline void Studio::arpOptions(){
+ releaseKeys();
+ PopupMenu m,rates,dirs,gates,spans,swings;
+ m.addItem(1,"Off",true,!arp);
+ int values[]{1,2,4,8,12,16,24,32,64,128};
+ for(int i=0;i<10;++i)rates.addItem(10+i,"1/"+String(values[i]),true,arp==values[i]);
+ for(int i=0;i<4;++i)dirs.addItem(20+i,StringArray{"Up","Down","Up and down","Shuffled"}[i],true,engine.order==i);
+ for(int i=1;i<=3;++i)spans.addItem(30+i,String(i)+" oct",true,engine.octaves==i);
+ for(int i=1;i<=5;++i)gates.addItem(40+i,String(20*i)+"%",true,roundToInt(engine.gate.load()*5)==i);
+ for(int i=0;i<=5;++i)swings.addItem(50+i,String(50+5*i)+"%",true,roundToInt(engine.swing.load()*10)==i);
+ m.addSubMenu("Rate",rates);m.addSubMenu("Direction",dirs);m.addSubMenu("Range",spans);m.addSubMenu("Gate",gates);m.addSubMenu("Swing",swings);
+ int k=m.show();if(!k)return;
+ if(k==1)arp=0;else if(k<20)arp=values[k-10];
+ else{if(!arp)arp=8;if(k<30)engine.order=k-20;else if(k<40)engine.octaves=k-30;else if(k<50)engine.gate=.2f*(k-40);else engine.swing=.1f*(k-50);}
+ if(arp)engine.division=arp;
 }
 inline String typingKeys(){return "AWSEDFTGYHUJKOLP;'";}
 inline bool Studio::keyPressed(const KeyPress& k){

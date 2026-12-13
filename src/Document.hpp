@@ -26,7 +26,7 @@ struct SessionIO {
  void audio(XmlElement& x,shared_ptr<Audio>& a){
   String k=a?a->key:String{};attr(x,"audio",k);if(k.isEmpty())return;
   require(guid(k),"Invalid media identity");
-  auto dir=folder.getChildFile("Audio");auto file=dir.getChildFile(k+".wav");
+  auto dir=folder.getChildFile("Audio");require(!dir.isSymbolicLink(),"Cannot use linked media folders");auto file=dir.getChildFile(k+".wav");
   if(loading){
    if(!cache.count(k)){require(file.existsAsFile()&&!file.isSymbolicLink(),"Missing media "+k+".wav");cache[k]=readSound(file);cache[k]->key=k;frames+=cache[k]->b.getNumSamples();require(frames<=96000000,"Media limit exceeded");}
    a=cache[k];
@@ -63,8 +63,11 @@ struct SessionIO {
  static Song read(File path){
   require(path.getSize()>0&&path.getSize()<64000000,"Missing or oversized project");
   auto txt=path.loadFileAsString();require(!txt.containsIgnoreCase("<!DOCTYPE")&&!txt.containsIgnoreCase("<!ENTITY"),"Invalid project contents");
+  require(txt.contains("<vortex-session")&&!txt.containsChar(0x1a),"Incomplete project");
   auto xml=parseXML(txt);require(xml&&xml->hasTagName("vortex-session")&&xml->getIntAttribute("version")==1,"Expected a Vortex session, format 1");
-  SessionIO io{path.getParentDirectory(),true};Song s;io.visit(*xml,s);s.validate();return s;
+  auto dir=path.getParentDirectory();
+  if(path.hasFileExtension("vtxbackup")&&dir.getFileName()=="Backups")dir=dir.getParentDirectory();
+  SessionIO io{dir,true};Song s;io.visit(*xml,s);s.validate();return s;
  }
 };
 struct Document {

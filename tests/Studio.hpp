@@ -72,6 +72,33 @@ struct Checks {
    for(int i=0;i<96;++i){r->render(i*256,256,true);peak=std::max(peak,r->mix.getMagnitude(0,256));}
    ok(peak>.5&&peak<.71,"Master sample ceiling with overload "+number(toDb(peak),3)+" dBFS");
   }
+  {
+   auto path=dir.getChildFile("input.vtxsong"),backup=dir.getChildFile("Backups");
+   backup.createDirectory();auto copy=backup.getChildFile("older-take.vtxbackup");require(path.copyFileTo(copy),"Backup copy failed");
+   ok(SessionIO::read(copy).tracks.front().clips.front().audio->b.getNumSamples()==500,"Backup locates original project audio");
+  }
+  {
+   auto arpRun=[&](int size){
+    auto t=make_unique<Transport>();Song s;s.bpm=120;int id=s.add(keys).id;t->publish(make_unique<Renderer>(s,48000));
+    t->division=8;t->gate=.5f;t->swing=.25f;t->take.prepare(id,false,48000);
+    t->send({Action::play});t->send({Action::record});
+    for(int n:harmony(62,0,false,4,0))t->send({Action::arpNote,id,n,.8f});
+    for(int i=0;i<48000;i+=size)t->process(nullptr,0,nullptr,0,std::min(size,48000-i));
+    t->send({Action::stop});t->process(nullptr,0,nullptr,0,1);t->take.put(s);s.validate();
+    return s.tracks.front().clips.front().notes;
+   };
+   auto a=arpRun(137),b=arpRun(1024);ok(a.size()==4&&b.size()==4,"Four generated arpeggio notes printed once");
+   int k=0;
+   for(auto n:a){
+    ok(n.pitch==std::array<int,4>{62,65,69,72}[k]&&n.pitch==b[k].pitch&&n.at==b[k].at&&n.len==b[k].len&&n.at==std::array<double,4>{0,.625,1,1.625}[k]&&n.len==(k%2?.1875:.3125),"Sample-clock swing and gate at step "+String(k+1));++k;
+   }
+  }
+  {
+   Song s;s.limit=false;s.master=0;auto& t=s.add(keys);s.note(s.region(t,0,4,"Hold"),64,0,3);auto voice=make_unique<Transport>();
+   voice->publish(make_unique<Renderer>(s,48000));voice->send({Action::play});voice->process(nullptr,0,nullptr,0,8192);
+   s.tracks.front().db=-7;voice->publish(make_unique<Renderer>(s,48000));voice->process(nullptr,0,nullptr,0,512);
+   ok(voice->newest->peakL>.001,"No lost held voice after fader edit");
+  }
   auto rendered=dir.getChildFile("Violet Hours.wav");
   auto render=make_unique<Renderer>(restored,48000,Catalog{},true);int lag=render->lag;
   bounce(*render,rendered,restored.length());auto decoded=readSound(rendered);

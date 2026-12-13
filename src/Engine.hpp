@@ -10,10 +10,13 @@ inline unique_ptr<Processor> create(const String& name,const String& state,doubl
 struct Chain {
  vector<unique_ptr<Processor>> fx;
  int latency=0;
+ vector<vector<std::pair<String,float>>> controls;
  void prepare(const vector<Fx>& chain,double rate,bool offline,const Catalog& trusted){
   for(auto& f:chain){
    if(f.bypass)continue;
    fx.push_back(create(f.name,f.state,rate,offline,trusted));latency+=fx.back()->latency();
+   auto& params=controls.emplace_back();
+   if(knownFX(f.name))for(int i=0;i<fx.back()->count();++i)params.emplace_back(fx.back()->label(i),fx.back()->read(i));
   }
  }
  void run(Buffer& a,MidiBuffer& m,int n,const ClockInfo& clock){
@@ -47,8 +50,9 @@ struct Strip {
   }
   for(auto& clip:t.clips)for(auto n:clip.notes){
    auto frame=s.frame(clip.at+n.at,rate);
-   events.push_back({frame,n.pitch,n.vel,n.id});
-   events.push_back({std::max(frame+1,s.frame(clip.at+n.at+n.len,rate)),n.pitch,0,n.id});
+   auto until=std::max(frame+1,s.frame(clip.at+n.at+n.len,rate));
+   events.push_back({frame,n.pitch,n.vel,n.id,until});
+   events.push_back({until,n.pitch,0,n.id});
   }
   std::sort(events.begin(),events.end(),[](auto a,auto b){return a.time<b.time||(a.time==b.time&&a.vel<b.vel);});
  }
@@ -124,6 +128,24 @@ struct Renderer {
   scratch.ensureSize(16384);
  }
  Strip* strip(int id){int i=song.index(id);return i<0?nullptr:strips[i].get();}
+ // No allocation or reclamation at the callback boundary. Only migrate matching voices.
+ void carryVoices(const Renderer& old,Frame at){
+  for(auto& strip:strips){
+   int prev=old.song.index(strip->t.id);if(prev<0)continue;
+   auto& last=*old.strips[prev];
+   if(last.t.sound!=strip->t.sound||strip->instrument||last.t.sample.get()!=strip->t.sample.get())continue;
+   int index=0;
+   for(auto& voice:last.synth.voices)if(voice.alive){
+    bool keep=voice.uid<0||voice.releaseStep>0||voice.kind>=kick&&voice.kind<=hats;
+    if(!keep){
+     auto it=std::lower_bound(strip->events.begin(),strip->events.end(),voice.offset,[](auto& e,Frame f){return e.time<f;});
+     for(int n=0;n<128&&it!=strip->events.end()&&it->time==voice.offset;++n,++it)
+      if(it->uid==voice.uid&&it->key==voice.key&&it->until>=at){keep=true;break;}
+    }
+    if(keep)strip->synth.voices[index++]=voice;
+   }
+  }
+ }
  void live(int id,int note,float vel){
   auto* r=strip(id);if(!r||!r->t.midi())return;
   if(r->instrument)r->midi.addEvent(vel>0?MidiMessage::noteOn(1,note,vel):MidiMessage::noteOff(1,note),0);

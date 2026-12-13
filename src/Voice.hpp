@@ -1,14 +1,14 @@
 #pragma once
 #include "Document.hpp"
 namespace va {
-struct Event {Frame time=0;int key=0;float vel=0;int uid=0;};
+struct Event {Frame time=0;int key=0;float vel=0;int uid=0;Frame until=0;};
 struct Voice {
- int key=0,uid=0,kind=0;
+ int key=0,uid=0,kind=0;Frame offset=0;
  double phase=0,phase2=0,sub=0,pos=0,step=0,drift=0,sampleSpeed=0;
  float level=0,value=0,filter=0,prev=0,releaseStep=0;
  int age=0;uint32 seed=0;bool alive=false;
  void start(const Track& t,const Event& e,double rate){
-  *this={};key=e.key;uid=e.uid;alive=true;kind=t.sound;value=e.vel;
+  *this={};offset=e.time;key=e.key;uid=e.uid;alive=true;kind=t.sound;value=e.vel;
   if(kind==kit)kind=key<=36?kick:(key==38||key==40||key==37)?snare:hats;
   seed=1+(uint32)key*331;step=std::min(.46,MidiMessage::getMidiNoteInHertz(key)/rate);
   drift=std::min(.47,step*std::pow(2.,t.detune/12.));

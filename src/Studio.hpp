@@ -22,8 +22,8 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
  Drag drag;
  int selected=0,focused=0,fxIndex=0;
  std::set<int> notes,regions;
- int octave=4,chord=1,inversion=0,arp=0,arpPos=0;
- double arpTime=0;int lastArp=-1,liveDest=0;
+ int octave=4,chord=1,inversion=0,arp=0;
+ int liveDest=0;
  std::map<int,vector<int>> held;bool typing=false;
  bool home=true,automation=false,showFiles=false,armed=false,recordRequest=false,masterSelected=false;
  bool noteFocus=false;
@@ -100,7 +100,7 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
   say(doc.history(redo));engine.publish(std::move(built));reconcile();autosaveCountdown=35;
  }
  void playStop(){
-  if(engine.running||recordRequest){engine.send({Action::stop});return;}
+  if(engine.running||recordRequest){releaseKeys();engine.send({Action::stop});return;}
   require(engine.connected||verify,"Open Audio settings and select an output");engine.send({Action::play});
  }
  void record(){
@@ -120,7 +120,7 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
  void activate(Song s,File path={}){
   auto r=make_unique<Renderer>(s,engine.hz.load(),catalog);
   releaseKeys();engine.send({Action::stop});engine.go(0);doc.load(std::move(s),path);engine.publish(std::move(r));
-  leftBeat=0;zoom=1;scrollY=mixX=0;heights.clear();selectFirst();home=false;dock=piano;armed=typing=automation=false;autosaveCountdown=0;say("Opened "+song.name);
+  leftBeat=0;zoom=1;scrollY=mixX=0;heights.clear();selectFirst();home=false;keyTop=71;dock=piano;armed=typing=automation=false;autosaveCountdown=0;say("Opened "+song.name);
  }
  String input(String title,String value){
   AlertWindow a(title,"",MessageBoxIconType::NoIcon,this);
@@ -241,10 +241,10 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
  void press(int key);
  void release(int key);
  void releaseKeys();
- void advanceArp();
+ void arpOptions();
  bool keyPressed(const KeyPress&)override;
  bool keyStateChanged(bool)override;
- void focusLost(FocusChangeType)override{releaseKeys();}
+ void focusLost(FocusChangeType)override{releaseKeys();engine.send({Action::panic});}
  bool isInterestedInFileDrag(const StringArray& files)override{return !files.isEmpty()&&File(files[0]).hasFileExtension("wav;flac;mp3;aiff;aif;mid;midi;vtxsong");}
  void filesDropped(const StringArray& files,int,int)override{attempt([&]{for(auto& p:files)if(File(p).hasFileExtension("vtxsong"))openFile(File(p));else importFile(File(p));});}
  double snap(double v)const{return std::max(0.,grid<=0?v:std::round(v/grid)*grid);}

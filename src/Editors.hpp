@@ -110,7 +110,7 @@ inline void Studio::drawSynth(Graphics& g,Box b){
  button(g,{hx,y,98,29},typing?"Typing on":"Typing off",[this]{releaseKeys();typing=!typing;},typing,mint);
  button(g,{hx+105,y,88,29},"Oct  "+String(octave),[this]{int i=menu({"0","1","2","3","4","5","6","7","8"},octave);if(i>=0){releaseKeys();octave=i;}});
  button(g,{hx+200,y,104,29},chord==1?"Single note":"Chord   "+String(chord),[this]{int i=menu({"Single note","Triad","Seventh","Ninth"});if(i>=0){releaseKeys();chord=i?i+2:1;}},chord>1);
- button(g,{hx+311,y,100,29},arp?"Arp   1/"+String(arp):"Arp off",[this]{int i=menu({"Off","1/4","1/8","1/16","1/32"});if(i>=0){releaseKeys();arp=i?2<<i:0;}},arp!=0,mint);
+ button(g,{hx+311,y,100,29},arp?"Arp   1/"+String(arp):"Arp off",[this]{arpOptions();},arp!=0,mint);
  if(edgeX>hx+545)label(g,{hx+432,y,edgeX-hx-445,29},keyNames[song.key]+(song.minor?" minor":" major")+"   /   "+String(inversion)+" inv.",14,quiet,true);
  y+=40;int cw=(edgeX-244)/3;
  if(t.sound==external)button(g,{17,y,176,30},"Open native editor",[this]{pluginWindow();});
@@ -265,15 +265,15 @@ inline void Studio::drawFX(Graphics& g,Box b){
  int liveIndex=0;for(int i=0;i<fxIndex;++i)if(!chain[i].bypass)++liveIndex;
  auto& active=masterSelected?engine.newest->master:engine.newest->strip(selected)->fx;
  if(liveIndex>=active.fx.size())return;
- auto& p=*active.fx[liveIndex];y+=35;
+ auto& params=active.controls[liveIndex];int countParams=(int)params.size();y+=35;
  if(pluginKey(fx.name)){button(g,{x,y,176,28},"Open native editor",[this]{pluginWindow();});return;}
- if(!p.count()){label(g,{x,y,room,24},"Fixed processor  /  No exposed controls",14,quiet);return;}
+ if(!countParams){label(g,{x,y,room,24},"Fixed processor  /  No exposed controls",14,quiet);return;}
  int cols=std::clamp(room/158,1,4),span=room/cols,rows=std::max(1,(b.getBottom()-y)/44);
- scrollFX=std::clamp(scrollFX,0,std::max(0,(p.count()+cols-1)/cols-rows));
+ scrollFX=std::clamp(scrollFX,0,std::max(0,(countParams+cols-1)/cols-rows));
  for(int j=0;j<cols*rows;++j){
-  int i=j+scrollFX*cols;if(i>=p.count())break;
-  auto nm=p.label(i);if(nm.isEmpty())nm="Control "+String(i+1);
-  slider(g,{x+j%cols*span,y+j/cols*44,span-18,34},nm,p.read(i),0,1,"",[this,i,nm](float v){
+  int i=j+scrollFX*cols;if(i>=countParams)break;
+  auto nm=params[i].first;if(nm.isEmpty())nm="Control "+String(i+1);
+  slider(g,{x+j%cols*span,y+j/cols*44,span-18,34},nm,params[i].second,0,1,"",[this,i,nm](float v){
    auto& f=(masterSelected?song.inserts:tr()->inserts)[fxIndex];auto clone=create(f.name,f.state,engine.hz,false,catalog);clone->write(i,v);auto state=clone->state();
    edit("Changed "+nm,[&](Song& s){(masterSelected?s.inserts:s.track(selected)->inserts)[fxIndex].state=state;});
   });
