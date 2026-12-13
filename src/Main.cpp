@@ -1,6 +1,7 @@
 #include "../tests/Interface.hpp"
 #include "../tests/Studio.hpp"
 #include "../tests/Host.hpp"
+#include "../tests/NativeSession.hpp"
 using namespace va;
 class MainWindow final:public DocumentWindow {
 public:
@@ -25,6 +26,7 @@ public:
   theme.setColour(PopupMenu::highlightedTextColourId,back);LookAndFeel::setDefaultLookAndFeel(&theme);
   auto a=getCommandLineParameterArray();
   try{
+   if(a[0]=="--native-session"&&a.size()==4){setApplicationReturnValue(nativeSession(File(a[1]),File(a[2]),File(a[3])));quit();return;}
    if(a[0]=="--probe"){setApplicationReturnValue(probe(File(a[1]),File(a[2])));quit();return;}
    if(a[0]=="--host"){setApplicationReturnValue(verifyPlugins(File(a[1]),a[2],File(a[3])));quit();return;}
    if(a[0]=="--verify"){setApplicationReturnValue(verifyStudio(File(a[1])));quit();return;}

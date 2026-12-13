@@ -84,7 +84,8 @@ inline void Studio::paint(Graphics& g){
  header(g);arrangement(g);drawDock(g);if(showFiles)files(g);
  box(g,{0,height-26,width,26},RGB(0xff171820));
  String msg=message;
- if(job)msg="Exporting  "+String(roundToInt(100*job->progress.load()))+"%   /   Click Export to cancel";
+ if(scanner)msg=scanner->status;
+ else if(job)msg="Exporting  "+String(roundToInt(100*job->progress.load()))+"%   /   Click Export to cancel";
  else if(!engine.connected&&!verify&&Time::getMillisecondCounterHiRes()-messageAt>5000)msg="No output device. Open Audio & MIDI settings to connect.";
  else if(Time::getMillisecondCounterHiRes()-messageAt>6500)msg=typing?"Typing keyboard on   /   A W S E D F T G Y H U J   /   Esc to exit":"Space   Play / stop       R   Record       X   Mixer       S   Split       Ctrl + wheel   Zoom";
  label(g,{16,height-26,width-400,26},msg,13,quiet);
@@ -93,7 +94,7 @@ inline void Studio::paint(Graphics& g){
 }
 inline void Studio::header(Graphics& g){
  box(g,{0,0,width,61},panel);rule(g,0,60,width,1);
- mark(g,{12,12,36,36});bind({4,4,49,50},"Projects",[this]{if(discard()){engine.send({Action::stop});refreshFiles();home=true;}});
+ mark(g,{12,12,36,36});bind({4,4,49,50},"Projects",[this]{if(discard()){doc.dirty=false;engine.send({Action::stop});refreshFiles();home=true;}});
  tool(g,{54,14,30,32},menuIcon,"File and project menu",[this]{fileMenu();});
  label(g,{89,11,split-99,37},title(),17,white,true);bind({89,11,split-99,37},"File and project menu",[this]{fileMenu();});
  int x=split+4;
@@ -135,7 +136,9 @@ inline void Studio::header(Graphics& g){
   int i=menu({"Free","1/1","1/2","1/4","1/8","1/12","1/16","1/24","1/32"});if(i>=0)grid=std::array<double,9>{0,4,2,1,.5,1./3,.25,1./6,.125}[i];
  });
  button(g,{a+209,68,64,26},"Split",[this]{splitClip();},false,violet,"Split region at playhead   S");
- if(width-a>700)button(g,{a+281,68,90,26},"Duplicate",[this]{paste(true);},false,violet,"Duplicate selection   Ctrl+D");
+ if(width-a>786)button(g,{a+281,68,90,26},"Duplicate",[this]{paste(true);},false,violet,"Duplicate selection   Ctrl+D");
+ if(width-a>786)button(g,{a+383,68,105,26},scanner?"Cancel scan":"Scan plug-ins",[this]{scans();},scanner!=nullptr,sun);
+ else button(g,{a+281,68,82,26},scanner?"Cancel":"Scan",[this]{scans();},scanner!=nullptr,sun);
  tool(g,{width-295,67,30,28},minusIcon,"Zoom out",[this]{zoom=std::max(.4,zoom/1.25);});
  button(g,{width-262,68,54,26},"Fit",[this]{zoom=std::clamp(32./song.length(),.08,24.);leftBeat=0;});
  tool(g,{width-205,67,30,28},plusIcon,"Zoom in",[this]{zoom=std::min(24.,zoom*1.25);});

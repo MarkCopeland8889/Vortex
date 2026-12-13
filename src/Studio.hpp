@@ -1,5 +1,6 @@
 #pragma once
 #include "Ink.hpp"
+#include "Scanner.hpp"
 namespace va {
 struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
  enum Dock{piano,instrument,mixer,effects,detail,hidden};
@@ -26,6 +27,7 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
  Document doc;Song& song=doc.song;
  Catalog catalog; Transport engine; AudioDeviceManager devices;
  unique_ptr<Export> job;
+ unique_ptr<ScanQueue> scanner;
  unique_ptr<TooltipWindow> tips;
  unique_ptr<DocumentWindow> detached;
  void popMixer();
@@ -54,7 +56,7 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
  double copiedSeconds=0;
  std::optional<Region> copied;vector<Note> copiedNotes;
  std::optional<Fx> copiedFX;
- std::optional<Track> copiedTrack;
+ 
  int savedRev=-1,autosaveCountdown=0,tap=0;bool pre=false;
  const bool verify;
  explicit Studio(bool test=false):verify(test){
@@ -70,7 +72,7 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
   rebuild();setSize(1450,900);
  }
  ~Studio()override{
-  stopTimer();detached.reset();tips.reset();devices.removeMidiInputDeviceCallback({},&engine);devices.removeAudioCallback(&engine);
+  stopTimer();scanner.reset();detached.reset();tips.reset();devices.removeMidiInputDeviceCallback({},&engine);devices.removeAudioCallback(&engine);
   devices.closeAudioDevice();job.reset();
  }
  void say(String m){message=m;messageAt=Time::getMillisecondCounterHiRes();repaint();}
@@ -259,7 +261,7 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
  }
  void timerCallback()override;
  void loadCatalog();
- void scan(bool asInstrument);
+ void scan(bool asInstrument);void scans();
  void pluginWindow();
  void insertFX();
  void fileMenu();

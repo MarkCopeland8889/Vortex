@@ -2,6 +2,10 @@
 namespace va {
 inline void Studio::timerCallback(){
  engine.collect();
+ if(scanner){
+  scanner->poll();
+  if(scanner->finished||scanner->stopped){say(scanner->stopped?"Scan cancelled":scanner->status);scanner.reset();}
+ }
  if(engine.lost.exchange(false)){armed=false;releaseKeys();say("Audio device changed");}
  if(engine.newest&&std::abs(engine.newest->rate-engine.hz.load())>.1&&!recordRequest)attempt([&]{rebuild();});
  if(engine.done.exchange(false)){
@@ -31,27 +35,37 @@ inline void Studio::loadCatalog(){
   auto id=file.getFileNameWithoutExtension();
   if(!pluginKey(id)||file.getSize()>1048576)continue;
   auto xml=file.loadFileAsString();
-  try{auto d=parseDesc(xml);if(d.fileOrIdentifier.endsWithIgnoreCase(".vst3"))catalog.emplace(id,xml);}catch(...){}
+  try{auto d=parseDesc(xml);if(d.fileOrIdentifier.endsWithIgnoreCase(".vst3")&&id==keyForClass(d))catalog.emplace(id,xml);}catch(...){}
  }
 }
-inline void Studio::scan(bool asInstrument){
- FileChooser fc("Select a trusted VST3",File("C:/Program Files/Common Files/VST3"),"*.vst3");
- if(!fc.browseForFileToOpen())return;
- auto file=fc.getResult();auto dir=dataRoot().getChildFile("Plug-ins");dir.createDirectory();
- TemporaryFile tmp(dir.getChildFile("scan.xml"));ChildProcess child;
- require(child.start(StringArray{executable().getFullPathName(),"--probe",file.getFullPathName(),tmp.getFile().getFullPathName()},0),"Could not launch scanner");
- if(!child.waitForProcessToFinish(15000)){child.kill();throw std::runtime_error("Scan timed out. The plug-in was skipped.");}
- require(!child.getExitCode()&&tmp.getFile().getSize()<1048576,"VST3 scan failed");
- auto xml=parseXML(tmp.getFile());require(xml&&xml->hasTagName("plugins"),"Invalid scanner report");
- int count=0;
- for(auto* item:xml->getChildIterator()){
-  auto text=item->toString();auto d=parseDesc(text);
-  require(d.fileOrIdentifier.equalsIgnoreCase(file.getFullPathName()),"Unexpected VST3 location");
-  auto id="v3-"+MD5((d.fileOrIdentifier+"|"+String(d.uniqueId)).toUTF8()).toHexString();
-  require(dir.getChildFile(id+".xml").replaceWithText(text),"Could not save catalog");catalog[id]=text;
-  if(d.isInstrument==asInstrument)++count;
+inline void Studio::scan(bool){
+ if(scanner){scanner->stop();return;}
+ FileChooser fc("Select trusted VST3 files",File("C:/Program Files/Common Files/VST3"),"*.vst3");
+ if(!fc.browseForMultipleFilesToOpen())return;
+ auto list=fc.getResults();
+ scanner=make_unique<ScanQueue>(catalog,dataRoot().getChildFile("Plug-ins"),vector<File>(list.begin(),list.end()));
+}
+inline void Studio::scans(){
+ if(scanner){scanner->stop();return;}
+ auto dir=dataRoot().getChildFile("Plug-ins");
+ int action=menu({"Select VST3 files...","Select a VST3 bundle folder...","Rescan registered plug-ins","Retry failed files","List registered classes"});
+ if(action<0)return;if(!action){scan(false);return;}
+ vector<File> paths;
+ if(action==1){
+  FileChooser fc("Select a .vst3 bundle",File("C:/Program Files/Common Files/VST3"));
+  if(!fc.browseForDirectory())return;
+  require(fc.getResult().hasFileExtension("vst3"),"Choose a specific .vst3 bundle");
+  paths.push_back(fc.getResult());
  }
- say(String(count)+" matching classes registered. Open the plug-in menu to insert.");
+ if(action==2)for(auto& [key,xml]:catalog)paths.emplace_back(parseDesc(xml).fileOrIdentifier);
+ if(action==3){StringArray failed;auto f=ScanQueue::failList(dir);if(f.existsAsFile())failed.addLines(f.loadFileAsString());for(auto& p:failed)if(File::isAbsolutePath(p))paths.emplace_back(p);}
+ if(action==4){
+  StringArray lines;
+  for(auto& [key,xml]:catalog){auto d=parseDesc(xml);lines.add(d.name+"   /   "+d.manufacturerName+(d.isInstrument?"   /   Instrument":"   /   FX"));}
+  if(lines.isEmpty())say("Select VST3 files to add your first plug-in");else{lines.sortNatural();menu(lines);}
+  return;
+ }
+ scanner=make_unique<ScanQueue>(catalog,dir,paths);
 }
 inline void Studio::pluginWindow(){
  const bool instr=dock==instrument;
@@ -87,7 +101,7 @@ inline void Studio::insertFX(){
 inline void Studio::fileMenu(){
  int i=menu({"Projects","New song     Ctrl+N","Open...     Ctrl+O","Save     Ctrl+S","Save as...     Ctrl+Shift+S","Rename song","-","Import audio or MIDI","Bounce or export...","-","Audio & MIDI","Reset workspace","About Vortex","Exit"});
  switch(i){
- case 0:if(discard()){engine.send({Action::stop});refreshFiles();home=true;}break;
+ case 0:if(discard()){doc.dirty=false;engine.send({Action::stop});refreshFiles();home=true;}break;
  case 1:make(3);break;
  case 2:openFile();break;
  case 3:case 4:save(i==4);break;
