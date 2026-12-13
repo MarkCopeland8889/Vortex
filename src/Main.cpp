@@ -1,17 +1,60 @@
+#include "../tests/Interface.hpp"
 #include "../tests/Studio.hpp"
 #include "../tests/Host.hpp"
 using namespace va;
-class StudioApp final:public juce::JUCEApplication {
+class MainWindow final:public DocumentWindow {
+public:
+ MainWindow():DocumentWindow("Vortex",back,allButtons){
+  setUsingNativeTitleBar(true);setResizable(true,true);
+  setResizeLimits(1024,650,7000,4200);
+  auto* app=new Studio();setContentOwned(app,true);
+  auto area=Desktop::getInstance().getDisplays().getPrimaryDisplay()->userArea;
+  centreWithSize(std::min(1560,area.getWidth()-48),std::min(960,area.getHeight()-58));
+  setVisible(true);app->grabKeyboardFocus();
+ }
+ void closeButtonPressed() override {JUCEApplication::getInstance()->systemRequestedQuit();}
+};
+class StudioApp final:public JUCEApplication {
+ LookAndFeel_V4 theme;
+ unique_ptr<MainWindow> window;
 public:
  const juce::String getApplicationName()override{return "Vortex";}
  const juce::String getApplicationVersion()override{return "0.2.0";}
  void initialise(const juce::String&)override{
+  theme.setColour(PopupMenu::backgroundColourId,panel);theme.setColour(PopupMenu::highlightedBackgroundColourId,violet);
+  theme.setColour(PopupMenu::highlightedTextColourId,back);LookAndFeel::setDefaultLookAndFeel(&theme);
   auto a=getCommandLineParameterArray();
-  if(a[0]=="--probe"){setApplicationReturnValue(probe(File(a[1]),File(a[2])));quit();return;}
-  if(a[0]=="--host"){setApplicationReturnValue(verifyPlugins(File(a[1]),a[2],File(a[3])));quit();return;}
-  if(a[0]=="--verify"){setApplicationReturnValue(verifyStudio(File(a[1])));quit();return;}
-  setApplicationReturnValue(2);quit();
+  try{
+   if(a[0]=="--probe"){setApplicationReturnValue(probe(File(a[1]),File(a[2])));quit();return;}
+   if(a[0]=="--host"){setApplicationReturnValue(verifyPlugins(File(a[1]),a[2],File(a[3])));quit();return;}
+   if(a[0]=="--verify"){setApplicationReturnValue(verifyStudio(File(a[1])));quit();return;}
+   if(a[0]=="--gui-test"){setApplicationReturnValue(verifyInterface(File(a[1])));quit();return;}
+   if(a[0]=="--device-check"){setApplicationReturnValue(verifyDevice(File(a[1])));quit();return;}
+   if(a[0]=="--screens"){
+    File dir(a[1]);dir.createDirectory();
+    auto app=make_unique<Studio>(true);
+    auto capture=[&](String name){
+     auto image=app->createComponentSnapshot(app->getLocalBounds());
+     TemporaryFile tmp(dir.getChildFile(name+".png"));
+     {auto stream=tmp.getFile().createOutputStream();require(stream&&PNGImageFormat{}.writeImageToStream(image,*stream),"Preview failed");}
+     require(tmp.overwriteTargetFileWithTemporary(),"Preview failed to commit");
+    };
+    capture("Start");app->make(0);capture("Arrange");app->dock=Studio::instrument;capture("Synth");app->dock=Studio::mixer;capture("Mixer");
+    app->setSize(1024,650);app->showFiles=true;app->dock=Studio::instrument;capture("Small");app->dock=Studio::effects;app->masterSelected=true;capture("Master");quit();return;
+   }
+   if(a.size()&&!a[0].endsWithIgnoreCase(".vtxsong")){setApplicationReturnValue(2);quit();return;}
+   window=make_unique<MainWindow>();
+   if(a.size()){auto* app=static_cast<Studio*>(window->getContentComponent());app->attempt([&]{app->openFile(File(a[0]));});}
+  }catch(const std::exception& e){
+   if(a.size()<2)AlertWindow::showMessageBox(MessageBoxIconType::WarningIcon,"Vortex",e.what());
+   else File(a[1]).getChildFile("failure.txt").replaceWithText(e.what());
+   setApplicationReturnValue(1);quit();
+  }
  }
- void shutdown()override{}
+ void systemRequestedQuit()override{
+  if(auto* modal=Component::getCurrentlyModalComponent()){modal->exitModalState(0);return;}
+  if(!window||static_cast<Studio*>(window->getContentComponent())->discard())quit();
+ }
+ void shutdown()override{window.reset();LookAndFeel::setDefaultLookAndFeel(nullptr);}
 };
 START_JUCE_APPLICATION(StudioApp)

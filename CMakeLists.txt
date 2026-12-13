@@ -31,3 +31,5 @@ add_test(NAME effects COMMAND Vortex --host "${CMAKE_BINARY_DIR}/verification" b
 set_tests_properties(effects PROPERTIES TIMEOUT 120)
 add_test(NAME studio COMMAND Vortex --verify "${CMAKE_BINARY_DIR}/verification")
 set_tests_properties(studio PROPERTIES TIMEOUT 120)
+add_test(NAME interface COMMAND Vortex --gui-test "${CMAKE_BINARY_DIR}/verification")
+set_tests_properties(interface PROPERTIES TIMEOUT 120)

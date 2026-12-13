@@ -1,0 +1,300 @@
+#pragma once
+namespace va {
+inline void Studio::timerCallback(){
+ engine.collect();
+ if(engine.lost.exchange(false)){armed=false;releaseKeys();say("Audio device changed");}
+ if(engine.newest&&std::abs(engine.newest->rate-engine.hz.load())>.1&&!recordRequest)attempt([&]{rebuild();});
+ if(engine.done.exchange(false)){
+  recordRequest=false;armed=false;
+  attempt([&]{
+   edit("Recorded take",[&](Song& s){engine.take.put(s);s.loopB=std::max(s.loopB,s.length());});
+   if(auto* t=song.track(engine.take.dest))select(t->id,t->clips.back().id);
+   if(engine.take.full)say("Capture limit reached. The completed portion was saved.");
+  });
+ }
+ if(job&&job->done){say(job->error.isEmpty()?"Exported "+job->dest.getFullPathName():job->error);job.reset();}
+ if(autosaveCountdown>0&&!recordRequest&&!drag&&!home&&--autosaveCountdown==0&&doc.dirty){
+  attempt([&]{SessionIO::write(doc.recovery(),song,doc.revision);savedRev=doc.revision;});
+ }
+ if(arp&&!held.empty())advanceArp();
+ if(engine.running&&!home&&beatX(engine.beat)>=edgeX&&edgeX>split)leftBeat=std::floor(engine.beat.load()/song.bar())*song.bar();
+ if(engine.running&&engine.loop&&engine.beat<leftBeat-.02)leftBeat=0;
+ if(!home)repaint();
+}
+inline void Studio::loadCatalog(){
+ if(verify)return;
+ auto directory=dataRoot().getChildFile("Plug-ins");
+ if(!directory.isDirectory())return;
+ for(auto file:directory.findChildFiles(File::findFiles,false,"v3-*.xml")){
+  auto id=file.getFileNameWithoutExtension();
+  if(!pluginKey(id)||file.getSize()>1048576)continue;
+  auto xml=file.loadFileAsString();
+  try{auto d=parseDesc(xml);if(d.fileOrIdentifier.endsWithIgnoreCase(".vst3"))catalog.emplace(id,xml);}catch(...){}
+ }
+}
+inline void Studio::scan(bool asInstrument){
+ FileChooser fc("Select a trusted VST3",File("C:/Program Files/Common Files/VST3"),"*.vst3");
+ if(!fc.browseForFileToOpen())return;
+ auto file=fc.getResult();auto dir=dataRoot().getChildFile("Plug-ins");dir.createDirectory();
+ TemporaryFile tmp(dir.getChildFile("scan.xml"));ChildProcess child;
+ require(child.start(StringArray{executable().getFullPathName(),"--probe",file.getFullPathName(),tmp.getFile().getFullPathName()},0),"Could not launch scanner");
+ if(!child.waitForProcessToFinish(15000)){child.kill();throw std::runtime_error("Scan timed out. The plug-in was skipped.");}
+ require(!child.getExitCode()&&tmp.getFile().getSize()<1048576,"VST3 scan failed");
+ auto xml=parseXML(tmp.getFile());require(xml&&xml->hasTagName("plugins"),"Invalid scanner report");
+ int count=0;
+ for(auto* item:xml->getChildIterator()){
+  auto text=item->toString();auto d=parseDesc(text);
+  require(d.fileOrIdentifier.equalsIgnoreCase(file.getFullPathName()),"Unexpected VST3 location");
+  auto id="v3-"+MD5((d.fileOrIdentifier+"|"+String(d.uniqueId)).toUTF8()).toHexString();
+  require(dir.getChildFile(id+".xml").replaceWithText(text),"Could not save catalog");catalog[id]=text;
+  if(d.isInstrument==asInstrument)++count;
+ }
+ say(String(count)+" matching classes registered. Open the plug-in menu to insert.");
+}
+inline void Studio::pluginWindow(){
+ const bool instr=dock==instrument;
+ auto& chain=masterSelected?song.inserts:tr()->inserts;
+ require(instr||(fxIndex>=0&&fxIndex<(int)chain.size()),"Select an effect first");
+ auto id=instr?tr()->instrument:chain[fxIndex].name;
+ auto state=instr?tr()->voiceState:chain[fxIndex].state;
+ auto native=create(id,state,engine.hz,catalog.empty(),catalog);
+ auto editor=unique_ptr<AudioProcessorEditor>(native->editor());
+ require(!!editor,"This plug-in has no native editor");
+ DialogWindow::showModalDialog(native->title()+"   /   Close to apply",editor.get(),this,panel,true,true,false);
+ editor.reset();
+ String result=native->state();
+ edit("Applied plug-in settings",[&](Song& s){
+  if(instr)s.track(selected)->voiceState=result;
+  else (masterSelected?s.inserts:s.track(selected)->inserts)[fxIndex].state=result;
+ });
+}
+inline void Studio::insertFX(){
+ require(masterSelected||tr(),"Select a track");
+ PopupMenu menu;std::map<String,PopupMenu> groups;StringArray names;
+ for(auto& z:bank){names.add(z.name);groups[z.group].addItem(names.size(),z.name);}
+ for(auto& [name,sub]:groups)menu.addSubMenu(name,sub);
+ menu.addSeparator();
+ for(auto& [id,desc]:catalog){auto d=parseDesc(desc);if(!d.isInstrument){names.add(id);menu.addItem(names.size(),d.name+"   (VST3)");}}
+ menu.addItem(9999,"Scan a VST3 file...");
+ if(copiedFX)menu.addItem(9998,"Paste insert");
+ int i=menu.show();if(!i)return;if(i==9999){scan(false);return;}
+ Fx target=i==9998?*copiedFX:Fx{names[i-1]};
+ edit("Inserted effect",[&](Song& s){auto& v=masterSelected?s.inserts:s.track(selected)->inserts;target.id=s.next++;v.push_back(target);fxIndex=(int)v.size()-1;});
+ dock=effects;scrollFX=0;
+}
+inline void Studio::fileMenu(){
+ int i=menu({"Projects","New song     Ctrl+N","Open...     Ctrl+O","Save     Ctrl+S","Save as...     Ctrl+Shift+S","Rename song","-","Import audio or MIDI","Bounce or export...","-","Audio & MIDI","Reset workspace","About Vortex","Exit"});
+ switch(i){
+ case 0:if(discard()){engine.send({Action::stop});refreshFiles();home=true;}break;
+ case 1:make(3);break;
+ case 2:openFile();break;
+ case 3:case 4:save(i==4);break;
+ case 5:{auto n=input("Song name",song.name);if(n.isNotEmpty())edit("Renamed song",[&](Song& s){s.name=n;});break;}
+ case 7:importFile();break;
+ case 8:bounceMenu();break;
+ case 10:audioSettings();break;
+ case 11:split=255;bottom=292;heights.clear();zoom=1;scrollY=0;leftBeat=0;showFiles=false;dock=piano;break;
+ case 12:AlertWindow::showMessageBox(MessageBoxIconType::InfoIcon,"Vortex","Version 0.2.0  /  Windows preview\n\nSpace    Play or stop\nX    Mixer     R    Record     S    Split\nCtrl+D    Duplicate selection\nDouble-click an empty lane to draw a region.\nRight-click a track or clip for more actions.\n\nAudio tools by JUCE, Granite and Airwindows.","Done",this);break;
+ case 13:JUCEApplication::getInstance()->systemRequestedQuit();break;
+ }
+}
+inline void Studio::addTrack(int type){
+ String instrumentId;
+ if(type<0){
+  StringArray items=sounds;items.set(external,"VST3 instrument...");
+  type=menu(items);
+  if(type<0)return;
+ }
+ if(type==sampler){importFile({},true);return;}
+ String title;
+ if(type==external){
+  StringArray ids,items;
+  for(auto& [id,xml]:catalog){auto d=parseDesc(xml);if(d.isInstrument){items.add(d.name);ids.add(id);}}
+  items.add("Scan a VST3 instrument...");
+  int k=menu(items);if(k<0)return;if(k==ids.size()){scan(true);return;}
+  instrumentId=ids[k];title=items[k];
+ }
+ int id=0;
+ edit("Added "+sounds[type],[&](Song& s){auto& t=s.add(type,title);t.instrument=instrumentId;id=t.id;});
+ select(id);ensureTrack();dock=type==group?effects:type==wave?detail:instrument;
+}
+inline void Studio::trackMenu(){
+ if(!tr())return;
+ int choice=menu({"Rename","Track color","Duplicate track","Move up","Move down","Route to group...","-","Insert effect","Volume automation","Clear automation","-","Delete track"});
+ if(choice<0)return;
+ if(choice==7){insertFX();return;}if(choice==8){automation=!automation;return;}
+ auto label=tr()->name;int choice2=-1;
+ if(choice==0){label=input("Track name",label);if(label.isEmpty())return;}
+ if(choice==1){choice2=menu({"Lilac","Mint","Blue","Apricot","Rose","Sky","Lime","Orchid","Ocean","Lavender"},tr()->colour);if(choice2<0)return;}
+ if(choice==5){StringArray groups{"Master"};vector<int> ids{0};for(auto& t:song.tracks)if(t.sound==group&&t.id!=selected){groups.add(t.name);ids.push_back(t.id);}
+  int x=menu(groups);if(x<0)return;choice2=ids[x];
+ }
+ if(choice==11&&!AlertWindow::showOkCancelBox(MessageBoxIconType::QuestionIcon,"Remove "+label+"?","Any group members will be kept. This edit can be undone.","Remove","Cancel",this))return;
+ int nextId=0;
+ edit("Edited track",[&](Song& s){
+  auto* t=s.track(selected);auto i=s.index(selected);
+  if(choice==0)t->name=label;
+  if(choice==1)t->colour=choice2;
+  if(choice==2){auto clone=*t;clone.id=nextId=s.next++;clone.name+=" copy";for(auto& c:clone.clips)s.ids(c);for(auto& f:clone.inserts)f.id=s.next++;s.tracks.insert(s.tracks.begin()+i+1,clone);}
+  if(choice==3&&i>0)std::swap(s.tracks[i],s.tracks[i-1]);
+  if(choice==4&&i+1<(int)s.tracks.size())std::swap(s.tracks[i],s.tracks[i+1]);
+  if(choice==5)t->parent=choice2;
+  if(choice==9)t->curve.clear();
+  if(choice==11){
+   for(auto& child:s.tracks){if(child.side==selected)child.side=0;if(child.parent==selected)child.parent=t->parent;}
+   s.tracks.erase(s.tracks.begin()+i);
+  }
+ });
+ if(nextId)select(nextId);
+}
+inline void Studio::blankRegion(double at){
+ require(tr()&&tr()->midi(),"Add an instrument track to draw notes");
+ int id=0;edit("New MIDI region",[&](Song& s){auto& c=s.region(*s.track(selected),snap(at),s.bar(),tr()->name);id=c.id;s.loopB=std::max(s.loopB,c.end());});
+ select(selected,id);dock=piano;
+}
+inline void Studio::changeKey(){
+ int k=menu(keyNames,song.key);if(k<0)return;
+ int mode=menu({"Major","Minor"},song.minor);if(mode<0)return;
+ int diff=(k-song.key+18)%12-6;
+ int i=menu({"Change key label only","Transpose pitched MIDI by "+String(diff)+" semitones"});
+ if(i<0)return;
+ edit("Changed song key",[&](Song& s){
+  s.key=k;s.minor=mode!=0;
+  if(i)for(auto& t:s.tracks)if(t.midi()&&t.sound!=kit&&(t.sound<kick||t.sound>hats))
+   for(auto& c:t.clips)for(auto& n:c.notes)n.pitch+=diff;
+ });
+}
+inline void Studio::splitClip(){
+ require(region(),"Select a clip");edit("Split region",[&](Song& s){s.split(*s.track(selected),focused,engine.beat);});
+}
+inline void Studio::erase(){
+ if(noteFocus&&!notes.empty()&&region()){edit("Removed notes",[&](Song& s){std::erase_if(s.track(selected)->clip(focused)->notes,[&](Note n){return notes.count(n.id)>0;});});notes.clear();return;}
+ if(regions.empty())return;
+ edit("Removed regions",[&](Song& s){for(auto& t:s.tracks)std::erase_if(t.clips,[&](auto& c){return regions.count(c.id)>0;});});notes.clear();regions.clear();focused=0;
+}
+inline void Studio::copy(bool cut){
+ require(region(),"Select a region first");copiedNotes.clear();copied.reset();
+ if(noteFocus&&!notes.empty()){for(auto n:region()->notes)if(notes.count(n.id))copiedNotes.push_back(n);}
+ else copied=*region();
+ if(cut)erase();else say("Copied selection");
+}
+inline void Studio::paste(bool duplicate){
+ if(duplicate)copy(false);
+ require(tr(),"Select a destination");
+ if(!copiedNotes.empty()&&region()&&!region()->audio){
+  double first=1.e12,last=0;for(auto n:copiedNotes){first=std::min(n.at,first);last=std::max(last,n.at+n.len);}
+  double offset=duplicate?last-first:snap(engine.beat-region()->at)-first;std::set<int> next;
+  edit("Pasted notes",[&](Song& s){auto& c=*s.track(selected)->clip(focused);
+   for(auto n:copiedNotes){n.at+=offset;n.id=s.next++;next.insert(n.id);c.notes.push_back(n);c.len=std::max(c.len,n.at+n.len);}
+  });notes=next;noteFocus=true;return;
+ }
+ require(copied&&tr()->sound!=group&&tr()->midi()!=bool(copied->audio),"Choose a compatible track or region");
+ int id=0;edit("Pasted region",[&](Song& s){auto c=*copied;s.ids(c);id=c.id;c.at=duplicate?copied->end():snap(engine.beat);
+  s.track(selected)->clips.push_back(c);s.loopB=std::max(s.loopB,c.end());});select(selected,id);
+}
+inline void Studio::moveSelected(double delta,int offset){
+ if(regions.empty())return;int newId=selected,clip=focused;
+ edit("Moved regions",[&](Song& s){
+  vector<std::pair<int,Region>> moving;
+  for(int i=0;i<(int)s.tracks.size();++i){
+   auto& t=s.tracks[i];for(auto c:t.clips)if(regions.count(c.id)){
+    auto k=i+offset;require(k>=0&&k<(int)s.tracks.size()&&s.tracks[k].midi()==t.midi()&&s.tracks[k].sound!=group&&c.at+delta>=0,"Invalid destination");
+    c.at+=delta;moving.emplace_back(k,c);if(c.id==clip)newId=s.tracks[k].id;
+   }
+   std::erase_if(t.clips,[&](auto& c){return regions.count(c.id)>0;});
+  }
+  for(auto& [k,c]:moving){s.tracks[k].clips.push_back(c);s.loopB=std::max(s.loopB,c.end());}
+ });
+ selected=newId;focused=clip;engine.selected=newId;
+}
+inline void Studio::clipMenu(){
+ if(!region())return;
+ int i=menu({"Open editor","Rename","Copy","Cut","Duplicate","Split here","Quantize to grid","Transpose...","Save to library","Delete"});
+ if(i==0)dock=region()->audio?detail:piano;
+ if(i==1){auto name=input("Region name",region()->name);if(name.isNotEmpty())edit("Renamed region",[&](Song& s){s.track(selected)->clip(focused)->name=name;});}
+ if(i==2||i==3)copy(i==3);if(i==4)paste(true);if(i==5)splitClip();
+ if(i==6||i==7){
+  require(!region()->audio,"Choose a MIDI region");int semis=0;
+  if(i==7){auto v=input("Transpose semitones","0");if(v.isEmpty())return;semis=v.getIntValue();}
+  edit(i==6?"Quantized notes":"Transposed notes",[&](Song& s){auto& c=*s.track(selected)->clip(focused);
+   for(auto& n:c.notes)if(!noteFocus||notes.empty()||notes.count(n.id)){
+    if(i==6){n.at=std::min(c.len-.0001,snap(n.at));n.len=std::min(n.len,c.len-n.at);}else n.pitch+=semis;
+   }
+  });
+ }
+ if(i==8){
+  auto dir=dataRoot().getChildFile("Library").getChildFile(song.uid);dir.createDirectory();
+  auto f=dir.getNonexistentChildFile(File::createLegalFileName(region()->name),region()->audio?".wav":".mid");
+  Song s=song;s.tracks={*tr()};auto& t=s.tracks.front();t.clips={*region()};t.clips[0].at=0;t.side=t.parent=0;t.mute=t.ghost=false;t.inserts.clear();s.inserts.clear();s.limit=false;s.master=t.db=0;t.pan=0;t.curve.clear();
+  if(region()->audio){auto r=make_unique<Renderer>(s,engine.hz.load(),catalog,true);bounce(*r,f,s.length()<region()->len?s.length():region()->len,0);}
+  else writeMidi(s,f);refreshFiles();say("Saved "+f.getFileName()+" in Library");
+ }
+ if(i==9)erase();
+}
+inline void Studio::press(int key){
+ if(!tr()||!tr()->midi()||key<0||key>127||held.count(key))return;
+ liveDest=selected;
+ auto pitches=chord==1?vector<int>{key}:harmony(key,song.key,song.minor,chord,inversion);
+ if(!arp)for(int n:pitches)engine.note(liveDest,n,.78f);
+ held[key]=pitches;
+ if(arp&&held.size()==1){arpTime=0;arpPos=0;advanceArp();}
+}
+inline void Studio::release(int key){
+ if(!held.count(key))return;
+ auto sounding=held[key];held.erase(key);
+ if(!arp)for(int n:sounding){bool found=false;for(auto& [k,a]:held)found|=std::find(a.begin(),a.end(),n)!=a.end();if(!found)engine.note(liveDest,n,0);}
+ if(held.empty()&&lastArp>=0){engine.note(liveDest,lastArp,0);lastArp=-1;}
+}
+inline void Studio::releaseKeys(){while(!held.empty())release(held.begin()->first);}
+inline void Studio::advanceArp(){
+ double now=Time::getMillisecondCounterHiRes();
+ if(now<arpTime||held.empty()||!arp)return;
+ vector<int> sequence;for(auto& [k,a]:held)sequence.insert(sequence.end(),a.begin(),a.end());
+ if(sequence.empty())return;std::sort(sequence.begin(),sequence.end());
+ if(lastArp>=0)engine.note(liveDest,lastArp,0);lastArp=sequence[arpPos++%sequence.size()];engine.note(liveDest,lastArp,.78f);
+ double interval=60000/song.bpm*4/arp;arpTime=arpTime<now-interval?now+interval:arpTime+interval;
+}
+inline String typingKeys(){return "AWSEDFTGYHUJKOLP;'";}
+inline bool Studio::keyPressed(const KeyPress& k){
+ auto mods=k.getModifiers();int code=k.getKeyCode();bool cmd=mods.isCommandDown(),sh=mods.isShiftDown();
+ if(home&&!cmd){if(code==KeyPress::returnKey)attempt([&]{make(0);});else return false;return true;}
+ attempt([&]{
+  if(cmd){
+   if(code=='S')save(sh);else if(code=='O')openFile();else if(code=='N')make(3);
+   else if(code=='Z'||code=='Y')undo(sh||code=='Y');else if(code=='D')paste(true);
+   else if(code=='X'||code=='C')copy(code=='X');else if(code=='V')paste();
+   else if(code=='A'){if(noteFocus&&region()){for(auto n:region()->notes)notes.insert(n.id);}else for(auto& t:song.tracks)for(auto& c:t.clips)regions.insert(c.id);}
+   else if(code=='E')bounceMenu();else if(code=='I')importFile();
+   return;
+  }
+  if(code==KeyPress::escapeKey){releaseKeys();typing=false;notes.clear();regions.clear();focused=0;drag=nullptr;engine.send({Action::panic});return;}
+  if(code==KeyPress::spaceKey){playStop();return;}
+  if(code==KeyPress::homeKey){engine.go(0);leftBeat=0;return;}
+  auto idx=typingKeys().indexOfChar((juce_wchar)code);
+  if(typing&&idx>=0){press((octave+1)*12+idx);return;}
+  if(code=='K'){releaseKeys();typing=!typing;if(typing)dock=instrument;}
+  if(code=='R')record();if(code=='X')dock=dock==mixer?hidden:mixer;
+  if(code=='S')splitClip();if(code=='Q'&&region()&&!region()->audio)edit("Quantized",[&](Song& s){auto& c=*s.track(selected)->clip(focused);for(auto& n:c.notes)if(notes.empty()||notes.count(n.id)){n.at=std::min(snap(n.at),c.len-.0001);n.len=std::min(n.len,c.len-n.at);}});
+  if(code==KeyPress::deleteKey||code==KeyPress::backspaceKey)erase();
+  if(code=='B')showFiles=!showFiles;
+ });repaint();return true;
+}
+inline bool Studio::keyStateChanged(bool){
+ if(!typing)return false;auto map=typingKeys();
+ for(int i=0;i<map.length();++i)if(!KeyPress::isKeyCurrentlyDown(map[i]))release((octave+1)*12+i);
+ return true;
+}
+inline void Studio::mouseWheelMove(const MouseEvent& e,const MouseWheelDetails& w){
+ if(home)return;float delta=w.deltaY;
+ if(e.y>rowsBottom){
+  if(dock==piano)keyTop=std::clamp(keyTop+roundToInt(delta*15),8,127);
+  if(dock==mixer)mixX=std::max(0,mixX-roundToInt(delta*600));
+  if(dock==effects)scrollFX=std::max(0,scrollFX-roundToInt(delta*9));
+ }else if(e.mods.isCommandDown()){
+  auto at=xBeat(e.x);zoom=std::clamp(zoom*std::pow(1.4,delta*3),.4,24.);
+  leftBeat=std::max(0.,at-(e.x-split)*32./(zoom*std::max(1,edgeX-split)));
+ }else if(e.mods.isShiftDown()||std::abs(w.deltaX)>.1f)leftBeat=std::max(0.,leftBeat-(std::abs(w.deltaX)>.1f?w.deltaX:delta)*460/px);
+ else scrollY=std::max(0,scrollY-roundToInt(delta*350));
+ repaint();
+}
+}

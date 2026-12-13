@@ -1,0 +1,310 @@
+#pragma once
+namespace va {
+inline void Studio::button(Graphics& g,Box b,String text,Fn fn,bool on,RGB tint,String tip){
+ bool hover=b.contains(mouse);
+ box(g,b,on?tint: hover?edge:rail,5);
+ center(g,b.reduced(3,0),text,13.5f,on?back:hover?white:RGB(0xffdbdbe8),true);
+ bind(b,tip.isEmpty()?text:tip,std::move(fn));
+}
+inline void Studio::tool(Graphics& g,Box b,Icon which,String tip,Fn fn,bool active,RGB c){
+ if(active||b.contains(mouse))box(g,b,active?c.withAlpha(.16f):edge,5);
+ icon(g,b.withSizeKeepingCentre(18,18),which,c);
+ bind(b,tip,std::move(fn));
+}
+inline void Studio::slider(Graphics& g,Box b,String name,float v,float lo,float hi,String unit,std::function<void(float)> set,RGB tint){
+ int w=b.getWidth();float percent=(v-lo)/(hi-lo);
+ label(g,b.withHeight(19).withTrimmedRight(52),name,13,quiet,true);
+ label(g,b.withHeight(19).withTrimmedLeft(w-64),number(v,std::abs(hi-lo)<=10?2:1)+unit,13,white,false,Justification::centredRight,true);
+ auto railRect=b.withY(b.getBottom()-9).withHeight(4);
+ box(g,railRect,edge,2);box(g,railRect.withWidth(roundToInt(w*percent)),tint,2);
+ dot(g,b.getX()+roundToInt(w*percent),railRect.getCentreY(),4,white);
+ bind(b,name+"   /   Drag or right-click to enter a value",[=,this]{
+  if(right){auto r=input(name,number(v,3));if(r.isNotEmpty())set(std::clamp(r.getFloatValue(),lo,hi));return;}
+  drag=[=,this](int,int,bool end){
+   float value=lo+(hi-lo)*std::clamp((mouse.x-b.getX())/float(w),0.f,1.f);
+   if(end)set(value);else say(name+"   "+number(value,2)+unit);
+  };
+ });
+}
+inline void Studio::dashboard(Graphics& g){
+ int w=std::min(width-92,1100),x=(width-w)/2,top=std::max(30,(height-720)/2),hero=std::min(218,height/4);
+ mark(g,{x-4,top,46,46});label(g,{x+50,top,w-250,44},"Vortex",30,white,true);
+ button(g,{x+w-235,top+5,113,34},"Open song",[this]{openFile();});
+ button(g,{x+w-112,top+5,112,34},"New song",[this]{make(3);},true);
+ int y=top+72;
+ Box demo{x,y,w,hero};
+ box(g,demo,RGB(0xff26243b),12);
+ {Graphics::ScopedSaveState sc(g);Path path;path.addRoundedRectangle(demo.toFloat(),12);g.reduceClipRegion(path);
+ ribbon(g,demo.withTrimmedLeft(w*34/100).expanded(0,hero/10));
+ ColourGradient grad(RGB(0xff26243b),float(x+w*.33),0,RGB(0x0026243b),float(x+w*.63),0,false);
+ g.setGradientFill(grad);g.fillRect(demo.withTrimmedRight(w*33/100));}
+ label(g,{x+32,y+hero/2-66,w/2,46},"Violet Hours",36,white,true);
+ label(g,{x+34,y+hero/2-18,w/2,24},"7 tracks     /     104 BPM     /     A minor",16,RGB(0xffcac6de));
+ button(g,{x+33,y+hero/2+25,148,34},"Open demo song",[this]{make(0);},true,mint);
+ bind(demo,"Open the editable demo song",[this]{make(0);});
+ y+=hero+26;
+ label(g,{x,y,w/2,26},"Start from a template",20,white,true);y+=38;
+ int tw=(w-28)/3;
+ for(int i=0;i<3;++i){
+  Box b{x+i*(tw+14),y,tw,69};box(g,b,b.contains(mouse)?rail:panel,7);
+  auto color=i==0?violet:i==1?mint:sun;
+  box(g,{b.getX()+15,y+14,41,41},color.withAlpha(.11f),8);
+  icon(g,{b.getX()+24,y+23,23,23},i==0?keyboardIcon:i==1?drumIcon:plusIcon,color);
+  label(g,{b.getX()+68,y+11,tw-75,23},StringArray{"Keys & voice","Beat sketch","Blank session"}[i],16,white,true);
+  label(g,{b.getX()+68,y+35,tw-75,19},StringArray{"Piano and audio","Drums, bass and lead","One instrument track"}[i],13,quiet);
+  bind(b,"Create a project",[this,i]{make(i+1);});
+ }
+ y+=97;label(g,{x,y,w-290,30},"Recent projects",20,white,true);
+ button(g,{x+w-224,y,120,28},filter.isEmpty()?"Search songs":"Clear search",[this]{filter=filter.isEmpty()?input("Find a project",{}):String();});
+ button(g,{x+w-96,y,96,28},"Refresh",[this]{refreshFiles();});
+ y+=42;rule(g,x,y,w,1);
+ int found=0;
+ for(auto f:recent){
+  if(!f.getFullPathName().containsIgnoreCase(filter))continue;
+  if(y+48>height-55)break;
+  String title=f.getFileNameWithoutExtension();
+  if(title=="Autosave")title="Recovery   /   "+f.getParentDirectory().getFileName().substring(0,8);
+  Box b{x,y,w,47};if(b.contains(mouse))box(g,b,deck);
+  icon(g,{x+6,y+14,18,18},waveIcon,mint);label(g,{x+36,y,w/3,47},title,15,white,true);
+  label(g,{x+w/3+40,y,w/3,47},f.getParentDirectory().getFileName(),14,quiet);
+  label(g,{x+w-245,y,233,47},f.getLastModificationTime().formatted("%b %d, %Y    %H:%M"),14,quiet,false,Justification::centredRight);
+  bind(b,f.getFullPathName(),[this,f]{openFile(f);});++found;y+=48;rule(g,x,y,w,1);
+ }
+ if(!found)label(g,{x+4,y+11,w-10,28},filter.isEmpty()?"Saved sessions and recovery copies will appear here.":"No songs match the search.",15,quiet);
+ label(g,{x,height-47,w-180,28},messageAt&&Time::getMillisecondCounterHiRes()-messageAt<8000?message:projects().getFullPathName(),13,quiet);
+ button(g,{x+w-146,height-48,146,29},"Audio & MIDI",[this]{audioSettings();});
+}
+inline void Studio::paint(Graphics& g){
+ hits.clear();width=getWidth();height=getHeight();g.fillAll(back);
+ if(home){dashboard(g);return;}
+ split=std::clamp(split,206,width/3);bottom=std::clamp(bottom,207,std::max(208,height-355));sideW=std::clamp(sideW,184,width/3);
+ edgeX=width-(showFiles?sideW:0);rowsBottom=height-26-(dock==hidden?38:bottom);
+ px=(edgeX-split)*zoom/32.;
+ scrollY=std::clamp(scrollY,0,std::max(0,rowTop((int)song.tracks.size())+scrollY-rowsBottom+28));
+ header(g);arrangement(g);drawDock(g);if(showFiles)files(g);
+ box(g,{0,height-26,width,26},RGB(0xff171820));
+ String msg=message;
+ if(job)msg="Exporting  "+String(roundToInt(100*job->progress.load()))+"%   /   Click Export to cancel";
+ else if(!engine.connected&&!verify&&Time::getMillisecondCounterHiRes()-messageAt>5000)msg="No output device. Open Audio & MIDI settings to connect.";
+ else if(Time::getMillisecondCounterHiRes()-messageAt>6500)msg=typing?"Typing keyboard on   /   A W S E D F T G Y H U J   /   Esc to exit":"Space   Play / stop       R   Record       X   Mixer       S   Split       Ctrl + wheel   Zoom";
+ label(g,{16,height-26,width-400,26},msg,13,quiet);
+ double rate=engine.hz.load();
+ label(g,{width-390,height-26,373,26},(doc.dirty?(savedRev==doc.revision?"Recovery saved":"Unsaved"):"Ready")+String("      /      ")+number(rate/1000.,1)+" kHz     "+String(engine.lastSize.load())+" samples    "+String(engine.misses.load())+" late",13,dim,false,Justification::centredRight);
+}
+inline void Studio::header(Graphics& g){
+ box(g,{0,0,width,61},panel);rule(g,0,60,width,1);
+ mark(g,{12,12,36,36});bind({4,4,49,50},"Projects",[this]{if(discard()){engine.send({Action::stop});refreshFiles();home=true;}});
+ tool(g,{54,14,30,32},menuIcon,"File and project menu",[this]{fileMenu();});
+ label(g,{89,11,split-99,37},title(),17,white,true);bind({89,11,split-99,37},"File and project menu",[this]{fileMenu();});
+ int x=split+4;
+ tool(g,{x,14,30,32},backIcon,"Return to start   Home",[this]{engine.go(0);leftBeat=0;});
+ tool(g,{x+33,14,30,32},stopIcon,"Stop and rewind",[this]{engine.send({Action::stop});engine.go(0);leftBeat=0;});
+ box(g,{x+68,12,42,36},mint,7);
+ tool(g,{x+68,12,42,36},engine.running?pauseIcon:playIcon,"Play / pause   Space",[this]{playStop();},false,back);
+ tool(g,{x+114,13,34,34},recIcon,"Record selected track   R",[this]{record();},recordRequest,red);
+ tool(g,{x+151,13,34,34},loopIcon,"Cycle region   /   Right-click to set range",[this]{
+  if(right){
+   auto a=input("Cycle start in beats from zero",number(song.loopA,2));if(a.isEmpty())return;
+   auto b=input("Cycle end in beats from zero",number(song.loopB,2));if(b.isNotEmpty())edit("Cycle range",[&](Song& s){s.loopA=a.getDoubleValue();s.loopB=b.getDoubleValue();});
+  }else engine.loop=!engine.loop;
+ },engine.loop,engine.loop?violet:quiet);
+ tool(g,{x+188,13,34,34},clickIcon,"Metronome",[this]{engine.click=!engine.click;},engine.click,engine.click?mint:quiet);
+ x+=235;
+ double beats=engine.beat.load();double scale=4./song.den;
+ auto two=[](int n){return String(n).paddedLeft('0',2);};
+ auto value=String(1+int(beats/song.bar())).paddedLeft('0',3)+"  "+two(1+int(beats/scale)%song.num)+"  "+two(1+int(beats/scale*4)%4);
+ box(g,{x,9,122,42},back,6);
+ label(g,{x+3,8,116,44},engine.count.load()>0?"Count  "+String(engine.count.load()):value,18,engine.count?red:mint,true,Justification::centred,true);
+ bind({x,9,122,42},"Jump to bar",[this]{auto b=input("Go to bar",String(1+int(engine.beat/song.bar())));if(b.isNotEmpty()){auto beat=std::max(0.,(b.getDoubleValue()-1)*song.bar());engine.go(beat);leftBeat=beat;}});
+ x+=132;
+ button(g,{x,14,84,32},number(song.bpm,song.bpm==std::floor(song.bpm)?0:1)+" BPM",[this]{auto v=input("Tempo in BPM",number(song.bpm,2));if(v.isNotEmpty())edit("Tempo changed",[&](Song& s){s.tempo(v.getDoubleValue());});});
+ button(g,{x+90,14,48,32},String(song.num)+"/"+String(song.den),[this]{StringArray a{"3/4","4/4","5/4","6/8","7/8","9/8","12/8"};auto i=menu(a);if(i>=0)edit("Time signature",[&](Song& s){s.num=a[i].getIntValue();s.den=a[i].fromFirstOccurrenceOf("/",false,false).getIntValue();});});
+ button(g,{x+144,14,65,32},keyNames[song.key]+(song.minor?" min":" maj"),[this]{changeKey();});
+ if(width-x>465){auto* r=engine.newest;meter(g,{x+235,24,width-x-420,4},r?r->peakL.load():0);meter(g,{x+235,32,width-x-420,4},r?r->peakR.load():0);}
+ tool(g,{width-163,14,30,32},gearIcon,"Audio and MIDI devices",[this]{audioSettings();});
+ tool(g,{width-128,14,30,32},saveIcon,"Save song   Ctrl+S",[this]{save(false);});
+ button(g,{width-90,14,76,32},job?"Cancel":"Export",[this]{bounceMenu();},true,violet);
+ box(g,{0,61,width,40},deck);
+ button(g,{12,68,100,26},"+   Add track",[this]{addTrack();});
+ button(g,{119,68,65,26},"Import",[this]{importFile();});
+ int a=split+3;
+ tool(g,{a,67,28,28},undoIcon,"Undo   Ctrl+Z",[this]{undo(false);},false,doc.past.empty()?dim:white);
+ tool(g,{a+32,67,28,28},redoIcon,"Redo   Ctrl+Shift+Z",[this]{undo(true);},false,doc.future.empty()?dim:white);
+ tool(g,{a+70,67,30,28},curveIcon,"Show volume automation",[this]{automation=!automation;},automation,automation?violet:quiet);
+ button(g,{a+110,68, 90,26},"Grid  "+(grid==0?String("Off"):"1/"+String(roundToInt(4/grid))),[this]{
+  int i=menu({"Free","1/1","1/2","1/4","1/8","1/12","1/16","1/24","1/32"});if(i>=0)grid=std::array<double,9>{0,4,2,1,.5,1./3,.25,1./6,.125}[i];
+ });
+ button(g,{a+209,68,64,26},"Split",[this]{splitClip();},false,violet,"Split region at playhead   S");
+ if(width-a>700)button(g,{a+281,68,90,26},"Duplicate",[this]{paste(true);},false,violet,"Duplicate selection   Ctrl+D");
+ tool(g,{width-295,67,30,28},minusIcon,"Zoom out",[this]{zoom=std::max(.4,zoom/1.25);});
+ button(g,{width-262,68,54,26},"Fit",[this]{zoom=std::clamp(32./song.length(),.08,24.);leftBeat=0;});
+ tool(g,{width-205,67,30,28},plusIcon,"Zoom in",[this]{zoom=std::min(24.,zoom*1.25);});
+ tool(g,{width-162,67,32,28},keyboardIcon,"Typing keyboard   K / Esc",[this]{releaseKeys();typing=!typing;if(typing)dock=instrument;},typing,typing?mint:quiet);
+ tool(g,{width-120,67,32,28},mixIcon,"Mixer   X",[this]{dock=dock==mixer?hidden:mixer;},dock==mixer,dock==mixer?violet:quiet);
+ button(g,{width-80,68,66,26},"Library",[this]{showFiles=!showFiles;if(showFiles)refreshFiles();},showFiles);
+}
+inline void Studio::arrangement(Graphics& g){
+ box(g,{0,101,edgeX,30},panel);rule(g,0,101,edgeX,1,back);
+ label(g,{16,103,split-32,25},"Tracks   /   "+String(song.tracks.size()),13,quiet,true);
+ int hi=rowsBottom-131;
+ Box field{split,101,edgeX-split,rowsBottom-101};
+ {
+  Graphics::ScopedSaveState crop(g);g.reduceClipRegion(field);
+  double bar=song.bar(),step=bar;
+  while(step*px<38)step*=2;
+  if(engine.loop)box(g,{beatX(song.loopA),102,beatX(song.loopB)-beatX(song.loopA),3},violet);
+  for(double q=std::floor(leftBeat/step)*step;q<xBeat(edgeX)+.001;q+=step){
+   int x=beatX(q);
+   if((int)std::round(q/step)%2==0)box(g,{x,131,beatX(q+step)-x,hi},RGB(0xff191a22));
+   if(px*bar>70)for(int j=1;j<song.num;++j)rule(g,beatX(q+4.*j/song.den),124,1,rowsBottom-124,RGB(0xff242631));
+   rule(g,x,110,1,rowsBottom-110,edge);
+   label(g,{x+7,106,48,21},String(roundToInt(q/bar)+1),13,quiet,true);
+  }
+ }
+ bind({split,101,edgeX-split,30},"Seek or drag to scrub",[this]{
+  if(right){auto beat=snap(xBeat(mouse.x));edit("One bar cycle",[&](Song& s){s.loopA=beat;s.loopB=beat+s.bar();});engine.loop=true;return;}
+  engine.go(snap(xBeat(mouse.x)));drag=[this](int,int,bool){engine.go(snap(xBeat(mouse.x)));};
+ });
+ Box gridArea{split,131,edgeX-split,hi};
+ {Graphics::ScopedSaveState within(g);g.reduceClipRegion({0,131,edgeX,hi});
+ for(int index=0;index<(int)song.tracks.size();++index){
+  auto& t=song.tracks[index];int y=rowTop(index),h=rowH(t.id),id=t.id;
+  if(y>=rowsBottom||y+h<=131)continue;
+  bool active=id==selected&&!masterSelected;
+  RGB tint(palette[t.colour]);
+  box(g,{0,y,split,h},active?RGB(0xff343443):panel);
+  if(active)box(g,{split,y,edgeX-split,h},tint.withAlpha(.055f));
+  rule(g,0,y+h-1,edgeX,1,back.brighter(.08f));
+  rule(g,0,y,4,h-1,tint);
+  int dx=t.parent?12:0;
+  auto header=Box{0,y,split,h}.getIntersection({0,131,split,hi});
+  auto hit=[&](Box b){return b.getIntersection(header);};
+  bind(header,t.name+"   /   Right-click for track settings",[=,this]{
+   select(id,tr()&&tr()->id==id?focused:0);
+   if(right){trackMenu();return;}if(twice){dock=tr()->sound==wave?detail:tr()->sound==group?effects:instrument;return;}
+   drag=[=,this](int,int,bool end){
+    if(!end||!moved)return;
+    for(int j=0;j<(int)song.tracks.size();++j)if(mouse.y>=rowTop(j)&&mouse.y<rowTop(j+1)&&index!=j)
+     {edit("Reordered track",[&](Song& s){auto copy=s.tracks[index];s.tracks.erase(s.tracks.begin()+index);s.tracks.insert(s.tracks.begin()+j,copy);});break;}
+   };
+  });
+  center(g,{8,y,24,h},String(index+1).paddedLeft('0',2),12,dim,true);
+  box(g,{36+dx,y+h/2-16,32,32},tint.withAlpha(.14f),7);
+  icon(g,{43+dx,y+h/2-9,18,18},t.sound==wave?waveIcon:t.sound==group?folderIcon:t.sound>=kick&&t.sound<=hats||t.sound==kit?drumIcon:keyboardIcon,tint);
+  int tx=78+dx;
+  label(g,{tx,y+h/2-24,split-tx-12,22},t.name,15,white,true);
+  for(int j=0;j<3;++j){
+   Box b{tx+j*25,y+h/2+2,22,19};if(j==2&&t.sound==group)continue;
+   bool on=j==0?t.mute:j==1?t.solo:selected==id&&armed;
+   auto color=j==0?sun:j==1?mint:red;
+   box(g,b,on?color:b.contains(mouse)?edge:back.brighter(.1f),4);
+   center(g,b,StringArray{"M","S","R"}[j],12,on?back:j==2?red:quiet,true);
+   bind(hit(b),StringArray{"Mute track","Solo track","Select and arm"}[j],[=,this]{
+    if(j==2){if(recordRequest)return;bool old=selected==id&&armed;select(id);armed=!old;return;}
+    edit(j?"Solo":"Mute",[&](Song& s){auto* t=s.track(id);auto& value=j?t->solo:t->mute;value=!value;});
+   });
+  }
+  auto* strip=engine.newest->strip(id);
+  int mx=tx+83;meter(g,{mx,y+h/2+10,split-mx-13,4},strip&&strip->audible?strip->peak.load():0.f);
+  bind(hit({0,y+h-4,split,6}),"Drag to resize track",[=,this]{drag=[=,this](int,int dy,bool){heights[id]=std::clamp(h+dy,52,200);};});
+  Graphics::ScopedSaveState clip(g);g.reduceClipRegion(gridArea);
+  auto lane=Box{split,y,edgeX-split,h-1}.getIntersection(gridArea);
+  bind(lane,t.midi()?"Double-click for a new region":"Double-click to import audio",[=,this]{
+   auto b=snap(xBeat(mouse.x));select(id);engine.go(b);
+   if(right||twice){if(tr()->midi())blankRegion(b);else if(tr()->sound==wave)importFile();else trackMenu();}
+  });
+  for(auto& c:t.clips){
+   int x=beatX(c.at),w=std::max(2,beatX(c.end())-x-2);
+   Box r{x+1,y+3,w,h-6};auto visible=r.getIntersection(gridArea);if(visible.isEmpty())continue;
+   Graphics::ScopedSaveState cut(g);g.reduceClipRegion(visible);
+   bool chosen=regions.count(c.id)>0;auto col=t.mute?tint.withMultipliedSaturation(.2f).withMultipliedBrightness(.58f):tint;
+   box(g,r,back.interpolatedWith(col,chosen?.53f:.32f),5);
+   box(g,r.withHeight(18),col.withMultipliedBrightness(chosen?1.f:.85f),4);
+   box(g,{x+1,y+15,w,6},col.withMultipliedBrightness(chosen?1.f:.85f));
+   label(g,{x+7,y+2,w-9,19},c.name,12.5,RGB(0xff161622),true);
+   Box b=r.reduced(1,0).withTrimmedTop(20).withTrimmedBottom(3);
+   if(c.audio){
+    auto& a=*c.audio;
+    if(!a.peaks.empty())for(int j=visible.getX();j<visible.getRight();++j){
+     double u=double(j-r.getX())/w;
+     int v=std::clamp(int((c.offset+(c.reverse?1.-u:u)*c.len*60/song.bpm)*a.rate/128),0,int(a.peaks.size()-1));
+     int n=std::max(1,roundToInt(b.getHeight()*.48*std::min(1.f,a.peaks[v]*c.gain)));
+     rule(g,j,b.getCentreY()-n,1,2*n,col);
+    }
+   }else if(!c.notes.empty()){
+    int lo=127,high=0;for(auto& n:c.notes){lo=std::min(lo,n.pitch);high=std::max(high,n.pitch);}
+    double range=std::max(5,high-lo+2);
+    for(auto& n:c.notes){
+     int yp=roundToInt(b.getCentreY()+((high+lo)*.5-n.pitch)*(b.getHeight()-4)/range);
+     int np=beatX(c.at+n.at)+2,nw=std::max(3,roundToInt(n.len*px)-2);
+     box(g,{np,yp-1,nw,high==lo?4:2},col.brighter(.23f).withAlpha(.6f+n.vel*.4f),1);
+    }
+   }
+   if(chosen)stroke(g,r,white.withAlpha(.94f),5,1.6f);
+   int cid=c.id;double start=c.at,duration=c.len;
+   bind(visible,c.name+"   /   Drag to move, drag the end to trim",[=,this]{
+    auto old=regions;select(id,cid,control||shift);if(old.count(cid)&&!control&&!shift)regions=old;
+    if(right){clipMenu();return;}if(twice){dock=region()&&region()->audio?detail:piano;return;}
+    bool trim=mouse.x>r.getRight()-7;
+    drag=[=,this](int dx,int dy,bool end){
+     if(!moved)return;
+     double delta=snap(start+dx/px)-start;
+     if(!end){say((trim?"Length   ":"Start   ")+number(trim?duration+delta:start+delta,2)+" beats");return;}
+     if(trim)edit("Trimmed region",[&](Song& s){
+      auto& c=*s.track(id)->clip(cid);c.len=std::max(.0625,snap(duration+dx/px));
+      if(c.audio)c.len=std::min(c.len,(c.audio->seconds()-c.offset)*s.bpm/60);
+      std::erase_if(c.notes,[&](auto& n){return n.at>=c.len;});for(auto& n:c.notes)n.len=std::min(n.len,c.len-n.at);
+     });
+     else{int dest=index;for(int j=0;j<(int)song.tracks.size();++j)if(mouse.y>=rowTop(j)&&mouse.y<rowTop(j+1))dest=j;moveSelected(delta,dest-index);}
+    };
+   });
+  }
+  if(automation){
+   box(g,lane,back.withAlpha(.72f));
+   auto valueY=[=](float db){return y+5+roundToInt((h-10)*(1-(db+72)/84));};
+   int last=split,level=valueY(automationAt(t.curve,leftBeat));
+   g.setColour(sun);
+   for(auto& v:t.curve){int next=beatX(v.at),ly=valueY(v.db);if(next<split)continue;
+    g.drawLine(float(last),float(level),float(next),float(ly),1.7f);dot(g,next,ly,4,sun);last=next;level=ly;}
+   rule(g,last,level,std::max(0,edgeX-last),2,sun);
+   bind(lane,"Volume offset   /   Click to set, right-click to remove",[=,this]{
+    double beat=snap(xBeat(mouse.x));float value=std::clamp(12.f-84.f*(mouse.y-y-5)/(h-10),-72.f,12.f);
+    edit("Volume automation",[&](Song& s){
+     auto& v=s.track(id)->curve;std::erase_if(v,[&](auto p){return std::abs(beat-p.at)<.001;});
+     if(!right)v.push_back({beat,value});std::sort(v.begin(),v.end(),[](auto a,auto b){return a.at<b.at;});
+    });
+   });
+  }
+  if(recordRequest&&id==selected&&engine.state==2){
+   auto b=engine.take.start/song.spb(engine.hz.load());box(g,{beatX(b),y+2,std::max(2,beatX(engine.beat)-beatX(b)),h-4},red.withAlpha(.48f),4);
+  }
+ }
+ if(song.tracks.empty())center(g,gridArea,"Add an instrument or drop an audio file here",18,quiet);
+ }
+ int cur=beatX(engine.beat);
+ if(cur>=split&&cur<edgeX){
+  auto c=recordRequest?red:white;rule(g,cur,104,1,rowsBottom-104,c);
+  Path p;p.addTriangle(cur-6.f,104,cur+6.f,104,float(cur),113);g.setColour(c);g.fillPath(p);
+ }
+ rule(g,split-1,101,1,rowsBottom-101,edge);
+ bind({split-4,102,7,rowsBottom-102},"Drag to resize track list",[this]{drag=[this,a=split](int dx,int,bool){split=a+dx;};});
+ if(moved&&drag&&gridArea.contains(mouse)&&gridArea.contains(downAt)&&region()){
+  auto v=Box{beatX(snap(region()->at+(mouse.x-downAt.x)/px)),mouse.y-20,roundToInt(region()->len*px),40}.getIntersection(gridArea);
+  stroke(g,v,white,4,2);
+ }
+}
+inline void Studio::files(Graphics& g){
+ Box area{edgeX,101,sideW,height-127};box(g,area,panel);rule(g,edgeX,101,1,area.getHeight());
+ label(g,{edgeX+17,111,sideW-60,30},"Library",19,white,true);
+ tool(g,{width-40,110,28,28},closeIcon,"Close",[this]{showFiles=false;});
+ button(g,{edgeX+14,156,sideW-28,30},"Import audio or MIDI",[this]{importFile();});
+ button(g,{edgeX+14,195,sideW-28,30},"Sampler from file",[this]{importFile({},true);});
+ label(g,{edgeX+16,242,sideW-28,30},"Saved clips",15,quiet,true);
+ if(library.empty()){
+  label(g,{edgeX+16,280,sideW-30,25},"Right-click a clip and",14,quiet);
+  label(g,{edgeX+16,300,sideW-30,25},"choose Save to library.",14,quiet);
+ }
+ int y=276;for(auto f:library){if(y+34>height-32)break;button(g,{edgeX+14,y,sideW-28,30},f.getFileName(),[this,f]{importFile(f);});y+=34;}
+ bind({edgeX-4,102,8,height-128},"Drag to resize library",[this]{drag=[this,w=sideW](int dx,int,bool){sideW=w-dx;};});
+}
+}

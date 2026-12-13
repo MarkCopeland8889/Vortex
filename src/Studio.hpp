@@ -1,0 +1,286 @@
+#pragma once
+#include "Ink.hpp"
+namespace va {
+struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
+ enum Dock{piano,instrument,mixer,effects,detail,hidden};
+ struct Hit{Box area;String tip;Fn fn;};
+ struct Export {
+  unique_ptr<Renderer> r;File dest;double length;
+  std::thread thread;std::atomic<float> progress{0};std::atomic<bool> done{false},cancel{false};String error;
+  Export(unique_ptr<Renderer> renderer,File file,double duration):r(std::move(renderer)),dest(file),length(duration){
+   thread=std::thread([this]{try{bounce(*r,dest,length,1.25,&progress,&cancel);}catch(const std::exception& e){error=e.what();}done=true;});
+  }
+  ~Export(){cancel=true;if(thread.joinable())thread.join();}
+ };
+ Document doc;Song& song=doc.song;
+ Catalog catalog; Transport engine; AudioDeviceManager devices;
+ unique_ptr<Export> job;
+ unique_ptr<TooltipWindow> tips;
+ vector<Hit> hits;
+ juce::Point<int> mouse{-1,-1},downAt;
+ bool right=false,twice=false,shift=false,control=false,moved=false,offline=false;
+ Drag drag;
+ int selected=0,focused=0,fxIndex=0;
+ std::set<int> notes,regions;
+ int octave=4,chord=1,inversion=0,arp=0,arpPos=0;
+ double arpTime=0;int lastArp=-1,liveDest=0;
+ std::map<int,vector<int>> held;bool typing=false;
+ bool home=true,automation=false,showFiles=false,armed=false,recordRequest=false,masterSelected=false;
+ bool noteFocus=false;
+ Dock dock=piano;
+ int split=255,bottom=292,trackH=58,scrollY=0,mixX=0,keyTop=74,sideW=230,scrollFX=0;
+ std::map<int,int> heights;
+ double zoom=1,leftBeat=0,grid=.25;
+ int rowsBottom=0,width=0,height=0,edgeX=0;double px=0;
+ String message="Ready",filter,lastHint;
+ double messageAt=0;
+ File lastPath;
+ vector<File> recent,library;
+ std::optional<Region> copied;vector<Note> copiedNotes;
+ std::optional<Fx> copiedFX;
+ std::optional<Track> copiedTrack;
+ int savedRev=-1,autosaveCountdown=0,tap=0;bool pre=false;
+ const bool verify;
+ explicit Studio(bool test=false):verify(test){
+  setWantsKeyboardFocus(true);setMouseClickGrabsKeyboardFocus(true);setOpaque(true);
+  doc.load(example());selectFirst();loadCatalog();
+  if(!test){
+   tips=make_unique<TooltipWindow>(this,600);
+   auto err=devices.initialiseWithDefaultDevices(0,2);
+   devices.addAudioCallback(&engine);devices.addMidiInputDeviceCallback({},&engine);
+   if(err.isNotEmpty())say(err);
+   refreshFiles();startTimerHz(30);
+  }
+  rebuild();setSize(1450,900);
+ }
+ ~Studio()override{
+  stopTimer();tips.reset();devices.removeMidiInputDeviceCallback({},&engine);devices.removeAudioCallback(&engine);
+  devices.closeAudioDevice();job.reset();
+ }
+ void say(String m){message=m;messageAt=Time::getMillisecondCounterHiRes();repaint();}
+ template<class F>void attempt(F f){try{f();}catch(const std::exception& e){say(e.what());}}
+ Track* tr(){return song.track(selected);}
+ Region* region(){auto* t=tr();return t?t->clip(focused):nullptr;}
+ void selectFirst(){
+  selected=song.tracks.empty()?0:song.tracks.front().id;engine.selected=selected;focused=0;notes.clear();regions.clear();
+  if(tr()&&!tr()->clips.empty()){focused=tr()->clips.front().id;regions.insert(focused);}
+  masterSelected=false;fxIndex=0;noteFocus=false;tap=0;
+ }
+ void select(int id,int clip=0,bool plus=false){
+  if(recordRequest&&selected!=id)return;
+  if(id!=selected){releaseKeys();fxIndex=0;armed=false;tap=0;}
+  selected=id;engine.selected=id;masterSelected=false;focused=clip;notes.clear();noteFocus=false;
+  if(!plus)regions.clear();if(clip){if(plus&&regions.count(clip))regions.erase(clip);else regions.insert(clip);}
+  if(clip&&region()&&!region()->notes.empty()){
+   auto [a,b]=std::minmax_element(region()->notes.begin(),region()->notes.end(),[](auto x,auto y){return x.pitch<y.pitch;});
+   keyTop=std::clamp((a->pitch+b->pitch)/2+std::max(4,(bottom-45)/28),8,127);
+  }
+  if(clip&&tr()&&tr()->sound==wave)dock=detail;
+  if(clip&&tr()&&tr()->midi()&&dock==detail)dock=piano;
+ }
+ void reconcile(){
+  if(!tr())selectFirst();
+  if(!region()){focused=0;notes.clear();}
+  std::erase_if(regions,[&](int id){for(auto& t:song.tracks)if(t.clip(id))return false;return true;});
+  engine.selected=selected;
+ }
+ void rebuild(){
+  auto r=make_unique<Renderer>(song,engine.hz.load(),catalog);engine.publish(std::move(r));
+ }
+ template<class F>void edit(String name,F f){
+  require(!recordRequest,"Finish the current take first");
+  unique_ptr<Renderer> built;
+  doc.edit(name,[&](Song& s){f(s);s.validate();built=make_unique<Renderer>(s,engine.hz.load(),catalog);});
+  engine.publish(std::move(built));reconcile();autosaveCountdown=35;say(name);
+ }
+ void undo(bool redo){
+  require(!recordRequest,"Finish the current take first");auto& stack=redo?doc.future:doc.past;
+  if(stack.empty()){say(redo?"Nothing to redo":"Nothing to undo");return;}
+  auto built=make_unique<Renderer>(stack.back().before,engine.hz.load(),catalog);
+  say(doc.history(redo));engine.publish(std::move(built));reconcile();autosaveCountdown=35;
+ }
+ void playStop(){
+  if(engine.running||recordRequest){engine.send({Action::stop});return;}
+  require(engine.connected||verify,"Open Audio settings and select an output");engine.send({Action::play});
+ }
+ void record(){
+  if(recordRequest){engine.send({Action::stop});return;}
+  require(engine.connected||verify,"Choose an output device first");auto* t=tr();require(t&&t->sound!=group,"Choose one instrument or audio track");
+  if(t->sound==wave&&!tap)require(engine.inputCount.load()>0,"Choose an input in Audio settings or a mixer recording source");
+  require(!tap||tap<0||song.track(tap),"Missing recording source");
+  engine.take.prepare(t->id,t->sound==wave,engine.hz,tap,pre);
+  armed=recordRequest=true;engine.send({Action::record});say("Recording to "+t->name+"   /   Space to finish");
+ }
+ bool discard(){
+  if(recordRequest){say("Finish recording with Space first");return false;}
+  if(!doc.dirty)return true;
+  int answer=AlertWindow::showYesNoCancelBox(MessageBoxIconType::QuestionIcon,"Save "+song.name+"?","This song has unsaved edits.","Save","Discard","Cancel",this);
+  if(answer==1){attempt([&]{save(false);});return !doc.dirty;}return answer==2;
+ }
+ void activate(Song s,File path={}){
+  auto r=make_unique<Renderer>(s,engine.hz.load(),catalog);
+  releaseKeys();engine.send({Action::stop});engine.go(0);doc.load(std::move(s),path);engine.publish(std::move(r));
+  leftBeat=0;zoom=1;scrollY=mixX=0;heights.clear();selectFirst();home=false;dock=piano;armed=typing=automation=false;autosaveCountdown=0;say("Opened "+song.name);
+ }
+ String input(String title,String value){
+  AlertWindow a(title,"",MessageBoxIconType::NoIcon,this);
+  a.addTextEditor("value",value);a.addButton("Apply",1,KeyPress(KeyPress::returnKey));a.addButton("Cancel",0,KeyPress(KeyPress::escapeKey));
+  if(auto* e=a.getTextEditor("value"))e->selectAll();
+  return a.runModalLoop()?a.getTextEditorContents("value").trim():String{};
+ }
+ int menu(StringArray items,int checked=-1){
+  releaseKeys();PopupMenu m;for(int i=0;i<items.size();++i)if(items[i]=="-")m.addSeparator();else m.addItem(i+1,items[i],true,i==checked);
+  return m.show()-1;
+ }
+ String title(){return song.name+(doc.dirty?" *":"");}
+ static File projects(){return dataRoot().getChildFile("Projects");}
+ void refreshFiles(){
+  recent.clear();library.clear();
+  auto list=[&](File root,String pattern,vector<File>& dest){
+   if(!root.isDirectory()||root.isSymbolicLink())return;
+   for(auto f:root.findChildFiles(File::findFiles,false,pattern))if(!f.isSymbolicLink())dest.push_back(f);
+   for(auto folder:root.findChildFiles(File::findDirectories,false))if(!folder.isSymbolicLink())
+    for(auto f:folder.findChildFiles(File::findFiles,false,pattern))if(!f.isSymbolicLink())dest.push_back(f);
+  };
+  list(projects(),"*.vtxsong",recent);list(dataRoot().getChildFile("Recovery"),"*.vtxsong",recent);
+  auto known=dataRoot().getChildFile("Recent.txt");
+  if(known.existsAsFile()){StringArray a;a.addLines(known.loadFileAsString());for(auto& v:a)if(File::isAbsolutePath(v)&&v.endsWithIgnoreCase(".vtxsong")&&File(v).existsAsFile()&&std::find(recent.begin(),recent.end(),File(v))==recent.end())recent.push_back(File(v));}
+  std::sort(recent.begin(),recent.end(),[](auto& a,auto& b){return a.getLastModificationTime()>b.getLastModificationTime();});
+  list(dataRoot().getChildFile("Library"),"*.wav;*.flac;*.aif;*.aiff;*.mid;*.midi",library);
+ }
+ void remember(File path){
+  auto f=dataRoot().getChildFile("Recent.txt");dataRoot().createDirectory();
+  StringArray a;a.add(path.getFullPathName());if(f.existsAsFile())a.addLines(f.loadFileAsString());a.removeDuplicates(true);
+  if(a.size()>40)a.removeRange(40,a.size()-40);f.replaceWithText(a.joinIntoString("\n"));lastPath=path;refreshFiles();
+ }
+ void save(bool as){
+  require(!recordRequest,"Finish the take before saving");
+  File f=doc.file;
+  if(as||!f.existsAsFile()){
+   auto base=projects().getChildFile(File::createLegalFileName(song.name));base.createDirectory();
+   FileChooser fc("Save Vortex song",base.getChildFile(File::createLegalFileName(song.name)+".vtxsong"),"*.vtxsong");
+   if(!fc.browseForFileToSave(true))return;
+   f=fc.getResult().withFileExtension("vtxsong");
+  }
+  if(f.existsAsFile()){
+   auto backup=f.getSiblingFile("Backups");backup.createDirectory();
+   require(f.copyFileTo(backup.getChildFile(f.getFileNameWithoutExtension()+"-"+String(Time::currentTimeMillis())+".vtxbackup")),"Cannot create backup");
+  }
+  doc.save(f);autosaveCountdown=0;remember(f);say("Saved "+f.getFullPathName());
+ }
+ void openFile(File f={}){
+  if(f==File()){
+   projects().createDirectory();FileChooser fc("Open song",projects(),"*.vtxsong;*.vtxbackup");if(!fc.browseForFileToOpen())return;f=fc.getResult();
+  }
+  if(!discard())return;
+  bool backup=f.hasFileExtension("vtxbackup");
+  auto s=SessionIO::read(f);bool recovery=f.getFileName()=="Autosave.vtxsong"||backup;
+  activate(std::move(s),recovery?File{}:f);if(recovery){doc.dirty=true;say("Recovered a copy. Save to a new project.");}else remember(f);
+ }
+ void make(int kind){
+  if(!discard())return;
+  if(kind==0){activate(example());return;}
+  Song s;if(kind==1){s.add(keys);s.add(wave,"Vocal");}if(kind==2){s.add(kit);s.add(bass);s.add(lead);s.bpm=120;}
+  if(kind==3)s.add(keys);
+  activate(std::move(s));dock=instrument;
+ }
+ void bounceMenu(){
+  if(job){job->cancel=true;return;}
+  auto i=menu({"WAV     24-bit stereo","FLAC   24-bit stereo","MIDI    All instruments"});
+  if(i<0)return;String ext=StringArray{"wav","flac","mid"}[i];
+  auto dir=dataRoot().getChildFile("Exports");dir.createDirectory();
+  FileChooser fc("Export "+ext.toUpperCase(),dir.getChildFile(File::createLegalFileName(song.name)+"."+ext),"*."+ext);
+  if(!fc.browseForFileToSave(true))return;auto file=fc.getResult().withFileExtension(ext);
+  if(i==2){writeMidi(song,file);say("Exported "+file.getFullPathName());return;}
+  job=make_unique<Export>(make_unique<Renderer>(song,engine.hz.load(),catalog,true),file,song.length());
+ }
+ void importFile(File file={},bool asSample=false){
+  if(file==File()){
+   auto dir=dataRoot().getChildFile("Library");dir.createDirectory();
+   FileChooser fc("Import into Vortex",dir,asSample?"*.wav;*.flac;*.aif;*.aiff;*.mp3":"*.wav;*.flac;*.aif;*.aiff;*.mp3;*.mid;*.midi");
+   if(!fc.browseForFileToOpen())return;file=fc.getResult();
+  }
+  double at=snap(engine.beat);int id=0,clip=0;
+  if(file.hasFileExtension("mid;midi")){
+   edit("Imported MIDI",[&](Song& s){auto i=s.tracks.size();importMidi(s,file,at);id=s.tracks[i].id;clip=s.tracks[i].clips[0].id;});
+  }else{
+   auto audio=readSound(file);auto name=file.getFileNameWithoutExtension().substring(0,80);
+   edit("Imported "+name,[&](Song& s){
+    if(asSample){auto& t=s.add(sampler,name);t.sample=audio;id=t.id;return;}
+    auto& t=tr()&&tr()->sound==wave?*s.track(selected):s.add(wave,name);
+    auto& c=s.region(t,at,audio->seconds()*s.bpm/60,name);c.audio=audio;clip=c.id;id=t.id;
+    s.loopB=std::max(s.loopB,std::ceil(c.end()/s.bar())*s.bar());
+   });
+  }
+  select(id,clip);if(asSample)dock=instrument;ensureTrack();home=false;
+ }
+ void audioSettings(){
+  if(recordRequest){say("Finish recording before changing devices");return;}
+  engine.send({Action::stop});
+  AudioDeviceSelectorComponent choices(devices,0,2,1,2,true,false,true,false);
+  choices.setSize(520,435);
+  DialogWindow::showModalDialog("Audio & MIDI",&choices,this,panel,true,true,false);
+  rebuild();say("Audio settings updated");
+ }
+ void timerCallback()override;
+ void loadCatalog();
+ void scan(bool asInstrument);
+ void pluginWindow();
+ void insertFX();
+ void fileMenu();
+ void addTrack(int type=-1);
+ void trackMenu();
+ void clipMenu();
+ void changeKey();
+ void blankRegion(double);
+ void erase();
+ void copy(bool cut=false);
+ void paste(bool duplicate=false);
+ void moveSelected(double delta,int offset);
+ void splitClip();
+ void press(int key);
+ void release(int key);
+ void releaseKeys();
+ void advanceArp();
+ bool keyPressed(const KeyPress&)override;
+ bool keyStateChanged(bool)override;
+ void focusLost(FocusChangeType)override{releaseKeys();}
+ bool isInterestedInFileDrag(const StringArray& files)override{return !files.isEmpty()&&File(files[0]).hasFileExtension("wav;flac;mp3;aiff;aif;mid;midi;vtxsong");}
+ void filesDropped(const StringArray& files,int,int)override{attempt([&]{for(auto& p:files)if(File(p).hasFileExtension("vtxsong"))openFile(File(p));else importFile(File(p));});}
+ double snap(double v)const{return std::max(0.,grid<=0?v:std::round(v/grid)*grid);}
+ int rowH(int id){return heights.count(id)?heights[id]:trackH;}
+ int rowTop(int index){int y=131-scrollY;for(int i=0;i<index&&i<(int)song.tracks.size();++i)y+=rowH(song.tracks[i].id);return y;}
+ int beatX(double b)const{return split+(int)std::lround((b-leftBeat)*px);}
+ double xBeat(int x)const{return (x-split)/px+leftBeat;}
+ void ensureTrack(){int i=song.index(selected);if(i<0)return;scrollY=std::max(0,scrollY+std::max(0,rowTop(i+1)-rowsBottom));scrollY=std::max(0,scrollY+std::min(0,rowTop(i)-131));}
+ void bind(Box b,String hint,Fn fn){if(!b.isEmpty())hits.push_back({b,hint,std::move(fn)});}
+ String getTooltip()override{for(auto i=hits.rbegin();i!=hits.rend();++i)if(i->area.contains(mouse))return i->tip;return {};}
+ void button(Graphics&,Box,String,Fn,bool=false,RGB=violet,String={});
+ void tool(Graphics&,Box,Icon,String,Fn,bool=false,RGB=white);
+ void slider(Graphics&,Box,String,float,float,float,String,std::function<void(float)>,RGB=violet);
+ void paint(Graphics&)override;
+ void header(Graphics&);
+ void arrangement(Graphics&);
+ void drawDock(Graphics&);
+ void drawRoll(Graphics&,Box);
+ void drawMixer(Graphics&,Box);
+ void drawFX(Graphics&,Box);
+ void drawSynth(Graphics&,Box);
+ void drawAudio(Graphics&,Box);
+ void dashboard(Graphics&);
+ void files(Graphics&);
+ void mouseDown(const MouseEvent& e)override{
+  grabKeyboardFocus();downAt=mouse=e.getPosition();right=e.mods.isPopupMenu();twice=e.getNumberOfClicks()>=2;control=e.mods.isCommandDown();shift=e.mods.isShiftDown();drag=nullptr;moved=false;
+  Fn action;for(auto i=hits.rbegin();i!=hits.rend();++i)if(i->area.contains(mouse)){action=i->fn;break;}
+  if(action)attempt(action);repaint();
+ }
+ void mouseMove(const MouseEvent& e)override{mouse=e.getPosition();repaint();}
+ void mouseExit(const MouseEvent&)override{mouse={-1,-1};repaint();}
+ void mouseDrag(const MouseEvent& e)override{mouse=e.getPosition();moved|=e.getDistanceFromDragStart()>3;if(drag)attempt([&]{drag(mouse.x-downAt.x,mouse.y-downAt.y,false);});repaint();}
+ void mouseUp(const MouseEvent& e)override{mouse=e.getPosition();auto final=std::move(drag);drag=nullptr;if(final)attempt([&]{final(mouse.x-downAt.x,mouse.y-downAt.y,true);});repaint();}
+ void mouseWheelMove(const MouseEvent&,const MouseWheelDetails&)override;
+};
+}
+#include "Commands.hpp"
+#include "Arrange.hpp"
+#include "Editors.hpp"
