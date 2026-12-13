@@ -2,6 +2,18 @@
 
 Run Vortex.exe from the writable out/Vortex-0.3 folder. Keep the entire folder together, including Sounds, Processors, Airwindows, the two DLLs and Notices. This is a personal preview. No installer or account is needed.
 
+## Move notes and hear the result
+
+- Drag the middle of a note. The hand keeps the spot you grabbed under the pointer. With the piano magnet on, the start moves in steps to the nearest project grid line. Choose Grid > Bar to land on measure starts, including meter changes. Turn the magnet off for free movement. A selection follows the grabbed note and keeps its internal timing.
+- During playback you hear the new timing as the playhead reaches it, even before you release. When stopped, dragging between rows auditions pitch. Let go to place the note. Esc cancels a drag. Ctrl+Z undoes the whole move.
+- Pull either real end with the horizontal resize cursor. Notes can extend beyond either edge of a MIDI clip. Only the part inside plays or exports as MIDI. A synth release or effect tail can still ring. Click Fit to see the dimmed parts, including fully hidden notes. Grab them again or extend the right edge of the region to restore the tail. Trimming a MIDI region keeps its hidden notes.
+
+## Play through an open plug-in
+
+- Select an instrument and open its native editor. The lower strip has two octaves you can click, octave controls, Play keys, Play, Rec and Panic. A connected MIDI keyboard uses the input selected in Audio & MIDI. You can play while adjusting the selected sound or an insert. Drag the window aside to work in the main view.
+- Use Play keys to switch on computer keyboard notes. A W S E D F T G starts the row. Turn it off when typing in a preset search field. Some plug-ins claim keystrokes in their own dialogs. The footer keys and MIDI input are independent of the plug-in's shortcuts.
+- Opening or closing a window leaves the transport running. Changes in the active native editor affect playback directly. Saving captures the plug-in state. One native editor can be open at a time. Replacing or bypassing the current processor closes its window.
+
 ## Find the new controls
 
 - Press A or click Automation beside Tracks. The colored button under each track opens its parameter list. Choose Volume, Pan, a synth control, a channel parameter or an insert. Use Find a parameter for a long list. Shift + right-click an automatable insert slider to jump to its lane.
@@ -36,7 +48,7 @@ Use the menu beside the Vortex icon to return to Projects. Try Keys & voice, Bea
 - Select a pitched track, open Instrument and choose a sound. The preset menu includes 24 patches, a search and options to save and load your own .vtxsound files. Use the Shape menu for oscillator, filter and envelope pages.
 - Press K to play from the computer keyboard. Start with A W S E D F T G. Try a chord type or an arpeggio rate. Esc releases notes and exits typing mode. Shortcuts which double as notes are unavailable while typing.
 - In Beat sketch, select Drum kit and open Instrument. Click Kick, then steps 1, 5, 9 and 13. Click Snare and add 5 and 13. Shift-click an empty step to accent it. Right-click a pad to assign an audio sample. Edit the same notes in Piano roll.
-- Double-click an empty instrument lane to add a region. In Piano roll, drag in empty space to draw, drag a note to move it or pull its right edge to resize. Shift-drag selects several notes. Right-click a note for velocity.
+- Double-click an empty instrument lane to add a region. In Piano roll, drag in empty space to draw, drag a note to move it or pull either edge to resize. Shift-drag selects several notes. Right-click a note for velocity.
 - Click the ruler to seek. Right-click it for tempo, meter or a one-bar cycle. Right-click the Cycle button to set a range in beats from zero. Ctrl+wheel zooms the arrangement. Shift+wheel scrolls across it.
 - Right-click a track for naming, color, grouping and volume automation. Right-click a clip to rename it, transpose MIDI or save to the library. B opens the library. Ctrl+I imports audio or MIDI.
 - S splits at the cursor. Q applies the chosen quantize settings. Ctrl+D duplicates. Ctrl+C, Ctrl+X and Ctrl+V work within the editor. Delete removes the selection. Ctrl+Z undoes and Ctrl+Y redoes.
@@ -56,7 +68,7 @@ Capture uses RAM. Keep audio takes under four minutes or 32 million frames, whic
 - X opens the docked mixer. Adjust level and pan or use M and S on each channel. Choose Routing for trim, polarity and a pre- or post-fader send to a group.
 - On the receiving channel, choose Sidechain and pick a source. Adjust Key trim in Inserts. Use the source channel's silent-key option if it should drive the detector without reaching the mix. The Master strip has independent Granite limiter controls for drive and ceiling.
 - Click + Insert to choose one of 100 included Airwindows effects. Right-click an existing insert for order, copy, duplication and removal.
-- For another installed instrument or effect, choose Scan plug-ins and select a trusted VST3 file or bundle. Then use Add track for instruments or Inserts for effects. Scanning uses a child process. Playback loads trusted processors in the app. Native editor changes apply when you close the editor. Leave installed plug-ins available when reopening a song.
+- For another installed instrument or effect, choose Scan plug-ins and select a trusted VST3 file or bundle. Then use Add track for instruments or Inserts for effects. Scanning uses a child process. Playback loads trusted processors in the app. Native editor changes are audible as you make them. Leave installed plug-ins available when reopening a song.
 
 ## Keep your work
 
