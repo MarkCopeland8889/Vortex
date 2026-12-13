@@ -4,14 +4,14 @@
 // FST 0.115 uses a GNU architecture guard for Windows pointer sizes.
 namespace fst {
 #if defined(_M_X64) && !defined(__x86_64__)
- #define ASTRA_FST_X64
+ #define VT_FST_X64
  #define __x86_64__ 1
 #endif
 #define FST_DEPRECATE_UNKNOWN(x) x [[deprecated]]
 #include "../third_party/fst/fst/aeffectx.h"
-#ifdef ASTRA_FST_X64
+#ifdef VT_FST_X64
  #undef __x86_64__
- #undef ASTRA_FST_X64
+ #undef VT_FST_X64
 #endif
 static_assert(sizeof(VstIntPtr)==8 && offsetof(AEffect,processReplacing)==120 && offsetof(VstMidiEvent,midiData)==24);
 }
@@ -57,7 +57,7 @@ struct Legacy final:Processor {
    case audioMasterGetTime:return self?reinterpret_cast<intptr_t>(&self->vt):0;
    case audioMasterGetCurrentProcessLevel:return 2;
    case audioMasterGetVendorString:case audioMasterGetProductString:
-    if(data)std::memcpy(data,"Vortex Astra",13);return 1;
+    if(data)std::memcpy(data,"Vortex",7);return 1;
    case audioMasterCanDo:
     if(data && (!std::strcmp((char*)data,"sendVstEvents")||!std::strcmp((char*)data,"sendVstMidiEvent")))return 1;
   }
@@ -69,7 +69,6 @@ struct Legacy final:Processor {
   require(path.existsAsFile() && lib.open(path.getFullPathName()),"Cannot load "+path.getFileName());
   using Entry=fst::AEffect*(*)(audioMasterCallback);
   auto entry=reinterpret_cast<Entry>(lib.getFunction("VSTPluginMain"));
-  if(!entry && isSynth && path==flPlugin())entry=reinterpret_cast<Entry>(lib.getFunction("main"));
   require(entry!=nullptr,"Missing VST entry");
   vt.sampleRate=rate;vt.tempo=120;vt.timeSigNumerator=4;vt.timeSigDenominator=4;
   vt.flags=kVstTempoValid|kVstTimeSigValid|kVstPpqPosValid|kVstBarsValid;

@@ -9,6 +9,11 @@
 #include <functional>
 #include <limits>
 #include <map>
+#include <thread>
+#include <optional>
+#include <deque>
+#include <unordered_map>
+#include <juce_cryptography/juce_cryptography.h>
 #include <memory>
 #include <numbers>
 #include <set>
@@ -34,8 +39,7 @@ inline File bankPath(){
  auto d=executable().getParentDirectory();
  return d.getChildFile("Airwindows").isDirectory()? d.getChildFile("Airwindows"):d.getSiblingFile("Airwindows");
 }
-inline File dataRoot(){return File::getSpecialLocation(File::userApplicationDataDirectory).getChildFile("Vortex-Astra");}
-inline File flPlugin(){return File("C:/Program Files/Common Files/VST2/FL Studio VSTi.dll");}
+inline File dataRoot(){return executable().getParentDirectory().getChildFile("StudioData");}
 inline float toGain(float db){return db<=-72 ? 0.f:std::pow(10.f,db*.05f);}
 inline float toDb(float x){return 20*std::log10(std::max(1.e-5f,x));}
 inline bool finite(double v,double lo,double hi){return std::isfinite(v)&&v>=lo&&v<=hi;}
