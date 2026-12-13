@@ -1,0 +1,9 @@
+build/
+third_party/
+out/
+local/
+.vs/
+*.user
+*.dmp
+*.log
+*.pdb
