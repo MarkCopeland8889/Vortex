@@ -7,8 +7,19 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
  struct Export {
   unique_ptr<Renderer> r;File dest;double length;
   std::thread thread;std::atomic<float> progress{0};std::atomic<bool> done{false},cancel{false};String error;
-  Export(unique_ptr<Renderer> renderer,File file,double duration):r(std::move(renderer)),dest(file),length(duration){
-   thread=std::thread([this]{try{bounce(*r,dest,length,1.25,&progress,&cancel);}catch(const std::exception& e){error=e.what();}done=true;});
+  Export(unique_ptr<Renderer> renderer,File file,double duration,int depth,double from,double tail,bool stems):r(std::move(renderer)),dest(file),length(duration){
+   thread=std::thread([this,depth,from,tail,stems]{try{
+    if(stems){
+     vector<std::pair<Id,File>> files;int i=0;
+     for(auto& t:r->song.tracks)if(!t.parent){
+      if(!r->strip(t.id)->audible)continue;
+      auto name=String(++i).paddedLeft('0',2)+" "+File::createLegalFileName(t.name)+" (pre-master).wav";
+      files.emplace_back(t.id,dest.getChildFile(name));
+     }
+     require(!files.empty(),"No audible outputs to export");
+     renderStems(*r,files,from,length,tail,cancel,progress);
+    }else bounce(*r,dest,length,tail,&progress,&cancel,depth,from);
+   }catch(const std::exception& e){error=e.what();}done=true;});
   }
   ~Export(){cancel=true;if(thread.joinable())thread.join();}
  };
@@ -16,6 +27,8 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
  Catalog catalog; Transport engine; AudioDeviceManager devices;
  unique_ptr<Export> job;
  unique_ptr<TooltipWindow> tips;
+ unique_ptr<DocumentWindow> detached;
+ void popMixer();
  vector<Hit> hits;
  juce::Point<int> mouse{-1,-1},downAt;
  bool right=false,twice=false,shift=false,control=false,moved=false,offline=false;
@@ -54,7 +67,7 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
   rebuild();setSize(1450,900);
  }
  ~Studio()override{
-  stopTimer();tips.reset();devices.removeMidiInputDeviceCallback({},&engine);devices.removeAudioCallback(&engine);
+  stopTimer();detached.reset();tips.reset();devices.removeMidiInputDeviceCallback({},&engine);devices.removeAudioCallback(&engine);
   devices.closeAudioDevice();job.reset();
  }
  void say(String m){message=m;messageAt=Time::getMillisecondCounterHiRes();repaint();}
@@ -186,13 +199,32 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
  }
  void bounceMenu(){
   if(job){job->cancel=true;return;}
-  auto i=menu({"WAV     24-bit stereo","FLAC   24-bit stereo","MIDI    All instruments"});
-  if(i<0)return;String ext=StringArray{"wav","flac","mid"}[i];
+  auto i=menu({"WAV     24-bit stereo","WAV     16-bit stereo","WAV     32-bit float","FLAC   24-bit stereo","MIDI    All instruments","Stems   32-bit WAV before master"});
+  if(i<0)return;
   auto dir=dataRoot().getChildFile("Exports");dir.createDirectory();
-  FileChooser fc("Export "+ext.toUpperCase(),dir.getChildFile(File::createLegalFileName(song.name)+"."+ext),"*."+ext);
-  if(!fc.browseForFileToSave(true))return;auto file=fc.getResult().withFileExtension(ext);
-  if(i==2){writeMidi(song,file);say("Exported "+file.getFullPathName());return;}
-  job=make_unique<Export>(make_unique<Renderer>(song,engine.hz.load(),catalog,true),file,song.length());
+  String ext=i==3?"flac":i==4?"mid":"wav";String name=File::createLegalFileName(song.name);
+  double from=0,length=song.length(),tail=1.25,rate=engine.hz.load();
+  if(i!=4){
+   auto range=menu({"Full song with tail","Cycle range, exact length","Full song, no tail","Full song with 6 second tail"});
+   if(range<0)return;
+   if(range==1){from=song.loopA;length=song.loopB-song.loopA;tail=0;}
+   if(range==2)tail=0;if(range==3)tail=6;
+   int choice=menu({"Device rate    "+number(rate,0)+" Hz","44.1 kHz","48 kHz","96 kHz"});
+   if(choice<0)return;if(choice)rate=std::array<double,4>{rate,44100,48000,96000}[choice];
+  }
+  File file;
+  if(i==5){
+   FileChooser fc("Choose a folder for stems",dir);if(!fc.browseForDirectory())return;
+   file=fc.getResult().getNonexistentChildFile(name+" - stems","");
+   require(file.createDirectory().wasOk(),"Cannot create stems folder");
+  }else{
+   FileChooser fc("Export "+ext.toUpperCase(),dir.getChildFile(name+"."+ext),"*."+ext);
+   if(!fc.browseForFileToSave(true))return;file=fc.getResult().withFileExtension(ext);
+  }
+  if(i==4){writeMidi(song,file);say("Exported "+file.getFullPathName());return;}
+  Song copy=song;
+  if(i==5){copy.limit=false;copy.master=0;copy.inserts.clear();}
+  job=make_unique<Export>(make_unique<Renderer>(copy,rate,catalog,true),file,length,i==1?16:i==2||i==5?32:24,from,tail,i==5);
  }
  void importFile(File file={},bool asSample=false){
   if(file==File()){
@@ -271,7 +303,7 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
  void dashboard(Graphics&);
  void files(Graphics&);
  void mouseDown(const MouseEvent& e)override{
-  grabKeyboardFocus();downAt=mouse=e.getPosition();right=e.mods.isPopupMenu();twice=e.getNumberOfClicks()>=2;control=e.mods.isCommandDown();shift=e.mods.isShiftDown();drag=nullptr;moved=false;
+  if(e.eventComponent==this&&isShowing())grabKeyboardFocus();downAt=mouse=e.getPosition();right=e.mods.isPopupMenu();twice=e.getNumberOfClicks()>=2;control=e.mods.isCommandDown();shift=e.mods.isShiftDown();drag=nullptr;moved=false;
   Fn action;for(auto i=hits.rbegin();i!=hits.rend();++i)if(i->area.contains(mouse)){action=i->fn;break;}
   if(action)attempt(action);repaint();
  }
@@ -285,3 +317,4 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
 #include "Commands.hpp"
 #include "Arrange.hpp"
 #include "Editors.hpp"
+#include "MixWindow.hpp"

@@ -16,7 +16,9 @@ inline void Studio::drawDock(Graphics& g){
   auto tag=masterSelected?String("Master"):tr()?tr()->name:String{};
   if(region()&&dock==piano)tag=region()->name;
   auto col=tr()&&!masterSelected?RGB(palette[tr()->colour]):mint;dot(g,x+25,y+20,4,col);
-  label(g,{x+37,y+4,edgeX-x-84,31},tag,14,col,true);
+  int reserved=dock==mixer?130:0;
+  label(g,{x+37,y+4,edgeX-x-84-reserved,31},tag,14,col,true);
+  if(dock==mixer)button(g,{edgeX-170,y+6,115,26},detached&&detached->isVisible()?"Close window":"Pop out mixer",[this]{popMixer();});
  }
  tool(g,{edgeX-40,y+6,30,26},dock==hidden?plusIcon:downIcon,"Toggle editor",[this]{dock=dock==hidden?piano:hidden;});
  if(dock==hidden)return;

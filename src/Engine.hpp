@@ -205,16 +205,61 @@ struct Renderer {
   peakL=mix.getMagnitude(0,0,n);peakR=mix.getMagnitude(1,0,n);
  }
 };
-inline void bounce(Renderer& r,File file,double beats,double tail=1.25,std::atomic<float>* progress=nullptr,std::atomic<bool>* stop=nullptr){
- TemporaryFile temp(file);auto w=soundWriter(temp.getFile(),r.rate,24,file.hasFileExtension("flac"));
- auto total=r.song.frame(beats,r.rate)+(Frame)std::llround(tail*r.rate)+r.lag;
+inline void renderStems(Renderer& r,const vector<std::pair<Id,File>>& files,double from,double beats,double tail,std::atomic<bool>& stop,std::atomic<float>& progress){
+ struct Target { Strip* channel;unique_ptr<TemporaryFile> staged;unique_ptr<AudioFormatWriter> output; };
+ vector<Target> targets;
+ for(auto& [id,file]:files){
+  auto work=make_unique<TemporaryFile>(file);auto stream=soundWriter(work->getFile(),r.rate,32);
+  auto* channel=r.strip(id);require(channel,"Missing output for stem");
+  targets.push_back({channel,std::move(work),std::move(stream)});
+ }
+ auto first=r.song.frame(from,r.rate)+r.lag;
+ auto total=r.song.frame(from+beats,r.rate)+(Frame)std::llround(tail*r.rate)+r.lag;
+ require(total>first&&(total-first)*8<4294960000LL,"Choose a shorter stem range");
+ for(Frame pos=0;pos<total;){
+  if(stop)throw std::runtime_error("Stems cancelled");
+  int n=(int)std::min<Frame>(block,total-pos);r.render(pos,n,true);
+  int skip=(int)std::clamp<Frame>(first-pos,0,n);
+  if(skip<n)for(auto& t:targets)require(t.output->writeFromAudioSampleBuffer(t.channel->post,skip,n-skip),"Stem write failed");
+  pos+=n;progress=float(double(pos)/total);
+ }
+ AudioFormatManager fm;fm.registerBasicFormats();
+ for(auto& t:targets){
+  t.output.reset();unique_ptr<AudioFormatReader> reader(fm.createReaderFor(t.staged->getFile()));
+  require(reader&&reader->lengthInSamples==total-first&&reader->usesFloatingPointData,"Stem verification failed");
+ }
+ if(stop)throw std::runtime_error("Stems cancelled");
+ for(auto& t:targets)require(t.staged->overwriteTargetFileWithTemporary(),"Could not finalize a stem");
+}
+inline void bounce(Renderer& r,File file,double beats,double tail=1.25,std::atomic<float>* progress=nullptr,std::atomic<bool>* stop=nullptr,int bits=24,double from=0.,int stem=0){
+ require(finite(from,0,100000)&&finite(beats,.000001,200000),"Invalid bounce range");
+ auto* channel=stem?r.strip(stem):nullptr;
+ if(stem)require(channel,"Missing source for stem");
+ TemporaryFile temp(file);auto w=soundWriter(temp.getFile(),r.rate,bits,file.hasFileExtension("flac"));
+ auto skipFrames=r.song.frame(from,r.rate)+r.lag;
+ auto total=r.song.frame(from+beats,r.rate)+(Frame)std::llround(tail*r.rate)+r.lag;
+ require((total-skipFrames)*2*(bits/8)<4294960000LL,"Choose a shorter bounce for this format");
  for(Frame pos=0;pos<total;){
   if(stop&&stop->load())throw std::runtime_error("Bounce cancelled");
   int n=int(std::min<Frame>(block,total-pos));r.render(pos,n,true);
-  int skip=(int)std::clamp<Frame>(r.lag-pos,0,n);
-  if(skip<n)require(w->writeFromAudioSampleBuffer(r.mix,skip,n-skip),"Could not write bounce");
+  int skip=(int)std::clamp<Frame>(skipFrames-pos,0,n);
+  auto& audio=channel?channel->post:r.mix;
+  if(skip<n)require(w->writeFromAudioSampleBuffer(audio,skip,n-skip),"Could not write bounce");
   pos+=n;if(progress)*progress=float(double(pos)/total);
  }
- w.reset();require(temp.overwriteTargetFileWithTemporary(),"Cannot save bounce");
+ w.reset();
+ {
+  AudioFormatManager fm;fm.registerBasicFormats();
+  unique_ptr<AudioFormatReader> decoded(fm.createReaderFor(temp.getFile()));
+  require(decoded&&decoded->lengthInSamples==total-skipFrames&&decoded->numChannels==2&&std::abs(decoded->sampleRate-r.rate)<1&&decoded->bitsPerSample==bits,"Decoded result did not match requested format");
+  Buffer check(2,4096);
+  for(Frame frame=0;frame<decoded->lengthInSamples;frame+=4096){
+   if(stop&&stop->load())throw std::runtime_error("Bounce cancelled");
+   auto samples=(int)std::min<Frame>(4096,decoded->lengthInSamples-frame);
+   require(decoded->read(&check,0,samples,frame,true,true),"Bounce verification failed");
+   for(int c=0;c<2;++c)for(int i=0;i<samples;++i)if(!std::isfinite(check.getSample(c,i)))throw std::runtime_error("Nonfinite output");
+  }
+ }
+ require(temp.overwriteTargetFileWithTemporary(),"Cannot save bounce");
 }
 }

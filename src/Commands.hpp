@@ -21,6 +21,7 @@ inline void Studio::timerCallback(){
  if(engine.running&&!home&&beatX(engine.beat)>=edgeX&&edgeX>split)leftBeat=std::floor(engine.beat.load()/song.bar())*song.bar();
  if(engine.running&&engine.loop&&engine.beat<leftBeat-.02)leftBeat=0;
  if(!home)repaint();
+ if(detached&&detached->isVisible()){if(home)detached->setVisible(false);else detached->getContentComponent()->repaint();}
 }
 inline void Studio::loadCatalog(){
  if(verify)return;
@@ -319,7 +320,7 @@ inline bool Studio::keyPressed(const KeyPress& k){
   auto idx=typingKeys().indexOfChar((juce_wchar)code);
   if(typing&&idx>=0){press((octave+1)*12+idx);return;}
   if(code=='K'){releaseKeys();typing=!typing;if(typing)dock=instrument;}
-  if(code=='R')record();if(code=='X')dock=dock==mixer?hidden:mixer;
+  if(code=='R')record();if(code=='X'){if(sh)popMixer();else dock=dock==mixer?hidden:mixer;}
   if(code=='S')splitClip();if(code=='Q'&&region()&&!region()->audio)edit("Quantized",[&](Song& s){auto& c=*s.track(selected)->clip(focused);for(auto& n:c.notes)if(notes.empty()||notes.count(n.id)){n.at=std::min(snap(n.at),c.len-.0001);n.len=std::min(n.len,c.len-n.at);}});
   if(code==KeyPress::deleteKey||code==KeyPress::backspaceKey)erase();
   if(code=='B')showFiles=!showFiles;

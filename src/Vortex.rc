@@ -1,4 +1,5 @@
 #include <winver.h>
+100 ICON "Vortex.ico"
 1 VERSIONINFO
  FILEVERSION 0,2,0,0
  PRODUCTVERSION 0,2,0,0

@@ -131,6 +131,26 @@ struct Checks {
    }
    ok(passes==100,"100 effects independently restored and run through the song renderer");
   }
+  {
+   Song s;s.master=0;s.limit=false;
+   auto& l=s.add(keys);l.pan=-.4f;s.note(s.region(l,0,8,"Left"),60,0,7);
+   auto& r=s.add(pad);r.pan=.4f;s.note(s.region(r,0,8,"Right"),67,0,7);
+   std::atomic<bool> abort{false};std::atomic<float> progress{0};
+   auto fileA=dir.getChildFile("L.wav"),fileB=dir.getChildFile("R.wav"),mix=dir.getChildFile("sum.wav");
+   auto engine=make_unique<Renderer>(s,44100);renderStems(*engine,{{s.tracks[0].id,fileA},{s.tracks[1].id,fileB}},1.,4.,0.,abort,progress);
+   auto a=readSound(fileA),b=readSound(fileB);
+   engine=make_unique<Renderer>(s,44100);bounce(*engine,mix,4.,0.,nullptr,nullptr,32,1.);
+   auto added=readSound(mix);float err=0;
+   for(int i=0;i<a->b.getNumSamples();++i)for(int ch=0;ch<2;++ch)err=std::max(err,std::abs(a->b.getSample(ch,i)+b->b.getSample(ch,i)-added->b.getSample(ch,i)));
+   ok(progress==1.f&&err<.000001&&a->b.getNumSamples()==s.frame(4,44100),"Two aligned float stems sum to reference with cycle preroll");
+   engine=make_unique<Renderer>(s,44100);auto f=dir.getChildFile("mix.flac");bounce(*engine,f,1.,0.);
+   ok(readSound(f)->b.getMagnitude(0,5000)>.01,"FLAC render decodes");
+   engine=make_unique<Renderer>(s,44100);auto target=dir.getChildFile("pcm.wav");bounce(*engine,target,1.,0.,nullptr,nullptr,16);
+   ok(readSound(target)->b.getNumSamples()==s.frame(1,44100),"16 bit PCM length");
+   auto hash=SHA256(target);abort=true;
+   reject([&]{bounce(*engine,target,1.,0.,nullptr,&abort);},"Abort rendering");
+   ok(SHA256(target)==hash,"Cancelled export preserves destination");
+  }
   auto rendered=dir.getChildFile("Violet Hours.wav");
   auto render=make_unique<Renderer>(restored,48000,Catalog{},true);int lag=render->lag;
   bounce(*render,rendered,restored.length());auto decoded=readSound(rendered);
