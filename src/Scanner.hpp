@@ -2,7 +2,20 @@
 #include "Engine.hpp"
 namespace va {
 inline String keyForClass(const PluginDescription& d){
- return "v3-"+MD5((d.fileOrIdentifier+"|"+String(d.uniqueId)).toUTF8()).toHexString();
+ return "v3-"+MD5(((File::isAbsolutePath(d.fileOrIdentifier)&&File(d.fileOrIdentifier).isAChildOf(assets("Processors"))?"stock/"+File(d.fileOrIdentifier).getRelativePathFrom(assets("Processors")).replaceCharacter('\\','/'):d.fileOrIdentifier)+"|"+String(d.uniqueId)).toUTF8()).toHexString();
+}
+inline void stockCatalog(Catalog& catalog){
+ auto root=assets("Processors");auto xml=parseXML(root.getChildFile("Stock.xml"));
+ if(!xml||!xml->hasTagName("plugins"))return;
+ for(auto* z:xml->getChildIterator()){
+  PluginDescription d;if(!d.loadFromXml(*z)||d.pluginFormatName!="VST3")continue;
+  auto rel=d.fileOrIdentifier;
+  if(rel.contains("..")||rel.containsAnyOf(":\\")||rel.startsWith("/")||!rel.endsWithIgnoreCase(".vst3"))continue;
+  auto path=root.getChildFile(rel);
+  if(!path.exists()||path.isSymbolicLink()||!path.isAChildOf(root))continue;
+  d.fileOrIdentifier=path.getFullPathName();
+  catalog.emplace(keyForClass(d),d.createXml()->toString());
+ }
 }
 struct ScanQueue {
  File dir;

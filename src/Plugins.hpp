@@ -30,6 +30,9 @@ struct Processor {
  virtual void process(Buffer&,MidiBuffer&,int,const ClockInfo&)=0;
  virtual int count()const=0;
  virtual String label(int)const=0;
+ virtual bool writable(int)const{return true;}
+ virtual String parameterKey(int i)const{return String(i);}
+ virtual void automate(int i,float v){write(i,v);}
  virtual float read(int)const=0;
  virtual void write(int,float)=0;
  virtual String state()const=0;
@@ -143,7 +146,7 @@ struct Native final:Processor{
   if(l.inputBuses.size())l.inputBuses.set(0,AudioChannelSet::stereo());
   if(l.outputBuses.size())l.outputBuses.set(0,AudioChannelSet::stereo());
   plugin->setBusesLayout(l);
-  require(plugin->getTotalNumOutputChannels()==2 && plugin->getTotalNumInputChannels()<=2,"Stereo VST3 only");
+  require(plugin->getTotalNumOutputChannels()>=1 && plugin->getTotalNumOutputChannels()<=2 && plugin->getTotalNumInputChannels()<=2,"Requires a mono or stereo main bus");
   plugin->setPlayHead(&clock);plugin->setNonRealtime(offline);
   plugin->setRateAndBufferSizeDetails(rate,block);
   if(saved.isNotEmpty()){
@@ -155,6 +158,12 @@ struct Native final:Processor{
  ~Native()override{plugin->releaseResources();plugin->setPlayHead(nullptr);}
  String title()const override{return plugin->getName();}
  int count()const override{return plugin->getParameters().size();}
+ bool writable(int i)const override{return plugin->getParameters()[i]->isAutomatable()&&!plugin->getParameters()[i]->isMetaParameter();}
+ String parameterKey(int i)const override{
+  if(auto* p=dynamic_cast<HostedAudioProcessorParameter*>(plugin->getParameters()[i]))return p->getParameterID();
+  return String(i);
+ }
+ void automate(int i,float v)override{plugin->getParameters()[i]->setValue(v);}
  String label(int i)const override{return plugin->getParameters()[i]->getName(48);}
  float read(int i)const override{return plugin->getParameters()[i]->getValue();}
  void write(int i,float v)override{if(i>=0&&i<count()&&finite(v,0,1))plugin->getParameters()[i]->setValueNotifyingHost(v);}
@@ -162,7 +171,8 @@ struct Native final:Processor{
  int latency()const override{return jlimit(0,192000,plugin->getLatencySamples());}
  AudioProcessorEditor* editor()override{return plugin->createEditorIfNeeded();}
  void process(Buffer& a,MidiBuffer& events,int n,const ClockInfo& c)override{
-  clock.pos=c.pos;Buffer view(a.getArrayOfWritePointers(),2,n);plugin->processBlock(view,events);
+  clock.pos=c.pos;Buffer view(a.getArrayOfWritePointers(),std::max(plugin->getTotalNumOutputChannels(),plugin->getTotalNumInputChannels()),n);plugin->processBlock(view,events);
+  if(plugin->getTotalNumOutputChannels()==1)a.copyFrom(1,0,a,0,0,n);
  }
 };
 inline int probe(const File& file,const File& dest){

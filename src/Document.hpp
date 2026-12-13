@@ -56,12 +56,19 @@ struct SessionIO {
  void chain(XmlElement& root,vector<Fx>& z){
   seq(root,"insert",z,[&](XmlElement& f,Fx& a){attr(f,"id",a.id);attr(f,"name",a.name);attr(f,"bypass",a.bypass);attr(f,"state",a.state);});
  }
+ void envelopes(XmlElement& owner,Automation& lanes){
+  seq(owner,"lane",lanes.lanes,[&](XmlElement& v,Envelope& a){
+   attr(v,"target",a.target);attr(v,"title",a.name);attr(v,"read",a.enabled);attr(v,"shape",a.shape);
+   seq(v,"node",a.points,[&](XmlElement& item,Point& p){attr(item,"time",p.at);attr(item,"value",p.db);});
+  });
+ }
  void visit(XmlElement& root,Song& s){
 #define FIELD(node,obj,key) attr(node,#key,obj.key)
   FIELD(root,s,uid);FIELD(root,s,name);FIELD(root,s,next);FIELD(root,s,bpm);FIELD(root,s,num);FIELD(root,s,den);FIELD(root,s,key);FIELD(root,s,minor);
   FIELD(root,s,loopA);FIELD(root,s,loopB);FIELD(root,s,limit);FIELD(root,s,master);FIELD(root,s,drive);FIELD(root,s,ceiling);
   seq(root,"section",s.sections,[&](XmlElement& p,Section& v){FIELD(p,v,measure);FIELD(p,v,tempo);FIELD(p,v,num);FIELD(p,v,den);});
   if(loading)s.compileMap();
+  if(!loading||root.hasAttribute("masterPan"))FIELD(root,s,masterPan);envelopes(root,s.lanes);
   chain(root,s.inserts);
   seq(root,"strip",s.tracks,[&](XmlElement& z,Track& t){
    FIELD(z,t,id);FIELD(z,t,name);FIELD(z,t,sound);FIELD(z,t,colour);FIELD(z,t,parent);FIELD(z,t,db);FIELD(z,t,pan);
@@ -76,6 +83,7 @@ struct SessionIO {
     FIELD(z,t,decay);FIELD(z,t,sustain);FIELD(z,t,drive);
    }
    FIELD(z,t,tone);FIELD(z,t,attack);FIELD(z,t,release);FIELD(z,t,detune);FIELD(z,t,blend);FIELD(z,t,sub);
+   if(t.sound==bankSound){FIELD(z,t,soundFile);FIELD(z,t,program);}envelopes(z,t.lanes);
    FIELD(z,t,root);FIELD(z,t,instrument);FIELD(z,t,voiceState);audio(z,t.sample);chain(z,t.inserts);
    if(loading){
     for(auto* slot:z.getChildIterator())if(slot->hasTagName("pad")){
@@ -96,7 +104,7 @@ struct SessionIO {
  }
  static void write(File path,Song& song,int revision=1){
   song.validate();auto folder=path.getParentDirectory();require(folder.createDirectory().wasOk(),"Cannot create song folder");
-  SessionIO io{folder};XmlElement xml("vortex-session");xml.setAttribute("version",1);xml.setAttribute("revision",revision);io.visit(xml,song);
+  SessionIO io{folder};XmlElement xml("vortex-session");xml.setAttribute("version",2);xml.setAttribute("revision",revision);io.visit(xml,song);
   TemporaryFile work(path);
   require(xml.writeTo(work.getFile())&&work.getFile().getSize()<64000000,"Project write failed. Check free space and permissions.");
   auto check=parseXML(work.getFile());
@@ -107,7 +115,7 @@ struct SessionIO {
   require(path.getSize()>0&&path.getSize()<64000000,"Missing or oversized project");
   auto txt=path.loadFileAsString();require(!txt.containsIgnoreCase("<!DOCTYPE")&&!txt.containsIgnoreCase("<!ENTITY"),"Invalid project contents");
   require(txt.contains("<vortex-session")&&!txt.containsChar(0x1a),"Incomplete project");
-  auto xml=parseXML(txt);require(xml&&xml->hasTagName("vortex-session")&&xml->getIntAttribute("version")==1,"Expected a Vortex session, format 1");
+  auto xml=parseXML(txt);require(xml&&xml->hasTagName("vortex-session")&&(xml->getIntAttribute("version")==1||xml->getIntAttribute("version")==2),"Expected a Vortex session, format 1 or 2");
   auto dir=path.getParentDirectory();
   if(path.hasFileExtension("vtxbackup")&&dir.getFileName()=="Backups")dir=dir.getParentDirectory();
   SessionIO io{dir,true};Song s;io.visit(*xml,s);s.validate();return s;
@@ -174,7 +182,7 @@ inline void writeMidi(Song s,File dest){
  int channel=1;
  for(auto& t:s.tracks)if(t.midi()){
   MidiMessageSequence seq;seq.addEvent(MidiMessage::textMetaEvent(3,t.name));
-  int ch=(t.sound>=kick&&t.sound<=hats)||t.sound==kit?10:channel;
+  int ch=(t.sound>=kick&&t.sound<=hats)||t.sound==kit||(t.sound==bankSound&&t.soundFile.startsWith("Salamander/"))?10:channel;
   for(auto& p:performance(t,[](double beat)->Frame{return std::llround(beat*960.0);})){
    seq.addEvent(MidiMessage::noteOn(ch,p.note.pitch,p.note.vel),double(p.start));
    seq.addEvent(MidiMessage::noteOff(ch,p.note.pitch),double(p.until));

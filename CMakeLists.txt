@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(Vortex VERSION 0.2.1 LANGUAGES C CXX RC)
+project(Vortex VERSION 0.3.0 LANGUAGES C CXX RC)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(JUCE_MODULES_ONLY ON CACHE BOOL "" FORCE)
@@ -9,6 +9,12 @@ if (MSVC)
 endif()
 add_subdirectory(third_party/JUCE EXCLUDE_FROM_ALL)
 add_executable(Vortex WIN32 src/Main.cpp src/Vortex.rc)
+if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/third_party/music/sfizz.lib")
+  message(FATAL_ERROR "Run python scripts/instruments.py first")
+endif()
+target_link_libraries(Vortex PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/third_party/music/sfizz.lib")
+add_custom_command(TARGET Vortex POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different
+ "${CMAKE_CURRENT_SOURCE_DIR}/third_party/music/sfizz.dll" "$<TARGET_FILE_DIR:Vortex>/sfizz.dll")
 target_compile_definitions(Vortex PRIVATE
   JUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1 JUCE_STANDALONE_APPLICATION=1
   JUCE_PLUGINHOST_VST3=1 JUCE_PLUGINHOST_VST=0 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0

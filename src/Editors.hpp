@@ -99,6 +99,27 @@ inline void Studio::drawRoll(Graphics& g,Box b){
  }
  double play=engine.beat-c.at;if(play>=0&&play<c.len)rule(g,xp(play),y,1,b.getHeight(),white);
 }
+inline void Studio::pickBank(bool add){
+ releaseKeys();
+ auto soundsList=soundChoices();require(!soundsList.empty(),"No sounds in the Sounds folder");
+ std::map<String,std::map<String,PopupMenu>> pages;PopupMenu choices;
+ for(int i=0;i<int(soundsList.size());++i){
+  auto& opt=soundsList[i];
+  auto source=opt.path.endsWith("sf2")?opt.path.dropLastCharacters(4):opt.family=="Salamander"?String("Salamander drums"):
+    opt.name.contains("PERF")?String("Virtual Playing Orchestra / Performance"):String("Virtual Playing Orchestra / Standard");
+  pages[source][opt.family].addItem(i+1,opt.name,true,!add&&tr()&&tr()->soundFile==opt.path&&tr()->program==opt.program);
+ }
+ for(auto& [title,groups]:pages){
+  PopupMenu section;for(auto& [name,list]:groups)section.addSubMenu(name,list);choices.addSubMenu(title,section);
+ }
+ int i=choices.show();if(!i)return;
+ auto opt=soundsList[i-1];int id=selected;
+ edit("Loaded "+opt.name,[&](Song& s){
+  auto& t=add?s.add(bankSound,opt.name):*s.track(id);id=t.id;t.preset(bankSound);
+  t.program=opt.program;t.soundFile=opt.path;t.patchName=opt.name;
+ });
+ if(add){select(id);ensureTrack();}dock=instrument;
+}
 inline void Studio::chooseSound(){
  if(!tr())return;
  if(tr()->sound==external){pluginWindow();return;}
@@ -390,7 +411,7 @@ inline void Studio::drawFX(Graphics& g,Box b){
  auto& active=masterSelected?engine.newest->master:engine.newest->strip(selected)->fx;
  if(liveIndex>=active.fx.size())return;
  auto& params=active.controls[liveIndex];int countParams=(int)params.size();y+=35;
- if(pluginKey(fx.name)){button(g,{x,y,176,28},safeMode?"Enable plug-ins":"Open native editor",[this]{pluginWindow();});return;}
+ if(pluginKey(fx.name)){button(g,{x,y,176,28},safeMode?"Enable plug-ins":"Open native editor",[this]{pluginWindow();});label(g,{x+190,y,room-190,26},String(countParams)+" exposed parameters    /    scroll for more",13,quiet);y+=36;}
  if(!countParams){label(g,{x,y,room,24},"Fixed processor  /  No exposed controls",14,quiet);return;}
  int cols=std::clamp(room/158,1,4),span=room/cols,rows=std::max(1,(b.getBottom()-y)/44);
  scrollFX=std::clamp(scrollFX,0,std::max(0,(countParams+cols-1)/cols-rows));

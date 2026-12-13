@@ -1,0 +1,87 @@
+{
+  "fluid.deb": {
+    "url": "https://deb.debian.org/debian/pool/main/f/fluid-soundfont/fluid-soundfont-gm_3.1-6_all.deb",
+    "sha256": "9965fbcc6acee17d6f72b685d28c7f968ec64eba14645445b476d5c6cc2eee4c",
+    "size": 119613032
+  },
+  "generaluser.sf2": {
+    "url": "https://raw.githubusercontent.com/mrbumpy409/GeneralUser-GS/684543d5e5efaef08d02be50dcda8d552478fa60/GeneralUser-GS.sf2",
+    "sha256": "9575028c7a1f589f5770fccc8cff2734566af40cd26ed836944e9a5152688cfe",
+    "size": 32319396
+  },
+  "GeneralUser-LICENSE.txt": {
+    "url": "https://raw.githubusercontent.com/mrbumpy409/GeneralUser-GS/684543d5e5efaef08d02be50dcda8d552478fa60/documentation/LICENSE.txt",
+    "sha256": "7b32efefdf95ce38a043799f0659853ddc00fbaa14d8c50f0aca16b9b8b405be",
+    "size": 2317
+  },
+  "waves.zip": {
+    "url": "https://drive.usercontent.google.com/download?id=17bY90ybtA5CyNJMnQ4KK9i5YO3tCN7HR&export=download&confirm=t",
+    "sha256": "ca8f1e0b56eede35314994646e5f1f307ec349616c967fbecf627c43aa646e90",
+    "size": 616114842
+  },
+  "standard.zip": {
+    "url": "https://virtualplaying.com/vp-downloads/Virtual-Playing-Orchestra3-3-standard-scripts.zip",
+    "sha256": "f0f2bf0e42d2a39c5f49401addcffa840fd8f5525670f5945bf5093a5442bda5",
+    "size": 544010
+  },
+  "performance.zip": {
+    "url": "https://virtualplaying.com/vp-downloads/Virtual-Playing-Orchestra3-3-performance-scripts.zip",
+    "sha256": "7543e64585ef28022bcf9759f127d12ee2d51a831f3bfba9fbb584a8bb993bfd",
+    "size": 361503
+  },
+  "Salamander.tar.bz2": {
+    "url": "https://archive.org/download/SalamanderDrumkit/salamanderDrumkit.tar.bz2",
+    "sha256": "34e746ec1721bb530b1caf5b17443ae3cde45a2cce1a80e2637e4c11d6f1e3f5",
+    "size": 387611727
+  },
+  "tsf.h": {
+    "url": "https://raw.githubusercontent.com/schellingb/TinySoundFont/a3621a19c6504885cd9583e6e26c35bc954fc8ec/tsf.h",
+    "sha256": "70d55963c98f60ebb81518eaa1f25d46888d5180eb5f5289fd6b74ffc177d197",
+    "size": 92719
+  },
+  "sfizz.h": {
+    "url": "https://raw.githubusercontent.com/sfztools/sfizz/1.2.3/src/sfizz.h",
+    "sha256": "fc11785b9bf047dd6bd6b9144185718a42d1b0a2d195ddee987c69aef08be0d4",
+    "size": 41247
+  },
+  "sfizz_message.h": {
+    "url": "https://raw.githubusercontent.com/sfztools/sfizz/1.2.3/src/sfizz_message.h",
+    "sha256": "14b4736ab4bf7483a4d4faca1a62d2fc77343adeeef96bdd71b06812b42efb02",
+    "size": 3157
+  },
+  "sfizz-license": {
+    "url": "https://raw.githubusercontent.com/sfztools/sfizz/1.2.3/LICENSE",
+    "sha256": "21b2105196b4e6a769cebc2534f66852c8efad3e28dbd3bbd1cc3058fba89e7d",
+    "size": 1359
+  },
+  "sfizz.zip": {
+    "url": "https://github.com/sfztools/sfizz/releases/download/1.2.3/sfizz-1.2.3-win64.zip",
+    "sha256": "7431cbe9b7f2e71a9ff4b12fbbe82c766dbf75b1eedecca627e7506cb06a9fcc",
+    "size": 8286178
+  },
+  "surge.zip": {
+    "url": "https://github.com/surge-synthesizer/releases-xt/releases/download/1.3.4/surge-xt-win64-1.3.4-portable-install.zip",
+    "sha256": "a5f2376702ad218c0382640ed0c7b9ebb222ba2410a210879899c0f726859d8e",
+    "size": 301759660
+  },
+  "surge-license": {
+    "url": "https://raw.githubusercontent.com/surge-synthesizer/surge/release_xt_1.3.4/LICENSE",
+    "sha256": "d4c0fe570b3750d909691ce5f494c9cd11ee047bbbedda9a5d75cc548e4df06b",
+    "size": 35116
+  },
+  "lsp.tar.gz": {
+    "url": "https://github.com/lsp-plugins/lsp-plugins/releases/download/1.2.37/lsp-plugins-src-1.2.37.tar.gz",
+    "sha256": "ae7f22b249b41a37db965229ae2ab7237330f83279369f9961277d8bf10d2df4",
+    "size": 78371467
+  },
+  "mingw.zip": {
+    "url": "https://github.com/brechtsanders/winlibs_mingw/releases/download/16.2.0posix-23.1.3-14.0.0-ucrt-r3/winlibs-x86_64-posix-seh-gcc-16.2.0-mingw-w64ucrt-14.0.0-r3.zip",
+    "sha256": "3c69305081e4a647144339a936244fcf7d3d9e558319e1ad7be2cd2886d4b6a1",
+    "size": 276414382
+  },
+  "php.zip": {
+    "url": "https://windows.php.net/downloads/releases/php-8.3.37-nts-Win32-vs16-x64.zip",
+    "sha256": "38808a798485e1c0938dfcce7e942131415fc6c7834f83a5a85a4c4edb5539d6",
+    "size": 34185054
+  }
+}

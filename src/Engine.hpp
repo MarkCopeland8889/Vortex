@@ -1,5 +1,6 @@
 #pragma once
 #include "Voice.hpp"
+#include "Banks.hpp"
 namespace va {
 using Catalog=std::map<String,String>;
 inline unique_ptr<Processor> create(const String& name,const String& state,double rate,bool offline,const Catalog& trusted){
@@ -16,14 +17,82 @@ struct Chain {
    if(f.bypass)continue;
    fx.push_back(create(f.name,f.state,rate,offline,trusted));latency+=fx.back()->latency();
    auto& params=controls.emplace_back();
-   if(knownFX(f.name))for(int i=0;i<fx.back()->count();++i)params.emplace_back(fx.back()->label(i),fx.back()->read(i));
+   for(int i=0;i<fx.back()->count();++i)params.emplace_back(fx.back()->label(i),fx.back()->read(i));
   }
  }
  void run(Buffer& a,MidiBuffer& m,int n,const ClockInfo& clock){
   for(auto& p:fx){m.clear();p->process(a,m,n,clock);}
  }
 };
+struct Target {
+ String key,name,section;
+ float value=0,low=0,high=1;
+ float map(float v)const{return low+v*(high-low);}
+ float norm(float v)const{return std::clamp((v-low)/(high-low),0.f,1.f);}
+};
+struct Modulation {
+ struct Write {
+  Target target;const Envelope* curve;
+  float* scalar=nullptr;int* discrete=nullptr;Processor* fx=nullptr;int param=0;float last=-10000;
+ };
+ vector<Target> targets;vector<Write> writes;
+ void prepare(Automation& lanes,float gain,float balance,Track* track,const vector<Fx>& chain,Chain& active,Processor* instrument=nullptr){
+  targets.push_back({"volume","Volume","",gain,-72,12});targets.push_back({"pan","Pan","",balance,-1,1});
+  if(!track)targets.push_back({"tempo","Tempo","",120,30,300});
+  auto add=[&](Target t,float* f=nullptr,int* i=nullptr,Processor* proc=nullptr,int p=0){
+   targets.push_back(t);auto* curve=lanes.find(t.key);
+   if(curve&&curve->enabled&&!curve->points.empty())writes.push_back({t,curve,f,i,proc,p});
+  };
+  if(track){
+   auto& t=*track;
+   add({"trim","Trim","Channel",t.trim,-24,24},&t.trim);
+   if(t.sendBus){add({"send","Send level","Channel",t.sendDb,-72,12},&t.sendDb);add({"sendpan","Send pan","Channel",t.sendPan,-1,1},&t.sendPan);}
+   if(t.side)add({"key","Sidechain trim","Channel",t.keyGain,0,36},&t.keyGain);
+   auto knob=[&](String id,String title,float& f,float lo=0,float hi=1){add({"s."+id,title,"Synth",f,lo,hi},&f);};
+   auto step=[&](String id,String title,int& i,float lo,float hi){add({"s."+id,title,"Synth",float(i),lo,hi},nullptr,&i);};
+   if(t.sound<=lead){
+    knob("tone","Filter cutoff",t.tone);knob("peak","Resonance",t.resonance);knob("env","Filter envelope",t.env,-1,1);
+    knob("lfo","LFO depth",t.wobble);knob("width","Pulse width",t.width,.05f,.95f);
+    knob("blend","Oscillator mix",t.blend);knob("detune","Detune",t.detune,0,2);
+    knob("sub","Sub",t.sub);knob("noise","Noise",t.noise);knob("drive","Drive",t.drive);
+    knob("attack","Attack",t.attack,0,4);knob("decay","Decay",t.decay,0,4);
+    knob("sustain","Sustain",t.sustain);knob("release","Release",t.release,0,8);
+    step("oscA","Oscillator A",t.oscA,0,5);step("oscB","Oscillator B",t.oscB,0,5);
+    step("interval","Interval",t.interval,-24,24);step("mode","Filter mode",t.mode,0,2);
+   }
+   if(t.sound==sampler){step("root","Sample root",t.root,0,127);knob("attack","Attack",t.attack,0,2);knob("release","Release",t.release,0,3);}
+   if(t.sound>=kick&&t.sound<=hats)knob("tone","Tone",t.tone);
+  }
+  auto plugin=[&](Processor& p,String key,String group){
+   for(int i=0;i<p.count();++i)if(p.writable(i)){
+    String name=p.label(i).trim();if(name.isEmpty())name="Parameter "+String(i+1);
+    add({key+"."+p.parameterKey(i),name,group,p.read(i)},nullptr,nullptr,&p,i);
+   }
+  };
+  if(instrument&&track)plugin(*instrument,track->instrument,"Synth / "+instrument->title());
+  size_t j=0;
+  for(int k=0;k<(int)chain.size();++k)if(!chain[k].bypass&&j<active.fx.size()){
+   auto& p=*active.fx[j++];plugin(p,"fx."+String(chain[k].id),"Insert "+String(k+1)+" / "+p.title());
+  }
+ }
+ void run(double pos){
+  for(auto& w:writes){
+   float v=w.target.map(w.curve->at(pos));if(w.last==v)continue;w.last=v;
+   if(w.scalar)*w.scalar=v;else if(w.discrete)*w.discrete=int(std::round(v));else w.fx->automate(w.param,v);
+  }
+ }
+};
+inline float automatedGain(const Envelope* curve,double pos,float raw){
+ return curve&&curve->enabled&&!curve->points.empty()?84*curve->at(pos)-72:raw;
+}
+inline float automatedPan(const Envelope* curve,double pos,float raw){
+ return curve&&curve->enabled&&!curve->points.empty()?2*curve->at(pos)-1:raw;
+}
 struct Strip {
+ Modulation mod;
+ const Envelope *level=nullptr,*balance=nullptr;
+ float gainAt(double at)const{return toGain(automatedGain(level,at,db.load())+automationAt(t.curve,at));}
+ float panAt(double at)const{return automatedPan(balance,at,pan.load());}
  const Track& t;
  Buffer bus{2,block},post{2,block},pre{2,block};
  MidiBuffer midi;Synth synth;
@@ -41,6 +110,7 @@ struct Strip {
   synth.bpm=s.bpm;parent=s.index(t.parent);sendIdx=s.index(t.sendBus);keyIndex=s.index(t.side);
   for(auto id=t.parent;id;id=s.tracks[s.index(id)].parent)++depth;
   if(!suspended&&t.sound==external)instrument=create(t.instrument,t.voiceState,rate,offline,trusted);
+  if(!suspended&&t.sound==bankSound)instrument=make_unique<LibraryVoice>(t,rate,offline);
   if(!suspended)fx.prepare(t.inserts,rate,offline,trusted);
   if(instrument)fx.latency+=instrument->latency();
   require(t.sound!=group||fx.latency==0,"Choose a zero-latency processor for this group");
@@ -57,7 +127,7 @@ struct Strip {
  }
  void source(const Song& s,double rate,Frame start,int n,bool running,const ClockInfo& clock){
   bus.clear();int offset=0;
-  if(t.sound==external&&!instrument){midi.clear();before.run(bus,n);return;}
+  if((t.sound==external||t.sound==bankSound)&&!instrument){midi.clear();before.run(bus,n);return;}
   if(running){
    if(t.sound==wave)for(auto& clip:t.clips){
     Frame at=s.frame(clip.at,rate),end=s.frame(clip.end(),rate);
@@ -88,8 +158,8 @@ struct Strip {
    for(int ch=0;ch<2;++ch){
     auto* samples=key->bus.getReadPointer(ch);post.copyFrom(ch,0,samples,n,gain);
     if(t.postKey){
-     float pan=key->pan.load();auto balance=std::sqrt(1-std::max(0.f,ch?-pan:pan));auto sourceDb=key->db.load();
-     float first=toGain(sourceDb+automationAt(key->t.curve,ppq)),last=toGain(sourceDb+automationAt(key->t.curve,ppq+n/spb));
+     float pan=key->panAt(ppq);auto balance=std::sqrt(1-std::max(0.f,ch?-pan:pan));
+     float first=key->gainAt(ppq),last=key->gainAt(ppq+n/spb);
      post.applyGainRamp(ch,0,n,balance*first,balance*last);
     }
    }
@@ -98,8 +168,8 @@ struct Strip {
   }else for(int ch=0;ch<2;++ch)post.copyFrom(ch,0,bus,ch,0,n);
   after.run(post,n);
   for(int ch=0;ch<2;++ch)pre.copyFrom(ch,0,post,ch,0,n);
-  float vol=db.load(),p=pan.load();
-  float a=toGain(vol+automationAt(t.curve,ppq)),b=toGain(vol+automationAt(t.curve,ppq+n/spb));
+  float p=panAt(ppq);
+  float a=gainAt(ppq),b=gainAt(ppq+n/spb);
   for(int ch=0;ch<2;++ch){
    float bal=std::sqrt(1-std::max(0.f,ch?-p:p));post.applyGainRamp(ch,0,n,a*bal,b*bal);
   }
@@ -107,7 +177,8 @@ struct Strip {
  }
 };
 struct Renderer {
- Song song;double rate;
+ Song song;double rate;Modulation mod;
+ const Envelope *level=nullptr,*balance=nullptr;
  int lag=0;
  vector<unique_ptr<Strip>> strips;
  Buffer mix{2,block},sum{2,block};
@@ -120,6 +191,8 @@ struct Renderer {
   int maxInsert=0,maxDuck=0;
   for(auto& t:song.tracks){
    auto r=make_unique<Strip>(t);r->prepare(song,rate,offline,catalog,suspended);
+   r->mod.prepare(t.lanes,t.db,t.pan,&t,t.inserts,r->fx,r->instrument.get());
+   r->level=t.lanes.find("volume");r->balance=t.lanes.find("pan");
    maxInsert=std::max(maxInsert,r->fx.latency);if(r->duck)maxDuck=std::max(maxDuck,(int)r->duck->latency());
    bool solo=t.solo;
    for(auto p=r->parent;p>=0;p=s.index(s.tracks[p].parent))solo|=s.tracks[p].solo;
@@ -135,6 +208,8 @@ struct Renderer {
   limiter.p[granite::kCeiling]=song.ceiling;limiter.p[granite::kGain]=song.drive;
   limiter.p[granite::kTruePeakLimit]=1;limiter.setSampleRate((float)rate);
   if(!suspended)master.prepare(song.inserts,rate,offline,catalog);
+  mod.prepare(song.lanes,song.master,song.masterPan,nullptr,song.inserts,master);
+  level=song.lanes.find("volume");balance=song.lanes.find("pan");
   lag=maxInsert+maxDuck+master.latency+(s.limit?(int)limiter.latency():0);
   scratch.ensureSize(16384);
  }
@@ -158,7 +233,7 @@ struct Renderer {
   }
  }
  void live(int id,int note,float vel){
-  auto* r=strip(id);if(!r||!r->t.midi()||(r->t.sound==external&&!r->instrument))return;
+  auto* r=strip(id);if(!r||!r->t.midi()||((r->t.sound==external||r->t.sound==bankSound)&&!r->instrument))return;
   if(r->instrument)r->midi.addEvent(vel>0?MidiMessage::noteOn(1,note,vel):MidiMessage::noteOff(1,note),0);
   else r->synth.event(r->t,{0,note,vel,-note-1},rate);
  }
@@ -176,7 +251,7 @@ struct Renderer {
   clock.pos.setPpqPositionOfLastBarStart(section.startOf(section.barAt(ppq)));sum.clear();
   int deepest=0;
   for(auto& r:strips){
-   r->synth.bpm=section.tempo;
+   r->mod.run(ppq);r->synth.bpm=section.tempo;
    if(r->t.sound!=group)r->source(song,rate,start,n,playing,clock);
    else {r->bus.clear();deepest=std::max(deepest,r->depth);}
   }
@@ -199,7 +274,12 @@ struct Renderer {
    r->bus.applyGain(0,n,toGain(r->t.trim)*(r->t.polarity?-1.f:1.f));
    r->fx.run(r->bus,r->midi,n,clock);r->finish(nullptr,ppq,spb,n);route(*r);
   }
-  master.run(sum,scratch,n,clock);sum.applyGain(0,n,toGain(volume.load()));
+  mod.run(ppq);master.run(sum,scratch,n,clock);
+  float pan=automatedPan(balance,ppq,song.masterPan),masterDb=volume.load();
+  for(int ch=0;ch<2;++ch){
+   float p=std::sqrt(1-std::max(0.f,ch?-pan:pan));
+   sum.applyGainRamp(ch,0,n,p*toGain(automatedGain(level,ppq,masterDb)),p*toGain(automatedGain(level,ppq+n/spb,masterDb)));
+  }
   if(song.limit){
    limiter.process(sum.getReadPointer(0),sum.getReadPointer(1),mix.getWritePointer(0),mix.getWritePointer(1),n);
    reduction=limiter.meterGr();

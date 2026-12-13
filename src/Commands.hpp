@@ -28,6 +28,7 @@ inline void Studio::timerCallback(){
  if(detached&&detached->isVisible()){if(home)detached->setVisible(false);else detached->getContentComponent()->repaint();}
 }
 inline void Studio::loadCatalog(){
+ stockCatalog(catalog);
  if(verify)return;
  auto directory=dataRoot().getChildFile("Plug-ins");
  if(!directory.isDirectory())return;
@@ -96,7 +97,15 @@ inline void Studio::insertFX(){
  for(auto& z:bank){names.add(z.name);groups[z.group].addItem(names.size(),z.name);}
  for(auto& [name,sub]:groups)menu.addSubMenu(name,sub);
  menu.addSeparator();
- for(auto& [id,desc]:catalog){auto d=parseDesc(desc);if(!d.isInstrument){names.add(id);menu.addItem(names.size(),d.name+"   (VST3)");}}
+ std::map<String,vector<std::pair<String,String>>> makers;
+ for(auto& [id,desc]:catalog){auto d=parseDesc(desc);if(!d.isInstrument)makers[d.manufacturerName].push_back({d.name,id});}
+ for(auto& [maker,list]:makers){
+  std::sort(list.begin(),list.end());PopupMenu sub;
+  std::map<String,PopupMenu> byLetter;
+  for(auto& [title,id]:list){names.add(id);auto letter=title.fromFirstOccurrenceOf("LSP ",false,true).substring(0,1);
+   (list.size()>40?byLetter[letter.isEmpty()?title.substring(0,1):letter]:sub).addItem(names.size(),title);}
+  for(auto& [letter,m]:byLetter)sub.addSubMenu(letter,m);menu.addSubMenu(maker+"  /  VST3",sub);
+ }
  menu.addItem(9999,"Scan a VST3 file...");
  if(copiedFX)menu.addItem(9998,"Paste insert");
  int i=menu.show();if(!i)return;if(i==9999){scan(false);return;}
@@ -116,7 +125,7 @@ inline void Studio::fileMenu(){
  case 8:bounceMenu();break;
  case 10:audioSettings();break;
  case 11:split=255;bottom=292;heights.clear();zoom=1;scrollY=0;leftBeat=0;showFiles=false;dock=piano;break;
- case 12:AlertWindow::showMessageBox(MessageBoxIconType::InfoIcon,"Vortex","Version 0.2.1  /  Windows preview\n\nSpace    Play or stop\nX    Mixer     R    Record     S    Split\nCtrl+D    Duplicate selection\nDouble-click an empty lane to draw a region.\nRight-click a track or clip for more actions.\n\nAudio tools by JUCE, Granite and Airwindows.","Done",this);break;
+ case 12:AlertWindow::showMessageBox(MessageBoxIconType::InfoIcon,"Vortex","Version 0.3.0  /  Windows preview\n\nSpace    Play or stop\nX    Mixer     R    Record     S    Split\nCtrl+D    Duplicate selection\nDouble-click an empty lane to draw a region.\nRight-click a track or clip for more actions.\n\nAudio tools by JUCE, Granite and Airwindows.","Done",this);break;
  case 13:JUCEApplication::getInstance()->systemRequestedQuit();break;
  case 15:openFile({},true);break;
  case 16:if(safeMode)enablePlugins();
@@ -134,6 +143,7 @@ inline void Studio::addTrack(int type){
   type=menu(items);
   if(type<0)return;
  }
+ if(type==bankSound){pickBank(true);return;}
  if(type==sampler){importFile({},true);return;}
  String title;
  if(type==external){

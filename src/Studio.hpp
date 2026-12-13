@@ -40,6 +40,7 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
  int synthPage=0,padIndex=0,patternPage=0;
  void drawPads(Graphics&,Box);
  void chooseSound();
+ void pickBank(bool add);
  int octave=4,chord=1,inversion=0,arp=0;
  int liveDest=0;
  std::map<int,vector<int>> held;bool typing=false;

@@ -61,6 +61,42 @@ inline void saveAudio(const Audio& a,File dest){
 }
 struct Note {int pitch=60; double at=0,len=.5;float vel=.8f;Id id=0,tie=0;};
 struct Point {double at;float db;};
+struct Envelope {
+ String target,name;
+ vector<Point> points;
+ bool enabled=true;
+ int shape=0; // 0 linear, 1 step, 2 smooth
+ float at(double position,float fallback=0) const{
+  if(!enabled||points.empty())return fallback;
+  auto it=std::upper_bound(points.begin(),points.end(),position,[](double x,Point p){return x<p.at;});
+  if(it==points.begin())return it->db;
+  auto left=it-1;if(it==points.end()||shape==1)return left->db;
+  double u=(position-left->at)/(it->at-left->at);
+  if(shape==2)u=u*u*(3.-2.*u);
+  return left->db+float(u)*(it->db-left->db);
+ }
+ void insert(double x,float v){
+  std::erase_if(points,[&](Point p){return std::abs(x-p.at)<.000001;});
+  auto it=std::lower_bound(points.begin(),points.end(),x,[](Point p,double v){return p.at<v;});
+  points.insert(it,{x,v});
+ }
+};
+struct Automation {
+ vector<Envelope> lanes;
+ Envelope* find(const String& target){for(auto& a:lanes)if(a.target==target)return &a;return nullptr;}
+ Envelope& get(String target,String name){
+  if(auto* a=find(target))return *a;
+  lanes.push_back({target,name});return lanes.back();
+ }
+ void check()const{
+  std::set<String> ids;require(lanes.size()<=2048,"Too many automation lanes");
+  for(auto& l:lanes){
+   require(l.target.isNotEmpty()&&l.target.length()<256&&l.name.length()<=240&&ids.insert(l.target).second&&l.shape>=0&&l.shape<=2,"Invalid automation target");
+   double last=-1;
+   for(auto p:l.points){require(finite(p.at,0,100000)&&p.at>last&&finite(p.db,0,1),"Invalid automation point");last=p.at;}
+  }
+ }
+};
 struct Region {
  Id id=0; String name; double at=0,len=4;
  vector<Note> notes;
@@ -69,8 +105,8 @@ struct Region {
  double end()const{return at+len;}
 };
 struct Fx {String name;String state;bool bypass=false; Id id=0;};
-enum Sound {keys,bass,pad,pluck,lead,kick,snare,hats,wave,sampler,kit,external,group};
-inline const StringArray sounds{"Velvet keys","Sub bass","Halo pad","Glass pluck","Saw lead","Kick","Snare","Hi-hat","Audio","Sampler","Drum kit","VST3","Group"};
+enum Sound {keys,bass,pad,pluck,lead,kick,snare,hats,wave,sampler,kit,external,group,bankSound};
+inline const StringArray sounds{"Velvet keys","Sub bass","Halo pad","Glass pluck","Saw lead","Kick","Snare","Hi-hat","Audio","Sampler","Drum kit","VST3","Group","Sound library..."};
 inline const uint32 palette[]={0xffad96ff,0xff52ccba,0xff669ff0,0xfff6ae65,0xffec859b,0xff75bcf6,0xff9ed57c,0xffd88bdf,0xff7891ef,0xffc49cff};
 struct Patch {
  const char* name;
@@ -118,7 +154,9 @@ struct Track {
  std::array<shared_ptr<Audio>,16> pads{};
  std::array<String,16> padNames{};
  vector<Region> clips; vector<Fx> inserts;vector<Point> curve;
- String instrument,voiceState;
+ String instrument,voiceState,soundFile;
+ int program=0;
+ Automation lanes;
  bool midi()const{return sound!=wave&&sound!=group;}
  Region* clip(int idToFind){for(auto& c:clips)if(c.id==idToFind)return &c;return nullptr;}
  void preset(int type){
@@ -147,6 +185,7 @@ struct Song {
  String uid=Uuid().toString(),name="Untitled";
  int next=1,num=4,den=4,key=0;bool minor=false;
  double bpm=96,loopA=0,loopB=32;
+ Automation lanes;float masterPan=0;
  float master=-2,ceiling=-1,drive=0; bool limit=true;
  vector<Track> tracks;vector<Fx> inserts;
  vector<Section> sections;
@@ -249,10 +288,11 @@ inline void Song::validate()const{
   checkId(fx.id);require((knownFX(fx.name)||pluginKey(fx.name))&&fx.state.length()<=8000000,"Invalid insert");
   if(knownFX(fx.name))require(fx.state.isEmpty()||(fx.state.startsWith("p:")&&fx.state.length()<8192&&fx.state.substring(2).containsOnly("0123456789.,-")),"Unsupported effect state");
  }};
- checkFX(inserts);
+ lanes.check();require(finite(masterPan,-1,1),"Invalid master pan");checkFX(inserts);
  for(auto& t:tracks){
-  checkId(t.id);checkFX(t.inserts);
-  require(t.name.isNotEmpty()&&t.name.length()<=128&&t.colour>=0&&t.colour<10&&t.sound>=keys&&t.sound<=group&&t.root>=0&&t.root<=127&&
+  checkId(t.id);checkFX(t.inserts);t.lanes.check();
+  if(t.sound==bankSound)require(t.soundFile.isNotEmpty()&&t.soundFile.length()<420&&!t.soundFile.contains("..")&&!t.soundFile.containsAnyOf(":\\")&&!t.soundFile.startsWith("/")&&t.program>=0&&t.program<65536,"Invalid instrument reference");
+  require(t.name.isNotEmpty()&&t.name.length()<=128&&t.colour>=0&&t.colour<10&&t.sound>=keys&&t.sound<=bankSound&&t.root>=0&&t.root<=127&&
    (t.sound!=external||pluginKey(t.instrument))&&t.voiceState.length()<=8000000,"Invalid track");
   require(t.oscA>=0&&t.oscA<=5&&t.oscB>=0&&t.oscB<=5&&t.interval>=-24&&t.interval<=24&&t.mode>=0&&t.mode<=2&&
    finite(t.noise,0,1)&&finite(t.resonance,0,1)&&finite(t.env,-1,1)&&finite(t.wobble,0,1)&&finite(t.width,.05,.95)&&finite(t.decay,0,4)&&finite(t.sustain,0,1)&&finite(t.drive,0,1)&&t.patchName.length()<129,"Invalid synth patch");
