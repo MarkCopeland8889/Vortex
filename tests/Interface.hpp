@@ -138,6 +138,36 @@ inline int verifyInterface(File dir){
   check(dragged.at==3.875&&ui.noteSnap(5.8)==6.875&&ui.noteSnap(5.1)==3.875,"Bar snapping follows the 4/4 to 3/4 change");
   ui.rollSnap=false;mouse(noteX(dragged.at+.2),noteY,31,0);pump();
   check(std::abs(ui.region()->notes.front().at-dragged.at-31.*4/(ui.edgeX-74))<1.e-8,"Free drag remains unsnapped at nonzero zoom and scroll");
+  Song motion;motion.bpm=120;motion.limit=false;auto& line=motion.add(keys);
+  auto& phrase=motion.region(line,0,4,"Motion");motion.note(phrase,60,1,1.5);motion.note(phrase,64,1.125,.5);
+  ui.activate(motion);pump();ui.keyTop=66;ui.rollSnap=true;ui.rollGrid=.5;redraw();
+  noteY=ui.rowsBottom+72+14*(ui.keyTop-60)+6;
+  auto revision=ui.doc.revision;
+  auto xx=noteX(1.6);auto origin=juce::Point<float>(float(xx),float(noteY));auto time=Time::getCurrentTime();
+  auto motionEvent=[&](double delta,bool held=true){
+   return MouseEvent(Desktop::getInstance().getMainMouseSource(),origin.translated(float(roundToInt(delta*(ui.edgeX-74)/4)),0),
+    ModifierKeys(held?ModifierKeys::leftButtonModifier:0),1,0,0,0,0,&ui,&ui,time,origin,time,1,delta!=0);
+  };
+  auto moving=[&](){return ui.movingNote(ui.region()->notes.front(),*ui.region()).at;};
+  ui.playStop();pump();ui.mouseDown(motionEvent(0));ui.mouseDrag(motionEvent(1.01));pump();redraw();
+  auto* strip=ui.engine.live->strip(ui.selected);
+  auto where=[&](){for(auto& e:strip->playingEvents())if(e.key==60&&e.vel>0)return e.time;return Frame(-1);};
+  check(moving()==2&&where()==48000&&ui.doc.revision==revision,"Moving the note updates playback before release without creating undo entries");
+  ui.mouseDrag(motionEvent(1.21));pump();check(moving()==2&&where()==48000,"Pointer motion within one snap cell keeps the same onset");
+  ui.mouseDrag(motionEvent(1.29));pump();check(moving()==2.5&&where()==60000,"Crossing half a grid step switches picture and sound together");
+  ui.engine.go(2.5);pump(512);check(ui.engine.newest->peakL>0,"Moved note sounds at the new position while still held");
+  key(KeyPress::escapeKey);pump();check(!ui.drag&&ui.doc.revision==revision&&where()==24000,"Escape restores unedited playing events");
+  ui.playStop();pump();redraw();
+  ui.mouseDown(motionEvent(0));ui.mouseDrag(motionEvent(1.51));ui.mouseUp(motionEvent(2.03,false));pump();
+  auto placed=ui.region()->notes.front();
+  check(placed.at==3&&placed.len==1.5&&ui.region()->len==4&&ui.doc.revision==revision+1,"Release uses the last pointer position with the original grab offset, leaving a right overhang");
+  ui.fitRoll();redraw();
+  check(ui.rollZoom<1&&over(noteX(4.2),noteY)==MouseCursor::DraggingHandCursor,"Fit reveals muted note tails that can be grabbed again");
+  key('Z',true);pump();ui.fitRoll();check(ui.region()->notes.front().at==1,"One undo restores the entire drag");
+  ui.notes={ui.region()->notes[0].id,ui.region()->notes[1].id};
+  mouse(noteX(1.6),noteY,roundToInt(-1.5*(ui.edgeX-74)/4));pump();
+  check(ui.region()->notes[0].at==-.5&&ui.region()->notes[1].at==-.375&&ui.region()->len==4,"Selection can cross the left edge, keeping internal offsets");
+  ui.fitRoll();redraw();check(ui.rollLeft==-.5&&over(noteX(-.25),noteY)==MouseCursor::DraggingHandCursor,"Left overhang stays accessible");
   log.appendText(String(total)+" interface checks passed\n");return 0;
  }catch(const std::exception& e){log.appendText("FAIL "+String(e.what())+"\n");return 1;}
 }

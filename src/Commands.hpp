@@ -346,6 +346,7 @@ inline void Studio::arpOptions(){
 inline String typingKeys(){return "AWSEDFTGYHUJKOLP;'";}
 inline bool Studio::keyPressed(const KeyPress& k){
  auto mods=k.getModifiers();int code=k.getKeyCode();bool cmd=mods.isCommandDown(),sh=mods.isShiftDown();
+ if(noteGesture()&&code!=KeyPress::escapeKey)return true;
  if(home&&!cmd){if(code==KeyPress::returnKey)attempt([&]{make(0);});else return false;return true;}
  attempt([&]{
   if(cmd){
@@ -381,7 +382,7 @@ inline void Studio::mouseWheelMove(const MouseEvent& e,const MouseWheelDetails& 
  if(e.y>rowsBottom){
   if(dock==piano&&e.x<edgeX){
    if(e.x<74)keyTop=std::clamp(keyTop+roundToInt(delta*15),8,127);
-   else if(region()&&(e.mods.isShiftDown()||std::abs(w.deltaX)>std::abs(delta)))rollLeft=std::clamp(rollLeft-(w.deltaX?w.deltaX:delta)*region()->len/rollZoom,0.,std::max(0.,region()->len-region()->len/rollZoom));
+   else if(region()&&(e.mods.isShiftDown()||std::abs(w.deltaX)>std::abs(delta)))panRoll(rollLeft-(w.deltaX?w.deltaX:delta)*region()->len/rollZoom);
    else zoomRoll(e.x,std::pow(1.4,delta*3));
   }
   if(dock==mixer)mixX=std::max(0,mixX-roundToInt(delta*600));

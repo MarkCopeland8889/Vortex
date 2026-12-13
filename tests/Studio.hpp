@@ -8,6 +8,26 @@ struct Checks {
  template<class F>void reject(F f,String what){bool refused=false;try{f();}catch(...){refused=true;}ok(refused,what);}
  void run(){
   {
+   Song s;s.bpm=120;s.limit=false;auto& t=s.add(keys);auto& c=s.region(t,2,4,"Hidden tails");
+   s.note(c,60,-.5,1.);s.note(c,62,3.75,1.);s.note(c,64,-1,.5);s.note(c,65,4,.5);s.note(c,66,-1,1.);
+   s.validate();auto list=performance(t,[](double b){return Frame(b*960);});
+   ok(list.size()==2&&list[0].start==1920&&list[0].until==2400&&list[1].start==5520&&list[1].until==5760,
+     "Clip both MIDI edges and suppress notes fully outside or just touching an edge");
+   auto r=make_unique<Renderer>(s,48000);auto& score=r->strip(t.id)->events;
+   ok(score.size()==4&&score[0].time==48000&&score[1].time==60000&&score[2].time==138000&&score[3].time==144000,
+     "Audio callback receives only the in-region note intervals");
+   auto save=dir.getChildFile("overhang.vtxsong");SessionIO::write(save,s);
+   auto loaded=SessionIO::read(save);auto& clip=loaded.tracks[0].clips[0];
+   ok(clip.notes.size()==5&&clip.notes[0].at==-.5&&clip.notes[1].len==1&&clip.notes[3].at==4,
+     "Save and reopen retains off-clip timing and full lengths");
+   auto mid=dir.getChildFile("overhang.mid");writeMidi(loaded,mid);Song imported;importMidi(imported,mid,0);
+   auto& notes=imported.tracks[0].clips[0].notes;
+   ok(notes.size()==2&&notes[0].at==2&&notes[0].len==.5&&notes[1].at==5.75&&notes[1].len==.25,"MIDI export matches clipped playback");
+   clip.len=5;auto back=performance(loaded.tracks[0],[](double b){return Frame(b*960);});
+   ok(back.size()==3&&back[1].until==6480&&back[2].start==5760,"Extending the clip restores hidden material without moving notes");
+   clip.notes[0].at=-100001;reject([&]{loaded.validate();},"Reject out-of-range note data even with overhang enabled");
+  }
+  {
    auto spread=harmony(48,0,false,4,3,false);auto regular=harmony(48,0,false,4,0);
    ok(spread.front()==48&&spread.back()>regular.back()&&harmony(48,0,false,4,1,true).front()==52,"Anchored spread and true inversion");
    ok(harmony(36,0,false,13,9,false).size()==13,"Ten-row pad supports thirteen distinct pitches");

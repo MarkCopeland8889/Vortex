@@ -12,35 +12,65 @@ inline void Studio::magnet(Graphics& g,Box b,bool& state){
 }
 // All snaps use the song time of the actual edge. A negative unit means one
 // measure of the active time signature. Zero means continuous motion.
-inline double Studio::alignTime(double v,double unit,double base,double limit)const{
- limit=std::max(0.,limit);double target=base+std::clamp(v,0.,limit);
- if(unit==0)return target-base;
+inline double Studio::alignTime(double v,double unit,double base,double limit,double low)const{
+ limit=std::max(low,limit);v=std::clamp(v,low,limit);
+ if(unit==0)return v;
+ double target=base+v;
  auto section=song.atBeat(target);
  double stride=unit<0?section.bar():unit;
  double left=section.at+std::floor((target-section.at)/stride+1.e-9)*stride;
  double right=left+stride;
  auto next=std::upper_bound(song.sections.begin(),song.sections.end(),target,[](double at,const Section& q){return at<q.at;});
  if(next!=song.sections.end())right=std::min(right,next->at);
- double edge=left<base-1.e-8?base:left;
+ double edge=std::max(base+low,left);
  if(right<=base+limit+1.e-8&&right-target<=target-edge+1.e-8)edge=right;
- return std::clamp(edge-base,0.,limit);
+ return std::clamp(edge-base,low,limit);
 }
 inline Note Studio::dragResult(Note n,const Region& c,Gesture kind,double beats,int semitones)const{
- auto align=[&](double value,double max){return alignTime(value,rollSnap?rollGrid:0,c.at,max);};
+ auto unit=rollSnap?rollGrid:0.;
+ auto align=[&](double value){return alignTime(value,unit,c.at,100000,-100000);};
  double originalEnd=n.at+n.len;
  if(kind==moveNotes){
-  n.at=align(n.at+beats,c.len-n.len);
+  n.at=align(n.at+beats);
   n.pitch=std::clamp(n.pitch+semitones,0,127);
  }else if(kind==trimLeft){
-  n.at=align(n.at+beats,originalEnd-std::min(.0001,n.len));n.len=originalEnd-n.at;
+  auto next=align(n.at+beats);
+  if(originalEnd-next>=.000001&&originalEnd-next<=100000){n.at=next;n.len=originalEnd-next;}
  }else if(kind==trimRight||kind==drawNote){
-  auto unit=rollGrid<0?song.atBeat(c.at+n.at).bar():rollGrid;
-  auto end=align((kind==drawNote?n.at:originalEnd)+beats,c.len);
-  double least=std::min(c.len-n.at,rollSnap?unit:.001);
-  if(end<=n.at+1.e-7)end=std::min(c.len,n.at+least);
-  n.len=std::max(.000001,end-n.at);
+  auto end=align((kind==drawNote?n.at:originalEnd)+beats);
+  if(end-n.at>=.000001)n.len=std::min(100000.,end-n.at);
  }
  return n;
+}
+inline Note Studio::movingNote(Note n,const Region& c)const{
+ if(!noteGesture()||!moved||!notes.count(n.id))return n;
+ if(gesture!=moveNotes)return dragResult(n,c,gesture,motionBeats,0);
+ n.at=std::clamp(n.at+motionBeats,-100000.,100000.);
+ n.pitch=std::clamp(n.pitch+motionPitch,0,127);
+ return n;
+}
+inline void Studio::updateMotion(const Note& anchor,double beats,int semitones,bool final){
+ if(!region()||!tr()||!moved)return;
+ if(gesture==moveNotes){
+  // The grabbed note owns the grid line. Chord offsets and human timing survive.
+  auto snapped=dragResult(anchor,*region(),gesture,beats,semitones);
+  beats=snapped.at-anchor.at;semitones=snapped.pitch-anchor.pitch;
+ }else semitones=0;
+ if(motionBeats==beats&&motionPitch==semitones&&!final)return;
+ motionBeats=beats;motionPitch=semitones;
+ if(final||recordRequest)return;
+ if(!engine.running){
+  if(gesture==moveNotes){
+   auto n=movingNote(anchor,*region());audition(region()->audiblePart(n)?n.pitch:-1);
+  }
+  return;
+ }
+ audition(-1);
+ auto track=*tr();auto& clip=*track.clip(focused);
+ for(auto& note:clip.notes)note=movingNote(note,clip);
+ auto& graph=*engine.newest;
+ graph.strip(selected)->preview(song,&track,graph.rate);
+ previewTrack=selected;
 }
 inline String Studio::gridName(double value){
  if(value<0)return "Bar";
@@ -218,13 +248,24 @@ inline void Studio::changeOctave(int n){
  releaseKeys();octave=std::clamp(n,0,8);
  keyTop=std::min(127,(octave+1)*12+std::max(3,(bottom-72)/28));
 }
+inline void Studio::fitRoll(){
+ if(!region())return;
+ auto [left,right]=region()->noteExtent();
+ rollLeft=left;rollZoom=region()->len/(right-left);
+}
+inline void Studio::panRoll(double left){
+ if(!region())return;
+ auto [begin,end]=region()->noteExtent();
+ rollLeft=std::clamp(left,begin,std::max(begin,end-region()->len/rollZoom));
+}
 inline void Studio::zoomRoll(int x,double factor){
  if(drag||!region()||region()->audio||edgeX<=74||factor<=0)return;
  auto len=region()->len;
  auto fraction=std::clamp(double(x-74)/(edgeX-74),0.,1.);
  auto at=rollLeft+len/rollZoom*fraction;
- rollZoom=std::clamp(rollZoom*factor,1.,std::max(1.,std::min(65536.,len*8)));
- rollLeft=std::clamp(at-len/rollZoom*fraction,0.,std::max(0.,len-len/rollZoom));
+ auto [begin,end]=region()->noteExtent();
+ rollZoom=std::clamp(rollZoom*factor,len/(end-begin),std::max(1.,std::min(65536.,len*8)));
+ panRoll(at-len/rollZoom*fraction);
  repaint();
 }
 inline void Studio::mouseMagnify(const MouseEvent& e,float scale){
@@ -252,9 +293,9 @@ inline void Studio::quantize(){
   auto& c=*s.track(selected)->clip(focused);
   for(auto& n:c.notes)if(quantAll||notes.empty()||notes.count(n.id)){
    double end=n.at+n.len;
-   if(quantMode!=1){auto v=align(n.at);n.at=v>=c.len?std::max(0.,c.len-quantGrid):v;}
+   if(quantMode!=1)n.at=std::clamp(align(n.at),-100000.,100000.);
    if(quantMode!=0)n.len=std::max(std::min(.015625,n.len),align(end)-n.at);
-   n.len=std::min(n.len,c.len-n.at);
+   n.len=std::min(n.len,100000.);
   }
  });
 }

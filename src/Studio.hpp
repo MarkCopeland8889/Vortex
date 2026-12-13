@@ -10,6 +10,15 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
  enum Gesture{idle,moveNotes,trimLeft,trimRight,drawNote,lasso,moveClips,trimClip};
  Gesture gesture=idle;
  Note pencil{};
+ double motionBeats=0;
+ int motionPitch=0,previewTrack=0;
+ bool noteGesture()const{return gesture==moveNotes||gesture==trimLeft||gesture==trimRight;}
+ Note movingNote(Note,const Region&)const;
+ void updateMotion(const Note&,double,int,bool);
+ void endPreview(){
+  if(previewTrack&&engine.newest)if(auto* channel=engine.newest->strip(previewTrack))channel->preview(song,nullptr,0);
+  previewTrack=0;motionBeats=0;motionPitch=0;
+ }
  int auditionKey=-1,auditionTrack=0;
  void audition(int key){
   if(key==auditionKey)return;
@@ -17,7 +26,7 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
   auditionKey=key;auditionTrack=selected;
   if(key>=0)engine.note(auditionTrack,key,.72f);
  }
- void cancelDrag(){drag=nullptr;gesture=idle;rangeDrag=marquee=false;audition(-1);setMouseCursor(MouseCursor::NormalCursor);}
+ void cancelDrag(){endPreview();drag=nullptr;gesture=idle;rangeDrag=marquee=false;audition(-1);setMouseCursor(MouseCursor::NormalCursor);}
  Cursor hoverCursor()const{
   for(auto i=hits.rbegin();i!=hits.rend();++i)if(i->area.contains(mouse))return i->cursor;
   return MouseCursor::NormalCursor;
@@ -79,13 +88,15 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
  void quantOptions();
  void changeOctave(int);
  void zoomRoll(int,double);
+ void panRoll(double left);
+ void fitRoll();
  void mouseMagnify(const MouseEvent&,float)override;
  void rangeSelect(int,int,const std::set<int>&);
  void selectBox(std::set<int>);
  const vector<Target>& targetsFor(int id){return id?engine.newest->strip(id)->mod.targets:engine.newest->mod.targets;}
  static Automation& automations(Song& s,int id){return id?s.track(id)->lanes:s.lanes;}
  static double rounded(double v,double size){return std::max(0.,size<=0?v:std::round(v/size)*size);}
- double alignTime(double v,double unit,double base,double limit=100000)const;
+ double alignTime(double v,double unit,double base,double limit=100000,double low=0)const;
  double noteSnap(double v,double limit=100000){
   return alignTime(v,rollSnap?rollGrid:0,region()?region()->at:0.,limit);
  }
@@ -413,14 +424,14 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
  void dashboard(Graphics&);
  void files(Graphics&);
  void mouseDown(const MouseEvent& e)override{
-  if(e.eventComponent==this&&isShowing())grabKeyboardFocus();downAt=mouse=e.getPosition();right=e.mods.isPopupMenu();twice=e.getNumberOfClicks()>=2;control=e.mods.isCommandDown();shift=e.mods.isShiftDown();drag=nullptr;moved=false;gesture=idle;dragShape=hoverCursor();
+  if(e.eventComponent==this&&isShowing())grabKeyboardFocus();if(drag)cancelDrag();downAt=mouse=e.getPosition();right=e.mods.isPopupMenu();twice=e.getNumberOfClicks()>=2;control=e.mods.isCommandDown();shift=e.mods.isShiftDown();drag=nullptr;moved=false;gesture=idle;dragShape=hoverCursor();
   Fn action;for(auto i=hits.rbegin();i!=hits.rend();++i)if(i->area.contains(mouse)){action=i->fn;break;}
   if(action)attempt(action);if(drag)setMouseCursor(dragShape);repaint();
  }
  void mouseMove(const MouseEvent& e)override{mouse=e.getPosition();setMouseCursor(drag?dragShape:hoverCursor());repaint();}
  void mouseExit(const MouseEvent&)override{if(!drag){mouse={-1,-1};setMouseCursor(MouseCursor::NormalCursor);}repaint();}
- void mouseDrag(const MouseEvent& e)override{mouse=e.getPosition();moved|=e.getDistanceFromDragStart()>3;if(drag)attempt([&]{drag(mouse.x-downAt.x,mouse.y-downAt.y,false);});repaint();}
- void mouseUp(const MouseEvent& e)override{mouse=e.getPosition();auto final=std::move(drag);drag=nullptr;if(final)attempt([&]{final(mouse.x-downAt.x,mouse.y-downAt.y,true);});gesture=idle;audition(-1);setMouseCursor(hoverCursor());repaint();}
+ void mouseDrag(const MouseEvent& e)override{mouse=e.getPosition();moved|=e.getDistanceFromDragStart()>(noteGesture()?0:3);if(drag)attempt([&]{drag(mouse.x-downAt.x,mouse.y-downAt.y,false);});repaint();}
+ void mouseUp(const MouseEvent& e)override{mouse=e.getPosition();if(noteGesture())moved|=mouse!=downAt;auto final=std::move(drag);drag=nullptr;if(final)attempt([&]{final(mouse.x-downAt.x,mouse.y-downAt.y,true);});endPreview();gesture=idle;audition(-1);setMouseCursor(hoverCursor());repaint();}
  void mouseWheelMove(const MouseEvent&,const MouseWheelDetails&)override;
 };
 }

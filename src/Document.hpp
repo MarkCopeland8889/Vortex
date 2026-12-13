@@ -153,7 +153,9 @@ struct PerformedNote {Frame start,until;Note note;};
 template<class Convert>inline vector<PerformedNote> performance(const Track& track,Convert position){
  vector<PerformedNote> starts;
  for(auto& clip:track.clips)for(auto n:clip.notes){
-  auto at=position(clip.at+n.at);starts.push_back({at,std::max(at+1,position(clip.at+n.at+n.len)),n});
+  if(!clip.audiblePart(n))continue;
+  auto at=position(clip.at+n.at),stop=std::min(position(clip.end()),std::max(at+1,position(clip.at+n.at+n.len)));
+  if(stop>at)starts.push_back({at,stop,n});
  }
  std::stable_sort(starts.begin(),starts.end(),[](auto& a,auto& b){return a.start<b.start;});
  std::unordered_map<Id,size_t> links;

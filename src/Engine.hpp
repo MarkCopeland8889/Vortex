@@ -120,6 +120,44 @@ struct Strip {
  unique_ptr<granite::Engine> duck;
  Align before,after;
  vector<Event> events;
+ static vector<Event> scoreFor(const Song& s,const Track& t,double rate){
+  vector<Event> events;
+  for(auto& onset:performance(t,[&](double beat){return s.frame(beat,rate);})){
+   const auto& n=onset.note;
+   events.push_back({onset.start,n.pitch,n.vel,n.id,onset.until});
+   events.push_back({onset.until,n.pitch,0,n.id});
+  }
+  std::sort(events.begin(),events.end(),[](auto a,auto b){return a.time<b.time||(a.time==b.time&&a.vel<b.vel);});
+  return events;
+ }
+ // The UI writes a spare timeline. The audio thread only exchanges indices
+ // at a block boundary. A mouse move never rebuilds plug-ins or waits for DSP.
+ struct Timeline {vector<Event> events;bool active=false;};
+ std::array<Timeline,3> timelines;
+ std::atomic<int> middle{1};
+ int writing=2,reading=0;
+ std::array<Event,128> sounding{};
+ void preview(const Song& s,const Track* track,double rate){
+  auto& dst=timelines[writing];dst.active=track!=nullptr;
+  if(track)dst.events=scoreFor(s,*track,rate);
+  writing=middle.exchange(writing|4)&3;
+ }
+ const vector<Event>& playingEvents()const{return timelines[reading].active?timelines[reading].events:events;}
+ void releaseMoved(const vector<Event>& next,Frame at,double rate){
+  auto stays=[&](Frame time,int uid,int key){
+   auto it=std::lower_bound(next.begin(),next.end(),time,[](auto& e,Frame f){return e.time<f;});
+   for(int i=0;i<128&&it!=next.end()&&it->time==time;++i,++it)
+    if(it->uid==uid&&it->key==key&&it->vel>0&&it->until>=at)return true;
+   return false;
+  };
+  if(instrument){
+   for(auto& e:sounding)if(e.vel>0&&!stays(e.time,e.uid,e.key)){
+    midi.addEvent(MidiMessage::noteOff(1,e.key),0);e={};
+   }
+  }else{
+   for(auto& v:synth.voices)if(v.alive&&v.uid>0&&!v.releaseStep&&!stays(v.offset,v.uid,v.key))v.off(t.release,rate);
+  }
+ }
  int depth=0,keyIndex=-1,parent=-1,sendIdx=-1;
  bool audible=true,direct=true;
  std::atomic<float> peak{0},reduction{0},db,pan;
@@ -140,23 +178,20 @@ struct Strip {
    duck=make_unique<granite::Engine>();duck->p[granite::kSidechain]=1;duck->p[granite::kCeiling]=0;
    duck->p[granite::kRelease]=t.relMs;duck->p[granite::kLookahead]=2;duck->setSampleRate((float)rate);
   }
-  for(auto& onset:performance(t,[&](double beat){return s.frame(beat,rate);})){
-   const auto& n=onset.note;
-   events.push_back({onset.start,n.pitch,n.vel,n.id,onset.until});
-   events.push_back({onset.until,n.pitch,0,n.id});
-  }
-  std::sort(events.begin(),events.end(),[](auto a,auto b){return a.time<b.time||(a.time==b.time&&a.vel<b.vel);});
-  // A single sequential device callback owns the voice. Reuse its streaming pool on unrelated edits.
+  events=scoreFor(s,t,rate);
+  // Reuse the streaming pool. carryVoices releases any changed scheduled notes.
   if(!suspended&&t.sound==bankSound){
-   if(previous&&previous->t.sound==bankSound&&previous->t.soundFile==t.soundFile&&previous->t.program==t.program&&
-      events.size()==previous->events.size()&&std::equal(events.begin(),events.end(),previous->events.begin(),[](auto a,auto b){
-       return a.time==b.time&&a.key==b.key&&a.vel==b.vel&&a.uid==b.uid&&a.until==b.until;
-      }))instrument=previous->instrument;
+   if(previous&&previous->t.sound==bankSound&&previous->t.soundFile==t.soundFile&&previous->t.program==t.program)
+    instrument=previous->instrument;
    if(!instrument)instrument=make_shared<LibraryVoice>(t,rate,offline);
   }
  }
  void source(const Song& s,double rate,Frame start,int n,bool running,const ClockInfo& clock){
   bus.clear();int offset=0;
+  if(middle.load()&4){
+   reading=middle.exchange(reading)&3;
+   releaseMoved(playingEvents(),start,rate);
+  }
   if((t.sound==external||t.sound==bankSound)&&!instrument){midi.clear();before.run(bus,n);return;}
   if(running){
    if(t.sound==wave)for(auto& clip:t.clips){
@@ -171,10 +206,16 @@ struct Strip {
      for(int ch=0;ch<2;++ch){auto* r=audio.b.getReadPointer(ch);int k=std::min(j+1,audio.b.getNumSamples()-1);bus.addSample(ch,i,gain*(r[j]+float(pos-j)*(r[k]-r[j])));}
     }
    }
-   auto it=std::lower_bound(events.begin(),events.end(),start,[](const Event& e,Frame when){return e.time<when;});
-   for(;it!=events.end()&&it->time<start+n;++it){
+   const auto& schedule=playingEvents();
+   auto it=std::lower_bound(schedule.begin(),schedule.end(),start,[](const Event& e,Frame when){return e.time<when;});
+   for(;it!=schedule.end()&&it->time<start+n;++it){
     int k=(int)(it->time-start);
-    if(instrument){if(midi.getNumEvents()<1500)midi.addEvent(it->vel>0?MidiMessage::noteOn(1,it->key,it->vel):MidiMessage::noteOff(1,it->key),k);}
+    if(instrument){
+     if(midi.getNumEvents()<1500){
+      midi.addEvent(it->vel>0?MidiMessage::noteOn(1,it->key,it->vel):MidiMessage::noteOff(1,it->key),k);
+      sounding[it->key]=*it;
+     }
+    }
     else {if(k>offset)synth.render(t,bus,rate,offset,k);offset=k;synth.event(t,*it,rate);}
    }
   }
@@ -272,6 +313,10 @@ struct Renderer {
   for(auto& strip:strips){
    int prev=old.song.index(strip->t.id);if(prev<0)continue;
    auto& last=*old.strips[prev];
+   if(strip->instrument&&strip->instrument==last.instrument){
+    strip->sounding=last.sounding;
+    strip->releaseMoved(strip->events,at,rate);
+   }
    if(last.t.sound!=strip->t.sound||strip->instrument||last.t.sample.get()!=strip->t.sample.get())continue;
    int index=0;
    for(auto& voice:last.synth.voices)if(voice.alive){
@@ -292,7 +337,7 @@ struct Renderer {
  }
  void panic(){
   for(auto& r:strips){
-   r->synth.voices={};r->midi.clear();if(r->instrument){r->midi.addEvent(MidiMessage::allNotesOff(1),0);r->midi.addEvent(MidiMessage::allSoundOff(1),0);}
+   r->synth.voices={};r->sounding={};r->midi.clear();if(r->instrument){r->midi.addEvent(MidiMessage::allNotesOff(1),0);r->midi.addEvent(MidiMessage::allSoundOff(1),0);}
   }
  }
  void reset(){panic();limiter.reset();for(auto& r:strips)r->reset();}

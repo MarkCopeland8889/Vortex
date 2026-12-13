@@ -103,6 +103,18 @@ struct Region {
  shared_ptr<Audio> audio;
  double offset=0;bool reverse=false; float gain=1;double fadeIn=0,fadeOut=0;
  double end()const{return at+len;}
+ // Keep the original event intact. All renderers and MIDI export use the
+ // intersection of that event with the region's half-open playback interval.
+ bool audiblePart(Note& n)const{
+  auto stop=std::min(len,n.at+n.len);
+  n.at=std::max(0.,n.at);n.len=stop-n.at;
+  return n.len>1.e-10;
+ }
+ std::pair<double,double> noteExtent()const{
+  double left=0,right=len;
+  for(auto& n:notes){left=std::min(left,n.at);right=std::max(right,n.at+n.len);}
+  return {left,right};
+ }
 };
 struct Fx {String name;String state;bool bypass=false; Id id=0;};
 enum Sound {keys,bass,pad,pluck,lead,kick,snare,hats,wave,sampler,kit,external,group,bankSound};
@@ -307,7 +319,7 @@ inline void Song::validate()const{
   for(auto& c:t.clips){
    checkId(c.id);require(t.sound!=group && (bool)c.audio==(t.sound==wave)&&c.name.length()<=128&&finite(c.at,0,100000)&&finite(c.len,.00001,100000)&&finite(c.offset,0,10000)&&finite(c.fadeIn,0,10000)&&finite(c.fadeOut,0,10000)&&finite(c.gain,0,100),"Invalid region");
    if(c.audio)require(c.notes.empty()&&c.offset+duration(c)<c.audio->seconds()+.001,"Region exceeds source");
-   for(auto n:c.notes){checkId(n.id);require(n.pitch>=0&&n.pitch<128&&finite(n.vel,0,1)&&finite(n.at,0,c.len)&&finite(n.len,.000001,100000)&&n.at+n.len<=c.len+.00001,"Note outside region");}
+   for(auto n:c.notes){checkId(n.id);require(n.pitch>=0&&n.pitch<128&&finite(n.vel,0,1)&&finite(n.at,-100000,100000)&&finite(n.len,.000001,100000),"Invalid MIDI note");}
   }
  }
  require(ids.size()<250000,"Session too large");

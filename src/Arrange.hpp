@@ -300,9 +300,14 @@ inline void Studio::arrangement(Graphics& g){
      rule(g,j,b.getCentreY()-n,1,2*n,col);
     }
    }else if(!c.notes.empty()){
-    int lo=127,high=0;for(auto& n:c.notes){lo=std::min(lo,n.pitch);high=std::max(high,n.pitch);}
+    auto visibleNote=[&](Note& n){
+     if(c.id==focused)n=movingNote(n,c);
+     return c.audiblePart(n);
+    };
+    int lo=127,high=0;for(auto n:c.notes){if(!visibleNote(n))continue;lo=std::min(lo,n.pitch);high=std::max(high,n.pitch);}
     double range=std::max(5,high-lo+2);
-    for(auto& n:c.notes){
+    for(auto n:c.notes){
+     if(!visibleNote(n))continue;
      int yp=roundToInt(b.getCentreY()+((high+lo)*.5-n.pitch)*(b.getHeight()-4)/range);
      int np=beatX(c.at+n.at)+2,nw=std::max(3,roundToInt(n.len*px)-2);
      box(g,{np,yp-1,nw,high==lo?4:2},col.brighter(.23f).withAlpha(.6f+n.vel*.4f),1);
@@ -321,7 +326,7 @@ inline void Studio::arrangement(Graphics& g){
      if(trim)edit("Trimmed region",[&](Song& s){
       auto& c=*s.track(id)->clip(cid);c.len=std::max(.015625,snap(start+duration+dx/px)-start);
       if(c.audio)c.len=std::min(c.len,s.audioBeats(c.at,c.audio->seconds()-c.offset));
-      std::erase_if(c.notes,[&](auto& n){return n.at>=c.len;});for(auto& n:c.notes)n.len=std::min(n.len,c.len-n.at);
+      // MIDI keeps the hidden tail, so extending a region recovers its notes.
      });
      else{if(mouse.y<rowTop(0)){say("Master cannot hold regions");return;}
       int dest=index;for(int j=0;j<(int)song.tracks.size();++j)if(mouse.y>=rowTop(j)&&mouse.y<rowTop(j+1))dest=j;moveSelected(dx/px,dest-index);}
