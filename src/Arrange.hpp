@@ -11,17 +11,21 @@ inline void Studio::tool(Graphics& g,Box b,Icon which,String tip,Fn fn,bool acti
  icon(g,b.withSizeKeepingCentre(18,18),which,c);
  bind(b,tip,std::move(fn));
 }
-inline void Studio::slider(Graphics& g,Box b,String name,float v,float lo,float hi,String unit,std::function<void(float)> set,RGB tint){
+inline void Studio::slider(Graphics& g,Box b,String name,float v,float lo,float hi,String unit,std::function<void(float)> set,RGB tint,String automationKey){
  int w=b.getWidth();float percent=(v-lo)/(hi-lo);
  label(g,b.withHeight(19).withTrimmedRight(52),name,13,quiet,true);
  label(g,b.withHeight(19).withTrimmedLeft(w-64),number(v,std::abs(hi-lo)<=10?2:1)+unit,13,white,false,Justification::centredRight,true);
  auto railRect=b.withY(b.getBottom()-9).withHeight(4);
  box(g,railRect,edge,2);box(g,railRect.withWidth(roundToInt(w*percent)),tint,2);
  dot(g,b.getX()+roundToInt(w*percent),railRect.getCentreY(),4,white);
- bind(b,name+"   /   Drag or right-click to enter a value",[=,this]{
+ bind(b,name+"   /   Drag or right-click to enter a value"+(automationKey.isNotEmpty()?"   /   Shift + right-click for automation":""),[=,this]{
+  if(right&&shift&&automationKey.isNotEmpty()){
+   automation=true;targetKeys[masterSelected?0:selected]=automationKey;
+   if(masterSelected)scrollY=0;else ensureTrack();return;
+  }
   if(right){auto r=input(name,number(v,3));if(r.isNotEmpty())set(std::clamp(r.getFloatValue(),lo,hi));return;}
   drag=[=,this](int,int,bool end){
-   float value=lo+(hi-lo)*std::clamp((mouse.x-b.getX())/float(w),0.f,1.f);
+   float value=shift?std::clamp(v+(mouse.x-downAt.x)*(hi-lo)/float(w*10),lo,hi):lo+(hi-lo)*std::clamp((mouse.x-b.getX())/float(w),0.f,1.f);
    if(end)set(value);else say(name+"   "+number(value,2)+unit);
   };
  });
@@ -78,7 +82,7 @@ inline void Studio::dashboard(Graphics& g){
 inline void Studio::paint(Graphics& g){
  hits.clear();width=getWidth();height=getHeight();g.fillAll(back);
  if(home){dashboard(g);return;}
- split=std::clamp(split,206,width/3);bottom=std::clamp(bottom,207,std::max(208,height-355));sideW=std::clamp(sideW,184,width/3);
+ split=std::clamp(split,206,width/3);bottom=std::clamp(bottom,246,std::max(247,height-355));sideW=std::clamp(sideW,184,width/3);
  edgeX=width-(showFiles?sideW:0);rowsBottom=height-26-(dock==hidden?38:bottom);
  px=(edgeX-split)*zoom/32.;
  scrollY=std::clamp(scrollY,0,std::max(0,rowTop((int)song.tracks.size())+scrollY-rowsBottom+28));

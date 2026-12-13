@@ -71,7 +71,7 @@ struct Transport final:AudioIODeviceCallback,MidiInputCallback {
   std::array<float,128> inputs{};
   int count=0,track=0,index=0,current=-1;
   Frame cursor=0,next=0,end=0;
-  double boundary=0;
+  double boundary=0;bool aligned=false;
  } pattern;
  std::atomic<int> division{8},order{0},octaves{1};
  std::atomic<float> gate{.78f},swing{0};
@@ -81,7 +81,19 @@ struct Transport final:AudioIODeviceCallback,MidiInputCallback {
    int released=std::exchange(p.current,-1);
    action({Action::on,p.track,released,0});
   }
-  if(p.cursor<p.next||p.count==0)return;
+  if(!p.count)return;
+  const auto& song=live->song;auto rate=live->rate;
+  const double step=4./std::max(1,division.load());
+  const bool sync=moving&&!lead;
+  if(sync&&!p.aligned){
+   auto pos=song.beatAt(now,rate);
+   double pair=std::floor(pos/(2*step))*2*step;
+   auto next=song.frame(pair,rate);
+   if(next<now)next=song.frame(pair+step*(1+swing.load()),rate);
+   if(next<now)next=song.frame(pair+2*step,rate);
+   p.next=p.cursor+std::max<Frame>(0,next-now);p.aligned=true;
+  }
+  if(p.cursor<p.next)return;
   std::array<int,384> ordered{};int size=0;
   for(int oct=0;oct<octaves.load();++oct)for(int i=0;i+12*oct<128;++i)if(p.inputs[i]>0)ordered[size++]=i+12*oct;
   if(!size){p={};return;}
@@ -91,7 +103,14 @@ struct Transport final:AudioIODeviceCallback,MidiInputCallback {
   if(order==3)k=int((uint32(p.index)*2654435761u+761u)%uint32(size));
   p.current=ordered[k];
   double duration=live->rate*60/live->song.atFrame(now,live->rate).tempo*4/std::max(1,division.load())*(1.+((p.index%2)?-1:1)*swing.load());
-  p.boundary+=duration;p.next=std::llround(p.boundary);
+  if(sync){
+   auto pos=song.beatAt(now,rate);auto pair=std::floor(pos/(2*step))*2*step;
+   auto next=song.frame(pair+step*(1+swing.load()),rate);
+   if(next<=now)next=song.frame(pair+2*step,rate);
+   if(next<=now)next=song.frame(pair+step*(3+swing.load()),rate);
+   duration=double(std::max<Frame>(1,next-now));p.boundary=p.cursor+duration;
+  }else p.boundary+=duration;
+  p.next=std::llround(p.boundary);
   p.end=std::min(p.next,p.cursor+std::max<Frame>(1,std::llround(duration*gate.load())));
   ++p.index;
   action({Action::on,p.track,p.current,.8f});
@@ -200,7 +219,7 @@ struct Transport final:AudioIODeviceCallback,MidiInputCallback {
    int n=std::min(block,total-base);
    if(lead)n=(int)std::min<Frame>(n,lead);
    else if(moving&&!capturing&&cycle){
-    if(now>=end){now=begin;live->panic();}
+    if(now>=end){now=begin;live->panic();pattern.aligned=false;pattern.end=pattern.cursor;}
     n=(int)std::min<Frame>(n,end-now);
    }
    if(moving&&!lead)n=s.slice(now,n,rate);

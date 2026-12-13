@@ -106,18 +106,37 @@ struct Synth {
  void render(const Track& t,Buffer& a,double rate,int start,int end){
   float cutoff=float(1-std::exp(-tau*(120.+t.tone*t.tone*13200)/rate));
   auto* x=a.getWritePointer(0);auto* y=a.getWritePointer(1);
-  for(auto& v:voices)if(v.alive)for(int i=start;i<end&&v.alive;++i){auto value=v.tick(t,rate,cutoff);x[i]+=value;y[i]+=value;}
+  for(auto& v:voices)if(v.alive){
+   if(v.kind<=lead)v.drift=std::min(.47,v.step*std::pow(2.,(t.detune+t.interval)/12.));
+   if(v.kind==sampler&&v.drum<0&&t.sample)v.sampleSpeed=t.sample->rate/rate*std::pow(2.,(v.key-t.root)/12.);
+   for(int i=start;i<end&&v.alive;++i){auto value=v.tick(t,rate,cutoff);x[i]+=value;y[i]+=value;}
+  }
  }
 };
-inline vector<int> harmony(int root,int key,bool minor,int size,int inversion){
+inline vector<int> harmony(int root,int key,bool minor,int size,int inversion,bool rotate=true){
  const int majorScale[]={0,2,4,5,7,9,11},minorScale[]={0,2,3,5,7,8,10};
  auto* scale=minor?minorScale:majorScale;
  int base=root-(root-key+120)%12;int d=0;
  while(d<6&&base+scale[d]<root)++d;
  if(base+scale[d]!=root)return {root};
  vector<int> notes;
- for(int i=0;i<size;++i){int j=d+2*i;int n=base+12*(j/7)+scale[j%7]+(i<inversion?12:0);if(n<128)notes.push_back(n);}
- std::sort(notes.begin(),notes.end());return notes;
+ for(int i=0;i<size;++i){
+  int j=d+2*i;notes.push_back(base+12*(j/7)+scale[j%7]);
+ }
+ // Each rightward step either raises the lowest voice, or opens the upper voices above a held bass.
+ if(rotate){
+  for(int k=0;k<inversion&&notes.size()>1;++k){
+   auto next=notes.front()+12;notes.erase(notes.begin());
+   while(std::find(notes.begin(),notes.end(),next)!=notes.end())next+=12;
+   notes.insert(std::lower_bound(notes.begin(),notes.end(),next),next);
+  }
+ }else if(size>1){
+  for(int k=0;k<inversion;++k){
+   int i=size-1-k%(size-1);if(notes[i]+12<128)notes[i]+=12;
+  }
+ }
+ std::erase_if(notes,[](int k){return k<0||k>127;});std::sort(notes.begin(),notes.end());
+ notes.erase(std::unique(notes.begin(),notes.end()),notes.end());return notes.empty()?vector<int>{root}:notes;
 }
 inline float automationAt(const vector<Point>& points,double at){
  if(points.empty())return 0;

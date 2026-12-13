@@ -7,6 +7,31 @@ struct Checks {
  void ok(bool condition,String what){require(condition,what);log.appendText("PASS "+what+"\n");++total;}
  template<class F>void reject(F f,String what){bool refused=false;try{f();}catch(...){refused=true;}ok(refused,what);}
  void run(){
+  {
+   auto spread=harmony(48,0,false,4,3,false);auto regular=harmony(48,0,false,4,0);
+   ok(spread.front()==48&&spread.back()>regular.back()&&harmony(48,0,false,4,1,true).front()==52,"Anchored spread and true inversion");
+   ok(harmony(36,0,false,13,9,false).size()==13,"Ten-row pad supports thirteen distinct pitches");
+   Song s;s.limit=false;auto& t=s.add(keys);s.note(s.region(t,0,8,"Line"),64,0,7);
+   t.lanes.get("s.tone","Cutoff").points={{0,.2f},{2,.8f}};
+   t.lanes.get("pan","Pan").points={{0,1}};
+   t.lanes.get("volume","Volume").points={{0,.8f},{4,1}};
+   t.inserts.push_back({"PurestGain","",false,s.next++});
+   auto insertId="fx."+String(t.inserts[0].id)+".0";
+   t.lanes.get(insertId,"Gain").insert(0,.45f);
+   auto& stop=s.lanes.get("volume","Volume");stop.shape=1;stop.points={{0,.8f},{4,0}};
+   s.setSection({1,145,4,4});
+   auto path=dir.getChildFile("lanes.vtxsong");SessionIO::write(path,s);
+   auto r=make_unique<Renderer>(SessionIO::read(path),48000,Catalog{},true);
+   r->render(0,block,true);r->render(s.frame(1,48000),block,true);
+   ok(std::abs(r->strips[0]->t.tone-.5f)<.0001&&r->peakL==0&&r->peakR>.0001,"Reopened synth and pan lanes affect the rendered output");
+   ok(std::abs(r->strips.front()->fx.fx[0]->read(0)-.45)<.001,"Airwindows insert automation uses stable insert identity");
+   r->render(s.frame(5,48000),block,true);ok(r->peakR==0&&r->song.atBeat(5).tempo==145,"Master step mute and tempo change");
+   t.lanes.lanes[0].points[1].at=0;reject([&]{s.validate();},"Reject overlapping automation points");
+   s.tracks.clear();s.sections.clear();s.bpm=120;int id=s.add(keys).id;
+   auto arp=make_unique<Transport>();arp->publish(make_unique<Renderer>(s,48000));arp->go(.25);arp->send({Action::play});arp->send({Action::arpNote,id,60,.8f});
+   arp->process(nullptr,0,nullptr,0,6000);ok(!arp->lit[60],"Off-grid arp waits for the eighth-note boundary");
+   arp->process(nullptr,0,nullptr,0,1);ok(arp->lit[60],"Arp enters on the next song-clock sample");
+  }
   Document d;d.load(example());int rev=d.revision;double before=d.song.bpm;
   d.edit("tempo",[](Song& s){s.tempo(121);});
   reject([&]{d.edit("stale",[](Song&){},rev);},"Reject stale revision");

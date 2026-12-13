@@ -47,7 +47,10 @@ struct Modulation {
    auto& t=*track;
    add({"trim","Trim","Channel",t.trim,-24,24},&t.trim);
    if(t.sendBus){add({"send","Send level","Channel",t.sendDb,-72,12},&t.sendDb);add({"sendpan","Send pan","Channel",t.sendPan,-1,1},&t.sendPan);}
-   if(t.side)add({"key","Sidechain trim","Channel",t.keyGain,0,36},&t.keyGain);
+   if(t.side){
+    add({"key","Sidechain trim","Channel",t.keyGain,0,36},&t.keyGain);
+    add({"release","Sidechain release","Channel",t.relMs,1,2000},&t.relMs);
+   }
    auto knob=[&](String id,String title,float& f,float lo=0,float hi=1){add({"s."+id,title,"Synth",f,lo,hi},&f);};
    auto step=[&](String id,String title,int& i,float lo,float hi){add({"s."+id,title,"Synth",float(i),lo,hi},nullptr,&i);};
    if(t.sound<=lead){
@@ -63,6 +66,7 @@ struct Modulation {
    if(t.sound==sampler){step("root","Sample root",t.root,0,127);knob("attack","Attack",t.attack,0,2);knob("release","Release",t.release,0,3);}
    if(t.sound>=kick&&t.sound<=hats)knob("tone","Tone",t.tone);
   }
+  // IDs come from the processor and insert identity, independent of visual ordering.
   auto plugin=[&](Processor& p,String key,String group){
    for(int i=0;i<p.count();++i)if(p.writable(i)){
     String name=p.label(i).trim();if(name.isEmpty())name="Parameter "+String(i+1);
@@ -97,7 +101,7 @@ struct Strip {
  Buffer bus{2,block},post{2,block},pre{2,block};
  MidiBuffer midi;Synth synth;
  Chain fx;
- unique_ptr<Processor> instrument;
+ shared_ptr<Processor> instrument;
  unique_ptr<granite::Engine> duck;
  Align before,after;
  vector<Event> events;
@@ -106,11 +110,11 @@ struct Strip {
  std::atomic<float> peak{0},reduction{0},db,pan;
  explicit Strip(const Track& track):t(track),db(t.db),pan(t.pan){midi.ensureSize(65536);}
  void reset(){synth.voices={};before.clear();after.clear();if(duck)duck->reset();}
- void prepare(const Song& s,double rate,bool offline,const Catalog& trusted,bool suspended){
+ void prepare(const Song& s,double rate,bool offline,const Catalog& trusted,bool suspended,Strip* previous){
   synth.bpm=s.bpm;parent=s.index(t.parent);sendIdx=s.index(t.sendBus);keyIndex=s.index(t.side);
   for(auto id=t.parent;id;id=s.tracks[s.index(id)].parent)++depth;
   if(!suspended&&t.sound==external)instrument=create(t.instrument,t.voiceState,rate,offline,trusted);
-  if(!suspended&&t.sound==bankSound)instrument=make_unique<LibraryVoice>(t,rate,offline);
+
   if(!suspended)fx.prepare(t.inserts,rate,offline,trusted);
   if(instrument)fx.latency+=instrument->latency();
   require(t.sound!=group||fx.latency==0,"Choose a zero-latency processor for this group");
@@ -124,6 +128,14 @@ struct Strip {
    events.push_back({onset.until,n.pitch,0,n.id});
   }
   std::sort(events.begin(),events.end(),[](auto a,auto b){return a.time<b.time||(a.time==b.time&&a.vel<b.vel);});
+  // A single sequential device callback owns the voice. Reuse its streaming pool on unrelated edits.
+  if(!suspended&&t.sound==bankSound){
+   if(previous&&previous->t.sound==bankSound&&previous->t.soundFile==t.soundFile&&previous->t.program==t.program&&
+      events.size()==previous->events.size()&&std::equal(events.begin(),events.end(),previous->events.begin(),[](auto a,auto b){
+       return a.time==b.time&&a.key==b.key&&a.vel==b.vel&&a.uid==b.uid&&a.until==b.until;
+      }))instrument=previous->instrument;
+   if(!instrument)instrument=make_shared<LibraryVoice>(t,rate,offline);
+  }
  }
  void source(const Song& s,double rate,Frame start,int n,bool running,const ClockInfo& clock){
   bus.clear();int offset=0;
@@ -154,6 +166,7 @@ struct Strip {
  }
  void finish(const Strip* key,double ppq,double spb,int n){
   if(key&&duck){
+   duck->p[granite::kRelease]=t.relMs;
    float gain=toGain(t.keyGain);
    for(int ch=0;ch<2;++ch){
     auto* samples=key->bus.getReadPointer(ch);post.copyFrom(ch,0,samples,n,gain);
@@ -185,12 +198,13 @@ struct Renderer {
  granite::Engine limiter;
  ClockInfo clock;Chain master; MidiBuffer scratch;
  std::atomic<float> volume,peakL{0},peakR{0},reduction{0};
- Renderer(const Song& s,double hz,const Catalog& catalog={},bool offline=false,bool suspended=false):song(s),rate(hz),volume(s.master){
+ Renderer(const Song& s,double hz,const Catalog& catalog={},bool offline=false,bool suspended=false,Renderer* previous=nullptr):song(s),rate(hz),volume(s.master){
   song.validate();require(finite(hz,8000,384000),"Invalid sample rate");
   bool anySolo=std::any_of(s.tracks.begin(),s.tracks.end(),[](auto& t){return t.solo;});
   int maxInsert=0,maxDuck=0;
   for(auto& t:song.tracks){
-   auto r=make_unique<Strip>(t);r->prepare(song,rate,offline,catalog,suspended);
+   auto r=make_unique<Strip>(t);auto* prev=previous&&!offline&&previous->rate==rate&&previous->song.uid==song.uid?previous->strip(t.id):nullptr;
+   r->prepare(song,rate,offline,catalog,suspended,prev);
    r->mod.prepare(t.lanes,t.db,t.pan,&t,t.inserts,r->fx,r->instrument.get());
    r->level=t.lanes.find("volume");r->balance=t.lanes.find("pan");
    maxInsert=std::max(maxInsert,r->fx.latency);if(r->duck)maxDuck=std::max(maxDuck,(int)r->duck->latency());
@@ -209,6 +223,12 @@ struct Renderer {
   limiter.p[granite::kTruePeakLimit]=1;limiter.setSampleRate((float)rate);
   if(!suspended)master.prepare(song.inserts,rate,offline,catalog);
   mod.prepare(song.lanes,song.master,song.masterPan,nullptr,song.inserts,master);
+  for(bool isDrive:{true,false}){
+   auto& v=limiter.p[isDrive?granite::kGain:granite::kCeiling];
+   Target target{isDrive?"g.drive":"g.ceiling",isDrive?"Drive":"Ceiling","Insert Master / Granite",v,isDrive?0.f:-18.f,isDrive?24.f:0.f};
+   mod.targets.push_back(target);auto* a=song.lanes.find(target.key);
+   if(a&&a->enabled&&!a->points.empty())mod.writes.push_back({target,a,&v});
+  }
   level=song.lanes.find("volume");balance=song.lanes.find("pan");
   lag=maxInsert+maxDuck+master.latency+(s.limit?(int)limiter.latency():0);
   scratch.ensureSize(16384);

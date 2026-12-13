@@ -158,7 +158,7 @@ struct Native final:Processor{
  ~Native()override{plugin->releaseResources();plugin->setPlayHead(nullptr);}
  String title()const override{return plugin->getName();}
  int count()const override{return plugin->getParameters().size();}
- bool writable(int i)const override{return plugin->getParameters()[i]->isAutomatable()&&!plugin->getParameters()[i]->isMetaParameter();}
+ bool writable(int i)const override{return plugin->getParameters()[i]->isAutomatable();}
  String parameterKey(int i)const override{
   if(auto* p=dynamic_cast<HostedAudioProcessorParameter*>(plugin->getParameters()[i]))return p->getParameterID();
   return String(i);

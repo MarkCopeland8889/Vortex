@@ -103,14 +103,14 @@ inline void Studio::insertFX(){
  for(auto& z:bank){names.add(z.name);groups[z.group].addItem(names.size(),z.name);}
  for(auto& [name,sub]:groups)menu.addSubMenu(name,sub);
  menu.addSeparator();
- std::map<String,vector<std::pair<String,String>>> makers;
+ std::map<String,vector<std::pair<String,String>>> makers; // Group portable and user-selected VST3 effects by publisher.
  for(auto& [id,desc]:catalog){auto d=parseDesc(desc);if(!d.isInstrument)makers[d.manufacturerName].push_back({d.name,id});}
  for(auto& [maker,list]:makers){
   std::sort(list.begin(),list.end());PopupMenu sub;
   std::map<String,PopupMenu> byLetter;
   for(auto& [title,id]:list){names.add(id);auto letter=title.fromFirstOccurrenceOf("LSP ",false,true).substring(0,1);
    (list.size()>40?byLetter[letter.isEmpty()?title.substring(0,1):letter]:sub).addItem(names.size(),title);}
-  for(auto& [letter,m]:byLetter)sub.addSubMenu(letter,m);menu.addSubMenu(maker+"  /  VST3",sub);
+  for(auto& [letter,m]:byLetter)sub.addSubMenu(letter,m);menu.addSubMenu(maker=="LSP VST3"?String("Linux Studio Plugins (LSP)"):maker+"  /  VST3",sub);
  }
  menu.addItem(9999,"Scan a VST3 file...");
  if(copiedFX)menu.addItem(9998,"Paste insert");
@@ -211,7 +211,14 @@ inline void Studio::trackMenu(){
   auto* t=s.track(selected);auto i=s.index(selected);
   if(choice==0)t->name=label;
   if(choice==1)t->colour=choice2;
-  if(choice==2){auto clone=*t;clone.id=nextId=s.next++;clone.name+=" copy";for(auto& c:clone.clips)s.ids(c);for(auto& f:clone.inserts)f.id=s.next++;s.tracks.insert(s.tracks.begin()+i+1,clone);}
+  if(choice==2){
+   auto clone=*t;clone.id=nextId=s.next++;clone.name+=" copy";for(auto& c:clone.clips)s.ids(c);
+   for(auto& f:clone.inserts){
+    String prefix="fx."+String(f.id)+".";f.id=s.next++;
+    for(auto& a:clone.lanes.lanes)if(a.target.startsWith(prefix))a.target="fx."+String(f.id)+"."+a.target.substring(prefix.length());
+   }
+   s.tracks.insert(s.tracks.begin()+i+1,clone);
+  }
   if(choice==3&&i>0)std::swap(s.tracks[i],s.tracks[i-1]);
   if(choice==4&&i+1<(int)s.tracks.size())std::swap(s.tracks[i],s.tracks[i+1]);
   if(choice==5)t->parent=choice2;
@@ -249,9 +256,14 @@ inline void Studio::erase(){
  edit("Removed regions",[&](Song& s){for(auto& t:s.tracks)std::erase_if(t.clips,[&](auto& c){return regions.count(c.id)>0;});});notes.clear();regions.clear();focused=0;
 }
 inline void Studio::copy(bool cut){
- require(region(),"Select a region first");copiedNotes.clear();copied.reset();
- if(noteFocus&&!notes.empty()){for(auto n:region()->notes)if(notes.count(n.id))copiedNotes.push_back(n);}
- else {copied=*region();copiedSeconds=song.duration(*region());}
+ require(region()||!regions.empty(),"Select a region first");copiedNotes.clear();copied.reset();copiedBatch.clear();
+ if(noteFocus&&region()&&!notes.empty()){for(auto n:region()->notes)if(notes.count(n.id))copiedNotes.push_back(n);}
+ else if(regions.size()>1||!region()){
+  int i=0;for(auto& t:song.tracks){
+   for(auto& c:t.clips)if(regions.count(c.id))copiedBatch.push_back({i-song.index(selected),c,song.duration(c)});
+   ++i;
+  }
+ }else {copied=*region();copiedSeconds=song.duration(*region());}
  if(cut)erase();else say("Copied selection");
 }
 inline void Studio::paste(bool duplicate){
@@ -259,10 +271,24 @@ inline void Studio::paste(bool duplicate){
  require(tr(),"Select a destination");
  if(!copiedNotes.empty()&&region()&&!region()->audio){
   double first=1.e12,last=0;for(auto n:copiedNotes){first=std::min(n.at,first);last=std::max(last,n.at+n.len);}
-  double offset=duplicate?last-first:snap(engine.beat-region()->at)-first;std::set<int> next;
+  double offset=duplicate?last-first:noteSnap(engine.beat-region()->at)-first;std::set<int> next;
   edit("Pasted notes",[&](Song& s){auto& c=*s.track(selected)->clip(focused);
    for(auto n:copiedNotes){n.at+=offset;n.id=s.next++;next.insert(n.id);c.notes.push_back(n);c.len=std::max(c.len,n.at+n.len);}
   });notes=next;noteFocus=true;return;
+ }
+ if(!copiedBatch.empty()){
+  double first=1.e12,last=0;for(auto& p:copiedBatch){first=std::min(first,p.clip.at);last=std::max(last,p.clip.end());}
+  double delta=(duplicate?last:snap(engine.beat))-first;std::set<int> ids;int focus=0,track=selected;
+  edit("Pasted regions",[&](Song& s){
+   for(auto& p:copiedBatch){
+    auto dest=s.index(selected)+p.offset;auto c=p.clip;require(dest>=0&&dest<(int)s.tracks.size(),"More destination tracks needed");
+    auto& t=s.tracks[dest];require(t.sound!=group&&t.midi()!=bool(c.audio),"Choose compatible destination tracks");
+    s.ids(c);c.at+=delta;if(c.audio)c.len=s.audioBeats(c.at,p.duration);ids.insert(c.id);
+    if(!focus||t.id==selected){focus=c.id;track=t.id;}
+    t.clips.push_back(c);s.loopB=std::max(s.loopB,c.end());
+   }
+  });
+  select(track,focus);regions=std::move(ids);return;
  }
  require(copied&&tr()->sound!=group&&tr()->midi()!=bool(copied->audio),"Choose a compatible track or region");
  int id=0;edit("Pasted region",[&](Song& s){auto c=*copied;s.ids(c);id=c.id;auto duration=c.audio?(copiedSeconds>0?copiedSeconds:s.duration(c)):0;c.at=duplicate?copied->end():snap(engine.beat);if(c.audio)c.len=s.audioBeats(c.at,duration);
@@ -303,7 +329,7 @@ inline void Studio::clipMenu(){
 inline void Studio::press(int key){
  if(!tr()||!tr()->midi()||key<0||key>127||held.count(key))return;
  liveDest=selected;
- auto pitches=chord==1||tr()->sound==kit?vector<int>{key}:harmony(key,song.key,song.minor,chord,inversion);
+ auto pitches=chord==1||tr()->sound==kit?vector<int>{key}:harmony(key,song.key,song.minor,chord,inversion,inversions);
  for(int n:pitches){
   bool duplicate=false;for(auto& [k,old]:held)duplicate|=std::find(old.begin(),old.end(),n)!=old.end();
   if(!duplicate){
@@ -332,7 +358,7 @@ inline void Studio::arpOptions(){
  for(int i=1;i<=3;++i)spans.addItem(30+i,String(i)+" oct",true,engine.octaves==i);
  for(int i=1;i<=5;++i)gates.addItem(40+i,String(20*i)+"%",true,roundToInt(engine.gate.load()*5)==i);
  for(int i=0;i<=5;++i)swings.addItem(50+i,String(50+5*i)+"%",true,roundToInt(engine.swing.load()*10)==i);
- m.addSubMenu("Rate",rates);m.addSubMenu("Direction",dirs);m.addSubMenu("Range",spans);m.addSubMenu("Gate",gates);m.addSubMenu("Swing",swings);
+ m.addSubMenu("Sync rate",rates);m.addSubMenu("Direction",dirs);m.addSubMenu("Range",spans);m.addSubMenu("Gate",gates);m.addSubMenu("Swing",swings);
  int k=m.show();if(!k)return;
  if(k==1)arp=0;else if(k<20)arp=values[k-10];
  else{if(!arp)arp=8;if(k<30)engine.order=k-20;else if(k<40)engine.octaves=k-30;else if(k<50)engine.gate=.2f*(k-40);else engine.swing=.1f*(k-50);}

@@ -9,10 +9,10 @@ inline int verifyInterface(File dir){
   auto app=make_unique<Studio>(true);auto& ui=*app;
   auto check=[&](bool pass,String text){require(pass,text+"   status "+ui.message);log.appendText("PASS "+text+"\n");++total;};
   auto redraw=[&](){auto img=ui.createComponentSnapshot(ui.getLocalBounds());require(img.isValid(),"No image");};
-  auto mouse=[&](int x,int y,int dx=0,int dy=0,int clicks=1){
+  auto mouse=[&](int x,int y,int dx=0,int dy=0,int clicks=1,int mods=0){
    redraw();
    auto pt=juce::Point<float>(float(x),float(y));auto when=Time::getCurrentTime();
-   auto event=[&](int a,int b,bool down){return MouseEvent(Desktop::getInstance().getMainMouseSource(),pt.translated(float(a),float(b)),ModifierKeys(down?ModifierKeys::leftButtonModifier:0),1,0,0,0,0,&ui,&ui,when,pt,when,clicks,dx||dy);};
+   auto event=[&](int a,int b,bool down){return MouseEvent(Desktop::getInstance().getMainMouseSource(),pt.translated(float(a),float(b)),ModifierKeys(mods|(down?ModifierKeys::leftButtonModifier:0)),1,0,0,0,0,&ui,&ui,when,pt,when,clicks,dx||dy);};
    ui.mouseDown(event(0,0,true));if(dx||dy)ui.mouseDrag(event(dx,dy,true));ui.mouseUp(event(dx,dy,false));
   };
   auto key=[&](int k,bool cmd=false){ui.keyPressed(KeyPress(k,ModifierKeys(cmd?ModifierKeys::commandModifier:0),0));};
@@ -80,6 +80,44 @@ inline int verifyInterface(File dir){
   ui.attempt([&]{ui.enablePlugins();});check(ui.safeMode,"Unsuccessful restore keeps the safe graph");
   ui.openFile(path,true);pump();check(ui.safeMode&&ui.tr()!=nullptr,"Explicit safe open of saved sampler session");
   ui.enablePlugins();pump();check(!ui.safeMode,"Restore the graph after safe open");
+  ui.doc.dirty=false;ui.make(0);ui.setSize(1450,960);ui.showFiles=false;ui.bottom=295;redraw();pump();
+  int first=ui.selected;
+  mouse(165,112);redraw();check(ui.automation&&ui.rowTop(0)==131+Studio::masterH+Studio::automationH,"Automation button and first Master lane");
+  auto& fields=ui.targetsFor(first);
+  check(fields.size()>20&&fields[0].key=="volume"&&fields[1].key=="pan"&&fields[2].section=="Channel"&&ui.targetsFor(0).at(2).key=="tempo","Track parameter order and master tempo");
+  ui.targetKeys[first]="s.tone";
+  int y=ui.rowTop(0)+ui.trackH;
+  mouse(ui.beatX(2),y+14);pump();auto* lane=ui.tr()->lanes.find("s.tone");
+  check(lane&&lane->points.size()==1&&lane->points[0].at==2,"Draw filter automation while regions are visible");
+  mouse(ui.beatX(2),y+14,ui.beatX(4)-ui.beatX(2),25);pump();lane=ui.tr()->lanes.find("s.tone");
+  check(lane->points.size()==1&&lane->points[0].at==4&&lane->points[0].db<.5f,"Drag point in time and value");
+  key('A');redraw();check(!ui.automation,"Hide lanes without disabling playback");
+  mouse(19,ui.rowTop(0)+16,0,ui.trackH*4);check(ui.trackSelection.size()==5&&ui.regions.size()>=16,"Drag over track numbers for a range");
+  int regionCount=(int)ui.regions.size();key('D',true);pump();check(ui.regions.size()==regionCount&&ui.song.tracks.front().clips.size()==8,"Duplicate a multi-track selection");key('Z',true);pump();
+  mouse(337,ui.rowTop(2)+17,460,-100);check(ui.regions.size()>=4,"Drag an empty lane to marquee across tracks");
+  mouse(125,152);check(ui.masterSelected&&ui.dock==Studio::effects,"Master opens inserts from the arrangement");
+  ui.select(first,ui.song.tracks[0].clips[0].id);ui.dock=Studio::piano;redraw();
+  float db=ui.tr()->db;
+  mouse(195,ui.rowTop(0)+37,20,0,1,ModifierKeys::shiftModifier);pump();
+  check(std::abs(ui.tr()->db-db-.2f)<.0001f,"Sidebar precision drag changes channel by 0.20 dB");
+  key('X');redraw();db=ui.tr()->db;
+  mouse(38,ui.height-123,0,10,1,ModifierKeys::shiftModifier);pump();
+  check(std::abs(ui.tr()->db-db+.1f)<.0001f&&ui.channelWidth==92,"Narrow fader precision and shared gain");
+  key('X');ui.dock=Studio::piano;redraw();
+  int py=ui.rowsBottom+55;
+  mouse(126,py);check(ui.octave==5&&ui.keyTop>=72,"Piano roll octave up");mouse(24,py);
+  mouse(167,py);check(!ui.rollSnap&&ui.layoutSnap,"Independent piano magnet");
+  mouse(ui.split+83,82);check(!ui.layoutSnap,"Independent arrangement magnet");
+  ui.grid=ui.rollGrid=4./128;mouse(167,py);mouse(ui.split+83,82);
+  check(ui.snap(.039)==.03125&&ui.noteSnap(.082)==.09375,"Both magnets support 1/128");
+  auto top=ui.keyTop;ui.zoomRoll(762,2);check(ui.rollZoom==2&&ui.rollLeft>0&&ui.keyTop==top,"Piano zoom keeps pitch and centers on pointer");
+  ui.quantGrid=.5;ui.quantStrength=.5;ui.quantSwing=.25;ui.quantMode=0;
+  auto& ns=ui.region()->notes;ui.notes={ns[2].id};double old=ns[2].at,unmoved=ns[1].at;
+  mouse(320,py);pump();check(std::abs(ui.region()->notes[2].at-.5*old)<1.e-6&&ui.region()->notes[1].at==unmoved,"Partial quantization only moves selected notes");
+  auto pitch=ui.region()->notes[1].pitch;ui.transpose(3,true);pump();check(ui.region()->notes[1].pitch==pitch+3,"Transpose all across a smaller selection");
+  ui.dock=Studio::instrument;ui.gridSize=10;ui.inversions=false;redraw();
+  auto pad=boxFor("Voicing /");mouse(pad.x-97,pad.y+36);pump();check(ui.chord==4&&ui.inversion==0,"Voicing starts on a four-note chord");
+  mouse(pad.x+94,pad.y-36);pump();check(ui.inversion==9&&ui.chord>=12&&ui.held.empty(),"Ten-column voicing and release");
   log.appendText(String(total)+" interface checks passed\n");return 0;
  }catch(const std::exception& e){log.appendText("FAIL "+String(e.what())+"\n");return 1;}
 }

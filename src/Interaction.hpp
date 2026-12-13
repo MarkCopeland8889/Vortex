@@ -62,7 +62,7 @@ inline void Studio::pickTarget(int id){
  for(int i=0;i<int(targets.size());++i){
   if(targets[i].section.isEmpty())item(picker,i);else sections[targets[i].section].push_back(i);
  }
- picker.addSeparator();PopupMenu inserts;
+ picker.addSeparator();picker.addItem(1000000,"Find a parameter...");PopupMenu inserts;
  for(auto& [title,indices]:sections){
   PopupMenu sub;
   if(indices.size()>40){
@@ -74,7 +74,17 @@ inline void Studio::pickTarget(int id){
   else picker.addSubMenu(title,sub);
  }
  if(inserts.getNumItems())picker.addSubMenu("Inserts",inserts);
- int k=picker.show();if(k>0)selectedKey=targets[k-1].key;
+ int k=picker.show();
+ if(k==1000000){
+  String term=input("Find an automation parameter",{});if(term.isEmpty())return;
+  StringArray names;vector<String> keys;
+  for(auto& t:targets){
+   auto title=t.section.isEmpty()?t.name:t.section+" / "+t.name;
+   if(title.containsIgnoreCase(term)){names.add(title);keys.push_back(t.key);}
+  }
+  require(!names.isEmpty(),"No matching automatable parameter");
+  auto j=menu(names);if(j>=0)selectedKey=keys[j];
+ }else if(k>0)selectedKey=targets[k-1].key;
 }
 inline void Studio::drawLane(Graphics& g,int id,int y,RGB tint){
  if(!automation||y+automationH<=131||y>=rowsBottom)return;
@@ -92,13 +102,13 @@ inline void Studio::drawLane(Graphics& g,int id,int y,RGB tint){
   button(g,b,text,fn,active,tint);hits.back().area=hits.back().area.getIntersection(area);
  };
  auto shown=param.section.startsWith("Insert ")?param.section.upToFirstOccurrenceOf(" /",false,false)+"  /  "+param.name:param.name;
- btn({14,y+5,split-28,25},shown+"   v",[this,id]{pickTarget(id);},true);
+ btn({14,y+5,split-28,25},shown+"  "+String::charToString(0x25be),[this,id]{pickTarget(id);},true);
  float base=param.norm(param.value);
  auto value=[&](double at){
   if(tempo)return param.norm(float(song.atBeat(at).tempo));
   return env?env->at(at,base):base;
  };
- if(tempo){
+ if(tempo) {
   btn({14,y+34,85,23},number(song.atBeat(engine.beat).tempo,1)+" bpm",[this]{
    auto q=song.atBeat(engine.beat);auto v=input("Tempo at this bar",number(q.tempo,2));if(v.isNotEmpty())edit("Tempo",[&](Song& s){s.setSection({q.barAt(engine.beat),v.getDoubleValue(),q.num,q.den});});
   });

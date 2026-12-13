@@ -53,7 +53,21 @@ public:
     capture("Start");app->make(0);capture("Arrange");app->dock=Studio::instrument;capture("Synth");app->dock=Studio::mixer;capture("Mixer");
     app->setSize(1024,650);app->showFiles=true;app->dock=Studio::instrument;capture("Small");app->dock=Studio::effects;app->masterSelected=true;capture("Master");
     app->showFiles=false;app->setSize(1366,768);app->make(2);capture("Pads");
-    app->make(0);app->dock=Studio::instrument;app->synthPage=2;capture("Filter");quit();return;
+    app->make(0);app->dock=Studio::instrument;app->synthPage=2;capture("Filter");
+    app->setSize(1450,960);app->bottom=400;app->chord=7;app->gridSize=10;app->inversion=3;app->arp=16;capture("Voicing");
+    app->bottom=275;app->automation=true;
+    app->edit("Example automation",[](Song& song){
+     song.setSection({4,124,4,4});song.setSection({6,98,4,4});
+     auto& filter=song.tracks[0].lanes.get("s.tone","Filter cutoff");filter.shape=2;
+     filter.points={{0,.23f},{6,.85f},{10,.61f},{12,.75f},{16,.25f},{24,.5f},{30,.76f}};
+     song.tracks[1].lanes.get("volume","Volume").points={{0,.68f},{8,.80f},{10,.65f},{14,.8f},{24,.75f}};
+    });
+    app->targetKeys[app->song.tracks[0].id]="s.tone";capture("Automation");
+    app->automation=false;app->dock=Studio::effects;app->masterSelected=true;
+    for(auto& [key,xml]:app->catalog)if(parseDesc(xml).name=="Compressor Stereo"){
+     app->edit("Insert compressor",[&](Song& song){song.inserts.push_back({key,"",false,song.next++});});capture("Inserts");break;
+    }
+    quit();return;
    }
    if(a.size()&&!a[0].endsWithIgnoreCase(".vtxsong")){setApplicationReturnValue(2);quit();return;}
    window=make_unique<MainWindow>();

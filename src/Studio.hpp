@@ -81,6 +81,8 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
  double messageAt=0;
  File lastPath;
  vector<File> recent,library;
+ struct ClipCopy{int offset;Region clip;double duration;};
+ vector<ClipCopy> copiedBatch;
  double copiedSeconds=0;
  std::optional<Region> copied;vector<Note> copiedNotes;
  std::optional<Fx> copiedFX;
@@ -140,13 +142,13 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
  template<class F>void edit(String name,F f){
   require(!recordRequest,"Finish the current take first");
   unique_ptr<Renderer> built;
-  doc.edit(name,[&](Song& s){f(s);s.validate();built=make_unique<Renderer>(s,engine.hz.load(),catalog,false,safeMode);});
+  doc.edit(name,[&](Song& s){f(s);s.validate();built=make_unique<Renderer>(s,engine.hz.load(),catalog,false,safeMode,engine.newest);});
   engine.publish(std::move(built));reconcile();autosaveCountdown=35;say(name);
  }
  void undo(bool redo){
   require(!recordRequest,"Finish the current take first");auto& stack=redo?doc.future:doc.past;
   if(stack.empty()){say(redo?"Nothing to redo":"Nothing to undo");return;}
-  auto built=make_unique<Renderer>(stack.back().before,engine.hz.load(),catalog,false,safeMode);
+  auto built=make_unique<Renderer>(stack.back().before,engine.hz.load(),catalog,false,safeMode,engine.newest);
   say(doc.history(redo));engine.publish(std::move(built));reconcile();autosaveCountdown=35;
  }
  void playStop(){
@@ -246,7 +248,8 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
    return !File(parseDesc(it->second).fileOrIdentifier).exists();
   };
   auto inspect=[&](auto& chain){for(auto& fx:chain)if(!fx.bypass&&absent(fx.name))suspended=true;};
-  inspect(s.inserts);for(auto& t:s.tracks){inspect(t.inserts);if(t.sound==external&&absent(t.instrument))suspended=true;}
+  inspect(s.inserts);for(auto& t:s.tracks){inspect(t.inserts);if(t.sound==external&&absent(t.instrument))suspended=true;
+   if(t.sound==bankSound){try{libraryFile(t.soundFile);}catch(...){suspended=true;}}}
   const bool copy=recovery||suspended;
   if(copy)s.uid=Uuid().toString();
   if(suspended)s.name=s.name.substring(0,136)+" (safe copy)";
@@ -338,7 +341,7 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
  void paste(bool duplicate=false);
  void moveSelected(double delta,int offset);
  void splitClip();
- void press(int key);
+ void press(int key); // Generates either a single pitch or the current chord.
  void release(int key);
  void releaseKeys();
  void arpOptions();
@@ -357,7 +360,7 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
  String getTooltip()override{for(auto i=hits.rbegin();i!=hits.rend();++i)if(i->area.contains(mouse))return i->tip;return {};}
  void button(Graphics&,Box,String,Fn,bool=false,RGB=violet,String={});
  void tool(Graphics&,Box,Icon,String,Fn,bool=false,RGB=white);
- void slider(Graphics&,Box,String,float,float,float,String,std::function<void(float)>,RGB=violet);
+ void slider(Graphics&,Box,String,float,float,float,String,std::function<void(float)>,RGB=violet,String={});
  void paint(Graphics&)override;
  void header(Graphics&);
  void arrangement(Graphics&);

@@ -42,7 +42,7 @@ inline void Studio::drawRoll(Graphics& g,Box b){
  magnet(g,{151,top,28,25},rollSnap);
  button(g,{183,top,85,25},"Grid "+gridName(rollGrid),[this]{chooseGrid(rollGrid);});
  button(g,{282,top,94,25},"Quantize Q",[this]{quantize();},true,violet,"Apply quantization");
- button(g,{380,top,80,25},gridName(quantGrid)+"  v",[this]{chooseGrid(quantGrid);},false,violet,"Quantize resolution");
+ button(g,{380,top,80,25},gridName(quantGrid)+"  "+String::charToString(0x25be),[this]{chooseGrid(quantGrid);},false,violet,"Quantize resolution");
  button(g,{464,top,80,25},number(quantStrength*100,0)+"%   ...",[this]{quantOptions();},false,violet,"Strength, swing, starts, ends and scope");
  button(g,{557,top,108,25},"Transpose",[this]{
   int i=notes.empty()?0:menu({"Entire region","Selected notes"});if(i<0)return;
@@ -127,6 +127,7 @@ inline void Studio::pickBank(bool add){
  releaseKeys();
  auto soundsList=soundChoices();require(!soundsList.empty(),"No sounds in the Sounds folder");
  std::map<String,std::map<String,PopupMenu>> pages;PopupMenu choices;
+ choices.addItem(1000000,"Find a sound...");choices.addSeparator();
  for(int i=0;i<int(soundsList.size());++i){
   auto& opt=soundsList[i];
   auto source=opt.path.endsWith("sf2")?opt.path.dropLastCharacters(4):opt.family=="Salamander"?String("Salamander drums"):
@@ -137,12 +138,26 @@ inline void Studio::pickBank(bool add){
   PopupMenu section;for(auto& [name,list]:groups)section.addSubMenu(name,list);choices.addSubMenu(title,section);
  }
  int i=choices.show();if(!i)return;
+ if(i==1000000){
+  auto term=input("Find by instrument, bank or family",{});if(term.isEmpty())return;
+  StringArray found;vector<int> indices;
+  for(int k=0;k<int(soundsList.size());++k){
+   auto& opt=soundsList[k];auto title=opt.name+"  /  "+opt.family;
+   if(opt.path.endsWith("sf2"))title+="  /  "+opt.path.dropLastCharacters(4);
+   if(title.containsIgnoreCase(term)){found.add(title);indices.push_back(k+1);}
+  }
+  require(!found.isEmpty(),"No matching sound");int j=menu(found);if(j<0)return;i=indices[j];
+ }
  auto opt=soundsList[i-1];int id=selected;
  edit("Loaded "+opt.name,[&](Song& s){
   auto& t=add?s.add(bankSound,opt.name):*s.track(id);id=t.id;t.preset(bankSound);
   t.program=opt.program;t.soundFile=opt.path;t.patchName=opt.name;
  });
- if(add){select(id);ensureTrack();}dock=instrument;
+ if(add){select(id);ensureTrack();}
+ if(opt.family=="Drum kits"||opt.family=="Salamander")changeOctave(2);
+ else if(opt.name.containsIgnoreCase("bass"))changeOctave(3);
+ else changeOctave(4);
+ dock=instrument;
 }
 inline void Studio::chooseSound(){
  if(!tr())return;
@@ -247,10 +262,14 @@ inline void Studio::drawSynth(Graphics& g,Box b){
  int hx=28+w;
  button(g,{hx,y,98,29},typing?"Typing on":"Typing off",[this]{releaseKeys();typing=!typing;},typing,mint);
  button(g,{hx+105,y,88,29},"Oct  "+String(octave),[this]{int i=menu({"0","1","2","3","4","5","6","7","8"},octave);if(i>=0){releaseKeys();octave=i;}});
- button(g,{hx+200,y,104,29},chord==1?"Single note":"Chord   "+String(chord),[this]{int i=menu({"Single note","Triad","Seventh","Ninth"});if(i>=0){releaseKeys();chord=i?i+2:1;}},chord>1);
- button(g,{hx+311,y,100,29},arp?"Arp   1/"+String(arp):"Arp off",[this]{arpOptions();},arp!=0,mint);
+ button(g,{hx+200,y,104,29},chord==1?"Single note":"Chord   "+String(chord),[this]{
+  StringArray menuItems{"Single note","Seventh (4 voices)","Ninth (5 voices)","Eleventh (6 voices)","Thirteenth (7 voices)"};
+  for(int k=8;k<=13;++k)menuItems.add(String(k)+" voices");
+  int i=menu(menuItems,chord==1?0:chord-3);if(i>=0){releaseKeys();chord=i?i+3:1;gridSize=std::max(gridSize,chord-3);}
+ },chord>1);
+ button(g,{hx+311,y,100,29},arp?"Sync   1/"+String(arp):"Arp off",[this]{arpOptions();},arp!=0,mint,"Tempo-synced arpeggiator");
  if(t.sound<kick)button(g,{hx+419,y,std::min(138,edgeX-hx-425),29},StringArray{"Shape","Oscillators","Filter","Envelope"}[synthPage],[this]{int i=menu({"Shape","Oscillators","Filter","Envelope"},synthPage);if(i>=0)synthPage=i;});
- if(edgeX>hx+700)label(g,{hx+573,y,edgeX-hx-585,29},keyNames[song.key]+(song.minor?" minor":" major")+"   /   "+String(inversion)+" inv.",14,quiet,true);
+ if(edgeX>hx+700)label(g,{hx+573,y,edgeX-hx-585,29},keyNames[song.key]+(song.minor?" minor":" major")+"   /   "+(inversions?"Inversion ":"Spread ")+String(inversion),14,quiet,true);
  y+=40;int cw=(edgeX-244)/3;
  if(t.sound==bankSound){
   button(g,{17,y,177,30},"Browse sounds",[this]{pickBank(false);},true,color);
@@ -285,14 +304,32 @@ inline void Studio::drawSynth(Graphics& g,Box b){
   }
   if(t.sound>=kick&&t.sound<=hats||t.sound==kit)label(g,{cw+25,y,cw*2-36,32},t.sound==kit?"C2   Kick       D2   Snare       F#2   Hats":"One-shot percussion",14,quiet);
  }
- Box padBox{edgeX-211,y,191,std::max(24,ky-y-9)};box(g,padBox,rail,5);
- for(int i=1;i<3;++i){rule(g,padBox.getX()+i*64,y,1,padBox.getHeight(),edge);rule(g,padBox.getX(),y+i*padBox.getHeight()/3,191,1,edge);}
- dot(g,padBox.getX()+32+inversion*63,padBox.getY()+padBox.getHeight()*(2*(5-std::max(3,chord))+1)/6,6,chord>1?mint:dim);
- center(g,padBox,"Voicing",13,white,true);
- bind(padBox,"XY   /   Horizontal inversion, vertical chord size",[this,padBox]{
-  auto set=[this,padBox]{inversion=std::clamp((mouse.x-padBox.getX())*3/padBox.getWidth(),0,2);chord=5-std::clamp((mouse.y-padBox.getY())*3/padBox.getHeight(),0,2);};
+ int left=edgeX-219;
+ button(g,{left,y,75,23},String(gridSize)+" x "+String(gridSize),[this]{
+  StringArray items;for(int i=4;i<=10;++i)items.add(String(i)+" x "+String(i));auto n=menu(items,gridSize-4);
+  if(n>=0){releaseKeys();gridSize=n+4;inversion=std::min(inversion,gridSize-1);chord=std::clamp(chord,4,gridSize+3);}
+ },false,violet,"Voicing grid size");
+ button(g,{left+80,y,122,23},inversions?"Inversions on":"Inversions off",[this]{releaseKeys();inversions=!inversions;},inversions,mint,"Rotate chord tones or hold the bass and spread upper voices");
+ Box padBox{left,y+28,202,std::max(21,ky-y-34)};box(g,padBox,rail,5);
+ auto gx=[&](float x){return left+roundToInt(padBox.getWidth()*x/gridSize);};
+ auto gy=[&](float row){return padBox.getBottom()-roundToInt(padBox.getHeight()*row/gridSize);};
+ for(int i=1;i<gridSize;++i){
+  rule(g,gx(float(i)),padBox.getY(),1,padBox.getHeight(),edge);
+  rule(g,left,gy(float(i)),padBox.getWidth(),1,edge);
+ }
+ int column=std::clamp(inversion,0,gridSize-1),row=std::clamp(chord-4,0,gridSize-1);
+ dot(g,gx(column+.5f),gy(row+.5f),std::clamp(padBox.getHeight()/(gridSize*2),3,7),chord>1?mint:dim);
+ bind(padBox,"Voicing / Up adds notes, right opens the chord. Drag the divider up to enlarge.",[this,padBox]{
+  auto set=[this,padBox]{
+   inversion=std::clamp((mouse.x-padBox.getX())*gridSize/padBox.getWidth(),0,gridSize-1);
+   chord=4+std::clamp((padBox.getBottom()-mouse.y-1)*gridSize/padBox.getHeight(),0,gridSize-1);
+   say(String(chord)+" voices   /   "+(inversions?"Inversion ":"Spread ")+String(inversion));
+  };
   releaseKeys();set();press(48+song.key);
-  drag=[this,set](int,int,bool end){int prev=chord*4+inversion;set();if(end||prev!=chord*4+inversion){releaseKeys();if(!end)press(48+song.key);}};
+  drag=[this,set](int,int,bool end){
+   if(end){releaseKeys();return;}
+   int prev=chord*16+inversion;set();if(prev!=chord*16+inversion){releaseKeys();press(48+song.key);}
+  };
  });
  int base=(octave+1)*12;int whites=std::min(35,(128-base)/12*7+5);
  double keyw=(edgeX-34.)/whites;
@@ -401,7 +438,11 @@ inline void Studio::drawFX(Graphics& g,Box b){
     if(op==0&&i>0){std::swap(ch[i],ch[i-1]);--fxIndex;}
     if(op==1&&i+1<(int)ch.size()){std::swap(ch[i],ch[i+1]);++fxIndex;}
     if(op==3){auto z=ch[i];z.id=s.next++;ch.insert(ch.begin()+i+1,z);++fxIndex;}
-    if(op==4)ch.erase(ch.begin()+i);
+    if(op==4){
+     String key="fx."+String(ch[i].id)+".";
+     std::erase_if(automations(s,masterSelected?0:selected).lanes,[&](auto& a){return a.target.startsWith(key);});
+     ch.erase(ch.begin()+i);
+    }
    });
   },i==fxIndex,RGB(0xffaba0ed));
  }
@@ -409,8 +450,8 @@ inline void Studio::drawFX(Graphics& g,Box b){
  if(masterSelected){
   button(g,{x,y,117,28},song.limit?"Granite on":"Granite off",[this]{edit("Master limiter",[](Song& s){s.limit=!s.limit;});},song.limit,mint);
   int span=(room-144)/2;
-  slider(g,{x+136,y,span-12,32},"Drive",song.drive,0,24," dB",[this](float v){edit("Limiter drive",[&](Song& s){s.drive=v;});});
-  slider(g,{x+146+span,y,span-6,32},"Ceiling",song.ceiling,-18,0," dB",[this](float v){edit("Limiter ceiling",[&](Song& s){s.ceiling=v;});});
+  slider(g,{x+136,y,span-12,32},"Drive",song.drive,0,24," dB",[this](float v){edit("Limiter drive",[&](Song& s){s.drive=v;});},violet,"g.drive");
+  slider(g,{x+146+span,y,span-6,32},"Ceiling",song.ceiling,-18,0," dB",[this](float v){edit("Limiter ceiling",[&](Song& s){s.ceiling=v;});},violet,"g.ceiling");
   y+=46;
  }else if(tr()->sound!=group){
   int span=(room-166)/2;
@@ -438,7 +479,7 @@ inline void Studio::drawFX(Graphics& g,Box b){
  int liveIndex=0;for(int i=0;i<fxIndex;++i)if(!chain[i].bypass)++liveIndex;
  auto& active=masterSelected?engine.newest->master:engine.newest->strip(selected)->fx;
  if(liveIndex>=active.fx.size())return;
- auto& params=active.controls[liveIndex];int countParams=(int)params.size();y+=35;
+ auto& params = active.controls[liveIndex];int countParams=(int)params.size();y+=35;
  if(pluginKey(fx.name)){button(g,{x,y,176,28},safeMode?"Enable plug-ins":"Open native editor",[this]{pluginWindow();});label(g,{x+190,y,room-190,26},String(countParams)+" exposed parameters    /    scroll for more",13,quiet);y+=36;}
  if(!countParams){label(g,{x,y,room,24},"Fixed processor  /  No exposed controls",14,quiet);return;}
  int cols=std::clamp(room/158,1,4),span=room/cols,rows=std::max(1,(b.getBottom()-y)/44);
@@ -446,10 +487,14 @@ inline void Studio::drawFX(Graphics& g,Box b){
  for(int j=0;j<cols*rows;++j){
   int i=j+scrollFX*cols;if(i>=countParams)break;
   auto nm=params[i].first;if(nm.isEmpty())nm="Control "+String(i+1);
+  auto key="fx."+String(fx.id)+"."+active.fx[liveIndex]->parameterKey(i);
+  if(!active.fx[liveIndex]->writable(i)){
+   label(g,{x+j%cols*span,y+j/cols*44,span-18,34},nm+"  /  "+number(params[i].second,2),12,dim);continue;
+  }
   slider(g,{x+j%cols*span,y+j/cols*44,span-18,34},nm,params[i].second,0,1,"",[this,i,nm](float v){
    auto& f=(masterSelected?song.inserts:tr()->inserts)[fxIndex];auto clone=create(f.name,f.state,engine.hz,false,catalog);clone->write(i,v);auto state=clone->state();
    edit("Changed "+nm,[&](Song& s){(masterSelected?s.inserts:s.track(selected)->inserts)[fxIndex].state=state;});
-  });
+  },violet,key);
  }
 }
 inline void Studio::drawAudio(Graphics& g,Box b){
