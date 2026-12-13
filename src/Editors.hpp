@@ -2,7 +2,7 @@
 namespace va {
 inline void Studio::drawDock(Graphics& g){
  auto y=rowsBottom;Box bar{0,y,edgeX,38};box(g,bar,panel);rule(g,0,y,edgeX,1,edge);
- bind({0,y-3,edgeX,7},"Resize bottom panel",[this]{drag=[this,b=bottom](int,int dy,bool){bottom=b-dy;};});
+ bind({0,y-3,edgeX,7},"Resize bottom panel",[this]{drag=[this,b=bottom](int,int dy,bool){bottom=std::clamp(b-dy,246,std::max(247,height-355));};},MouseCursor::UpDownResizeCursor);
  int x=12;StringArray names{"Piano roll","Instrument","Mixer","Inserts","Audio"};
  for(int i=0;i<5;++i){
   Box b{x,y+5,i<2?102:75,31};bool selectedDock=dock==i;
@@ -58,7 +58,7 @@ inline void Studio::drawRoll(Graphics& g,Box b){
  int y=b.getY(),h=14,keyW=74;int rows=b.getHeight()/h;
  auto field=b.withTrimmedLeft(keyW);double step=field.getWidth()*rollZoom/c.len;
  rollLeft=std::clamp(rollLeft,0.,std::max(0.,c.len-c.len/rollZoom));double origin=rollLeft;
- auto xp=[=](double a){return keyW+roundToInt(step*(a-origin));};
+ auto xp=[=](double a){return keyW+roundToInt(std::clamp(step*(a-origin),-1.e8,1.e8));};
  keyTop=std::clamp(keyTop,rows-1,127);
  for(int i=0;i<=rows&&keyTop>=i;++i){
   int pitch=keyTop-i;bool black=MidiMessage::isMidiNoteBlack(pitch);
@@ -68,60 +68,100 @@ inline void Studio::drawRoll(Graphics& g,Box b){
   if(pitch%12==0)rule(g,keyW,ty+h-1,field.getWidth(),1,edge);
   bind(key.getIntersection(b),"Audition "+noteName(pitch),[this,pitch]{press(pitch);drag=[this,pitch](int,int,bool end){if(end)release(pitch);};});
  }
- double div=rollGrid;while(step*div<6)div*=2;
- for(double n=std::ceil(origin/div)*div;n<std::min(c.len,origin+c.len/rollZoom);n+=div){bool beat=std::abs(std::round(n)-n)<.0001;rule(g,xp(n),y,1,b.getHeight(),beat?edge:RGB(0xff2c2d37));}
- bind(field,"Click to draw a note, drag to set length, Shift-drag to select",[=,this,len=c.len]{
-  noteFocus=true;int pitch=std::clamp(keyTop-(mouse.y-y)/h,0,127);double at=noteSnap(origin+(mouse.x-keyW)/step);
+ auto rectFor=[&](const Note& n){
+  int x=xp(n.at);return Box{x,y+(keyTop-n.pitch)*h+1,std::max(3,xp(n.at+n.len)-x-1),h-2};
+ };
+ auto visibleEnd=std::min(c.len,origin+c.len/rollZoom);
+ Graphics::ScopedSaveState clip(g);g.reduceClipRegion(field);
+ auto at=c.at+origin;
+ auto section=song.atBeat(at);
+ int bar=section.barAt(at);auto last=song.atBeat(c.at+visibleEnd).barAt(c.at+visibleEnd);
+ int skip=1;while((last-bar)/skip>field.getWidth()/6)skip*=2;
+ for(int i=bar;i<=last;i+=skip){
+  double begin=song.startOf(i)-c.at,end=song.startOf(i+1)-c.at;
+  rule(g,xp(begin),y,1,b.getHeight(),dim);
+  if(rollGrid>0&&skip==1){
+   double div=rollGrid;while(step*div<6)div*=2;
+   double anchor=song.atBeat(c.at+begin+.0000001).at-c.at;
+   for(double n=anchor+std::ceil((std::max(origin,begin)-anchor)/div-1.e-8)*div;n<std::min(end,visibleEnd)-1.e-8;n+=div){
+    if(std::abs(n-begin)<1.e-8)continue;
+    bool beat=std::abs(std::round(n-begin)-(n-begin))<.0001;
+    rule(g,xp(n),y,1,b.getHeight(),beat?edge:RGB(0xff2c2d37));
+   }
+  }
+ }
+ bind(field,"Draw a note / Shift-drag to select",[=,this,len=c.len]{
+  noteFocus=true;int pitch=std::clamp(keyTop-(mouse.y-y)/h,0,127);
+  auto at=noteSnap(origin+(mouse.x-keyW)/step,std::max(0.,len-.00001));
   if(shift){
-   drag=[=,this](int dx,int dy,bool end){
+   gesture=lasso;
+   drag=[=,this](int,int,bool end){
     if(!end||!region())return;
     if(!control)notes.clear();
-    for(auto& n:region()->notes)if(Box{xp(n.at),y+(keyTop-n.pitch)*h,roundToInt(n.len*step),h}.intersects(Box::leftTopRightBottom(std::min(mouse.x,downAt.x),std::min(mouse.y,downAt.y),std::max(mouse.x,downAt.x),std::max(mouse.y,downAt.y))))notes.insert(n.id);
+    auto area=Box::leftTopRightBottom(std::min(mouse.x,downAt.x),std::min(mouse.y,downAt.y),std::max(mouse.x,downAt.x)+1,std::max(mouse.y,downAt.y)+1);
+    for(auto& n:region()->notes)if(Box{xp(n.at),y+(keyTop-n.pitch)*h,std::max(2,xp(n.at+n.len)-xp(n.at)),h}.intersects(area))notes.insert(n.id);
    };return;
   }
   if(right){if(copiedNotes.size())paste();return;}
-  if(at>=len)return;
-  engine.note(selected,pitch,.72f);
+  if(at>=len-.000001)return;
+  double unit=rollGrid<0?song.atBeat(region()->at+at).bar():rollGrid;
+  gesture=drawNote;pencil={pitch,at,std::min(unit,len-at)};
+  audition(pitch);
   drag=[=,this](int dx,int,bool end){
-   if(!end)return;engine.note(selected,pitch,0);
+   if(!end||!region())return;audition(-1);
+   auto note=dx<3?pencil:dragResult(pencil,*region(),drawNote,dx/step,0);
    int id=0;edit("Added "+noteName(pitch),[&](Song& s){
-    auto& dst=*s.track(selected)->clip(focused);double duration=dx<3?rollGrid:std::max(.0001,noteSnap(dx/step));
-    s.note(dst,pitch,at,std::min(duration,len-at));id=dst.notes.back().id;
+    auto& dst=*s.track(selected)->clip(focused);s.note(dst,pitch,note.at,note.len);id=dst.notes.back().id;
    });notes={id};
   };
- });
+ },MouseCursor::CrosshairCursor);
+ auto draw=[&](const Note& n,bool selected,bool preview){
+  auto rect=rectFor(n);auto ink=preview?mint:selected?white:col.withMultipliedBrightness(.6f+n.vel*.4f);
+  box(g,rect,ink,2);
+  if(rect.getWidth()>37)label(g,rect.reduced(4,0),noteName(n.pitch),11,back,true);
+  if(preview){rule(g,rect.getX(),y,1,b.getHeight(),mint.withAlpha(.63f));stroke(g,rect,white,2);}
+ };
+ bool adjusting=gesture==moveNotes||gesture==trimLeft||gesture==trimRight;
  for(auto& n:c.notes){
-  auto key=n.pitch;int ny=y+(keyTop-key)*h;
-  Box rect{xp(n.at)+1,ny+1,std::max(3,roundToInt(n.len*step)-2),h-2};rect=rect.getIntersection(field);if(rect.isEmpty())continue;
-  bool on=notes.count(n.id);box(g,rect,on?white:col.withMultipliedBrightness(.6f+n.vel*.4f),2);
-  if(rect.getWidth()>37)label(g,rect.reduced(4,0),noteName(key),11,back,true);
-  bind(rect,"Drag note or its end   /   Right-click for velocity and delete",[=,this,id=n.id]{
+  auto full=rectFor(n),rect=full.getIntersection(field);if(rect.isEmpty())continue;
+  bool on=notes.count(n.id);
+  if(on&&adjusting&&moved)stroke(g,full,quiet,2);else draw(n,on,false);
+  int handle=std::min(7,full.getWidth()/3);
+  auto start=[=,this,id=n.id,pitch=n.pitch](Gesture kind){
    noteFocus=true;
    if(!control&&!shift&&!notes.count(id))notes.clear();
-   if((control||shift)&&notes.count(id))notes.erase(id);else notes.insert(id);
+   if((control||shift)&&notes.count(id)){notes.erase(id);if(!right)return;}else notes.insert(id);
    if(right){
-    int i=menu({"Delete","Velocity","Duplicate","Copy"});
-    if(i==0)erase();if(i==2)paste(true);if(i==3)copy();
+    int i=menu({"Delete","Velocity","Duplicate","Copy","Quantize","Transpose..."});
+    if(i==0)erase();if(i==2)paste(true);if(i==3)copy();if(i==4)quantize();
+    if(i==5){auto st=input("Transpose selected notes by semitones","0");if(st.isNotEmpty())transpose(st.getIntValue(),false);}
     if(i==1){auto value=input("Velocity 1 to 127","100");if(value.isNotEmpty())edit("Note velocity",[&](Song& s){for(auto& note:s.track(selected)->clip(focused)->notes)if(notes.count(note.id))note.vel=std::clamp(value.getIntValue(),1,127)/127.f;});}return;
    }
-   if(twice){erase();return;}
-   bool resize=mouse.x>=rect.getRight()-std::min(7,rect.getWidth()/3);
-   engine.note(selected,key,.75f);
+   if(twice&&kind==moveNotes){erase();return;}
+   gesture=kind;audition(pitch);
    drag=[=,this](int dx,int dy,bool end){
-    if(!end)return;engine.note(selected,key,0);if(!moved)return;
-    double delta=dx/step;
-    edit(resize?"Changed length":"Moved notes",[&](Song& s){auto& c=*s.track(selected)->clip(focused);for(auto& n:c.notes)if(notes.count(n.id)){
-     if(resize)n.len=std::clamp(noteSnap(n.at+n.len+delta)-n.at,std::min(.001,c.len-n.at),c.len-n.at);
-     else {n.at=std::clamp(noteSnap(n.at+delta),0.,std::max(0.,c.len-n.len));n.pitch=std::clamp(n.pitch-roundToInt(double(dy)/h),0,127);}
-    }});
+    int semis=-roundToInt(double(dy)/h);
+    if(!end){if(kind==moveNotes&&moved)audition(std::clamp(pitch+semis,0,127));return;}
+    audition(-1);if(!moved||!region())return;
+    edit(kind==moveNotes?"Moved notes":"Changed length",[&](Song& s){
+     auto& dst=*s.track(selected)->clip(focused);
+     for(auto& note:dst.notes)if(notes.count(note.id))note=dragResult(note,dst,kind,dx/step,semis);
+    });
    };
-  });
+  };
+  bind(rect,"Move note / Right-click for more",[start]{start(moveNotes);},MouseCursor::DraggingHandCursor);
+  if(handle>=1){
+   bind(full.withWidth(handle).getIntersection(field),"Trim note start",[start]{start(trimLeft);},MouseCursor::LeftRightResizeCursor);
+   bind(full.withTrimmedLeft(full.getWidth()-handle).getIntersection(field),"Trim note end",[start]{start(trimRight);},MouseCursor::LeftRightResizeCursor);
+  }
  }
- if(drag&&moved&&field.contains(downAt)&&field.contains(mouse)){
-  if(shift)stroke(g,Box::leftTopRightBottom(std::min(mouse.x,downAt.x),std::min(mouse.y,downAt.y),std::max(mouse.x,downAt.x),std::max(mouse.y,downAt.y)),white);
-  else stroke(g,{mouse.x,y+(mouse.y-y)/h*h,roundToInt(step*rollGrid),h},white,2);
+ if(drag&&moved){
+  if(gesture==lasso)stroke(g,Box::leftTopRightBottom(std::min(mouse.x,downAt.x),std::min(mouse.y,downAt.y),std::max(mouse.x,downAt.x),std::max(mouse.y,downAt.y)),white);
+  if(gesture==drawNote)draw(mouse.x-downAt.x<3?pencil:dragResult(pencil,c,drawNote,(mouse.x-downAt.x)/step,0),true,true);
+  if(adjusting)for(auto& n:c.notes)if(notes.count(n.id))
+   draw(dragResult(n,c,gesture,(mouse.x-downAt.x)/step,-roundToInt(double(mouse.y-downAt.y)/h)),true,true);
  }
- double play=engine.beat-c.at;if(play>=origin&&play<origin+c.len/rollZoom)rule(g,xp(play),y,1,b.getHeight(),white);
+ double play=engine.beat-c.at;if(play>=origin&&play<visibleEnd)rule(g,xp(play),y,1,b.getHeight(),white);
 }
 inline void Studio::pickBank(bool add){
  releaseKeys();
@@ -491,8 +531,12 @@ inline void Studio::drawFX(Graphics& g,Box b){
   if(!active.fx[liveIndex]->writable(i)){
    label(g,{x+j%cols*span,y+j/cols*44,span-18,34},nm+"  /  "+number(params[i].second,2),12,dim);continue;
   }
-  slider(g,{x+j%cols*span,y+j/cols*44,span-18,34},nm,params[i].second,0,1,"",[this,i,nm](float v){
-   auto& f=(masterSelected?song.inserts:tr()->inserts)[fxIndex];auto clone=create(f.name,f.state,engine.hz,false,catalog);clone->write(i,v);auto state=clone->state();
+  slider(g,{x+j%cols*span,y+j/cols*44,span-18,34},nm,nativePanel&&nativeLink.slot==fx.id?nativeLink.processor->read(i):params[i].second,0,1,"",[this,i,nm](float v){
+   auto& f=(masterSelected?song.inserts:tr()->inserts)[fxIndex];
+   if(nativePanel&&nativeLink.slot==f.id){
+    nativeLink.processor->write(i,v);syncNative(true);return;
+   }
+   auto clone=create(f.name,f.state,engine.hz,false,catalog);clone->write(i,v);auto state=clone->state();
    edit("Changed "+nm,[&](Song& s){(masterSelected?s.inserts:s.track(selected)->inserts)[fxIndex].state=state;});
   },violet,key);
  }

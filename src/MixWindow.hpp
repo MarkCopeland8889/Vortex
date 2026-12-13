@@ -35,7 +35,7 @@ public:
  void mouseWheelMove(const MouseEvent&,const MouseWheelDetails& w)override{scroll=std::max(0,scroll-roundToInt(w.deltaY*650));repaint();}
  bool keyPressed(const KeyPress& k)override{return app.keyPressed(k);}
  bool keyStateChanged(bool down)override{return app.keyStateChanged(down);}
- void focusLost(FocusChangeType)override{app.releaseKeys();}
+ void focusLost(FocusChangeType)override{if(!app.nativePanel)app.releaseKeys();}
 };
 struct MixerWindow final:DocumentWindow {
  explicit MixerWindow(Studio& owner):DocumentWindow("Vortex   /   Mixer",back,closeButton){

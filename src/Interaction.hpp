@@ -10,7 +10,40 @@ inline void Studio::magnet(Graphics& g,Box b,bool& state){
  for(int dx:{-8,4})rule(g,x+dx,y-3,4,1,state?violet:rail);
  bind(b,state?"Snap on / Click for free movement":"Snap off / Click to align edits to grid",[&state]{state=!state;});
 }
+// All snaps use the song time of the actual edge. A negative unit means one
+// measure of the active time signature. Zero means continuous motion.
+inline double Studio::alignTime(double v,double unit,double base,double limit)const{
+ limit=std::max(0.,limit);double target=base+std::clamp(v,0.,limit);
+ if(unit==0)return target-base;
+ auto section=song.atBeat(target);
+ double stride=unit<0?section.bar():unit;
+ double left=section.at+std::floor((target-section.at)/stride+1.e-9)*stride;
+ double right=left+stride;
+ auto next=std::upper_bound(song.sections.begin(),song.sections.end(),target,[](double at,const Section& q){return at<q.at;});
+ if(next!=song.sections.end())right=std::min(right,next->at);
+ double edge=left<base-1.e-8?base:left;
+ if(right<=base+limit+1.e-8&&right-target<=target-edge+1.e-8)edge=right;
+ return std::clamp(edge-base,0.,limit);
+}
+inline Note Studio::dragResult(Note n,const Region& c,Gesture kind,double beats,int semitones)const{
+ auto align=[&](double value,double max){return alignTime(value,rollSnap?rollGrid:0,c.at,max);};
+ double originalEnd=n.at+n.len;
+ if(kind==moveNotes){
+  n.at=align(n.at+beats,c.len-n.len);
+  n.pitch=std::clamp(n.pitch+semitones,0,127);
+ }else if(kind==trimLeft){
+  n.at=align(n.at+beats,originalEnd-std::min(.0001,n.len));n.len=originalEnd-n.at;
+ }else if(kind==trimRight||kind==drawNote){
+  auto unit=rollGrid<0?song.atBeat(c.at+n.at).bar():rollGrid;
+  auto end=align((kind==drawNote?n.at:originalEnd)+beats,c.len);
+  double least=std::min(c.len-n.at,rollSnap?unit:.001);
+  if(end<=n.at+1.e-7)end=std::min(c.len,n.at+least);
+  n.len=std::max(.000001,end-n.at);
+ }
+ return n;
+}
 inline String Studio::gridName(double value){
+ if(value<0)return "Bar";
  for(int i=1;i<=128;i*=2){
   if(std::abs(4./i-value)<1e-6)return "1/"+String(i);
   if(std::abs(8./(3*i)-value)<1e-6)return "1/"+String(i)+"T";
@@ -20,6 +53,7 @@ inline String Studio::gridName(double value){
 }
 inline void Studio::chooseGrid(double& value){
  PopupMenu pop;vector<double> list;
+ if(&value!=&quantGrid){pop.addItem(100,"Bar (follow meter)",true,value<0);pop.addSeparator();}
  for(int i=0;i<3;++i){
   PopupMenu m;
   for(int div=1;div<=128;div*=2){
@@ -29,7 +63,7 @@ inline void Studio::chooseGrid(double& value){
   if(!i){for(int j=1;j<=8;++j)pop.addItem(j,gridName(list[j-1]),true,value==list[j-1]);}
   else pop.addSubMenu(i==1?"Triplet":"Dotted",m);
  }
- int i=pop.show();if(i)value=list[i-1];
+ int i=pop.show();if(i==100)value=-1;else if(i)value=list[i-1];
 }
 inline void Studio::gainBar(Graphics& g,Box area,int id,RGB tint){
  auto* graph=engine.newest;
@@ -185,7 +219,7 @@ inline void Studio::changeOctave(int n){
  keyTop=std::min(127,(octave+1)*12+std::max(3,(bottom-72)/28));
 }
 inline void Studio::zoomRoll(int x,double factor){
- if(!region()||region()->audio||edgeX<=74||factor<=0)return;
+ if(drag||!region()||region()->audio||edgeX<=74||factor<=0)return;
  auto len=region()->len;
  auto fraction=std::clamp(double(x-74)/(edgeX-74),0.,1.);
  auto at=rollLeft+len/rollZoom*fraction;

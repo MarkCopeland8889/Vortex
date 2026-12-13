@@ -2,6 +2,7 @@
 namespace va {
 inline void Studio::timerCallback(){
  engine.collect();
+ if(nativePanel)attempt([&]{serviceNative();});
  if(drag&&(rangeDrag||marquee)&&moved&&(mouse.y<143||mouse.y>rowsBottom-14)){
   int prev=scrollY;
   scrollY=std::clamp(prev+(mouse.y<143?-10:10),0,std::max(0,rowTop((int)song.tracks.size())+prev-rowsBottom+28));
@@ -28,8 +29,8 @@ inline void Studio::timerCallback(){
   attempt([&]{SessionIO::write(doc.recovery(),song,doc.revision);savedRev=doc.revision;});
  }
 
- if(engine.running&&!home&&beatX(engine.beat)>=edgeX&&edgeX>split)leftBeat=song.startOf(song.atBeat(engine.beat).barAt(engine.beat));
- if(engine.running&&engine.loop&&engine.beat<leftBeat-.02)leftBeat=0;
+ if(!drag&&engine.running&&!home&&beatX(engine.beat)>=edgeX&&edgeX>split)leftBeat=song.startOf(song.atBeat(engine.beat).barAt(engine.beat));
+ if(!drag&&engine.running&&engine.loop&&engine.beat<leftBeat-.02)leftBeat=0;
  if(!home)repaint();
  if(detached&&detached->isVisible()){if(home)detached->setVisible(false);else detached->getContentComponent()->repaint();}
 }
@@ -74,28 +75,6 @@ inline void Studio::scans(){
  }
  scanner=make_unique<ScanQueue>(catalog,dir,paths);
 }
-inline void Studio::pluginWindow(){
- if(safeMode){enablePlugins();return;}
- const bool instr=dock==instrument;
- auto& chain=masterSelected?song.inserts:tr()->inserts;
- require(instr||(fxIndex>=0&&fxIndex<(int)chain.size()),"Select an effect first");
- auto id=instr?tr()->instrument:chain[fxIndex].name;
- auto state=instr?tr()->voiceState:chain[fxIndex].state;
- auto native=create(id,state,engine.hz,catalog.empty(),catalog);
- auto editor=unique_ptr<AudioProcessorEditor>(native->editor());
- require(!!editor,"This plug-in has no native editor");
- Viewport port;auto available=Desktop::getInstance().getDisplays().getPrimaryDisplay()->userArea.reduced(56);
- port.setViewedComponent(editor.get(),false);
- port.setSize(std::min(editor->getWidth()+14,available.getWidth()),std::min(editor->getHeight()+14,available.getHeight()));
- DialogWindow::showModalDialog(native->title()+"   /   Close to apply",&port,this,panel,true,true,false);
- port.setViewedComponent(nullptr,false);
- editor.reset();
- String result=native->state();
- edit("Applied plug-in settings",[&](Song& s){
-  if(instr)s.track(selected)->voiceState=result;
-  else (masterSelected?s.inserts:s.track(selected)->inserts)[fxIndex].state=result;
- });
-}
 inline void Studio::insertFX(){
  require(!safeMode,"Enable plug-ins in the project menu before adding effects");
  require(masterSelected||tr(),"Select a track");
@@ -122,7 +101,7 @@ inline void Studio::insertFX(){
 inline void Studio::fileMenu(){
  int i=menu({"Projects","New song     Ctrl+N","Open...     Ctrl+O","Save     Ctrl+S","Save as...     Ctrl+Shift+S","Rename song","-","Import audio or MIDI","Bounce or export...","-","Audio & MIDI","Reset workspace","About Vortex","Exit","-","Open a safe copy...",safeMode?"Enable plug-ins":"Suspend plug-ins"});
  switch(i){
- case 0:if(discard()){doc.dirty=false;engine.send({Action::stop});refreshFiles();home=true;}break;
+ case 0:if(discard()){closeNative(false);doc.dirty=false;engine.send({Action::stop});refreshFiles();home=true;}break;
  case 1:make(3);break;
  case 2:openFile();break;
  case 3:case 4:save(i==4);break;
@@ -137,8 +116,8 @@ inline void Studio::fileMenu(){
  case 16:if(safeMode)enablePlugins();
   else{
    require(!recordRequest,"Finish recording first");
-   auto suspended=make_unique<Renderer>(song,engine.hz.load(),catalog,false,true);
-   safeMode=true;engine.publish(std::move(suspended));say("Plug-ins suspended. Saved settings retained.");
+   syncNative(true);auto suspended=make_unique<Renderer>(song,engine.hz.load(),catalog,false,true);
+   safeMode=true;publish(std::move(suspended));say("Plug-ins suspended. Saved settings retained.");
   }break;
  }
 }
@@ -377,7 +356,9 @@ inline bool Studio::keyPressed(const KeyPress& k){
    else if(code=='E')bounceMenu();else if(code=='I')importFile();
    return;
   }
-  if(code==KeyPress::escapeKey){releaseKeys();typing=false;rangeDrag=marquee=false;trackSelection.clear();notes.clear();regions.clear();focused=0;drag=nullptr;engine.send({Action::panic});return;}
+  if(code==KeyPress::escapeKey){releaseKeys();typing=false;
+   if(drag){cancelDrag();engine.send({Action::panic});return;}
+   trackSelection.clear();notes.clear();regions.clear();focused=0;engine.send({Action::panic});return;}
   if(code==KeyPress::spaceKey){playStop();return;}
   if(code==KeyPress::homeKey){engine.go(0);leftBeat=0;return;}
   auto idx=typingKeys().indexOfChar((juce_wchar)code);
@@ -396,7 +377,7 @@ inline bool Studio::keyStateChanged(bool){
  return true;
 }
 inline void Studio::mouseWheelMove(const MouseEvent& e,const MouseWheelDetails& w){
- if(home)return;float delta=w.deltaY;
+ if(home||drag)return;float delta=w.deltaY;
  if(e.y>rowsBottom){
   if(dock==piano&&e.x<edgeX){
    if(e.x<74)keyTop=std::clamp(keyTop+roundToInt(delta*15),8,127);

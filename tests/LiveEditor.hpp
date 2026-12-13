@@ -1,0 +1,64 @@
+#pragma once
+#include "../src/Studio.hpp"
+namespace va {
+inline int checkLiveEditor(File dir){
+ dir.createDirectory();auto log=dir.getChildFile("live-editor.txt");log.replaceWithText("Vortex / Native editor and input routing, offscreen\n");
+ int checks=0;
+ try{
+  auto app=make_unique<Studio>(true);auto& ui=*app;
+  auto check=[&](bool pass,String name){require(pass,name+" / "+ui.message);++checks;log.appendText("PASS "+name+"\n");};
+  auto render=[&](int frames){
+   Buffer audio(2,frames);ui.engine.process(nullptr,0,audio.getArrayOfWritePointers(),2,frames);
+   ui.engine.collect();return audio.getMagnitude(0,frames);
+  };
+  auto playMidi=[&](int key,bool on){ui.engine.handleIncomingMidiMessage(nullptr,on?MidiMessage::noteOn(1,key,.85f):MidiMessage::noteOff(1,key));};
+  Song song;song.bpm=120;song.limit=false;
+  auto& t=song.add(external,"Live instrument");int id=t.id,slot=song.next++;String effect;
+  for(auto& [key,xml]:ui.catalog){
+   auto name=parseDesc(xml).name;
+   if(name=="Surge XT")t.instrument=key;
+   if(name=="Compressor Stereo")effect=key;
+  }
+  require(t.instrument.isNotEmpty()&&effect.isNotEmpty(),"Missing test plug-in");
+  t.inserts.push_back({effect,"",false,slot});
+  auto& c=song.region(t,0,4,"Loop");for(int i=0;i<8;++i)song.note(c,55+i%4,i*.5,.44);
+  ui.activate(song);render(block);ui.dock=Studio::instrument;ui.pluginWindow();
+  require(ui.nativePanel!=nullptr,"Open instrument editor / "+ui.message);
+  auto& host=static_cast<PluginFrame*>(ui.nativePanel.get())->host();
+  check(ui.nativePanel&&!ui.nativePanel->isCurrentlyModal()&&ui.nativeLink.processor==ui.engine.live->processorAt(id,0),"Nonmodal editor shares the monitored Surge XT processor");
+  host.toggleKeys();host.keyPressed(KeyPress('A',{},0));auto peak=render(16000);
+  check(peak>.0001f&&ui.engine.lit[60],"Computer keyboard produces stereo output with instrument editor open");
+  ui.release(60);render(512);
+  check(!ui.engine.lit[60],"Typing note-off");
+  playMidi(65,true);peak=render(12000);check(ui.engine.lit[65]&&peak>.0001f,"MIDI callback reaches instrument while editor is open");
+  ui.edit("Channel trim",[&](Song& edit){edit.track(id)->db=-8;});render(128);
+  check(ui.nativePanel&&ui.nativeLink.processor==ui.engine.live->processorAt(id,0)&&ui.engine.lit[65],"Live instance survives an unrelated edit with a held key");
+  playMidi(65,false);render(128);check(!ui.engine.lit[65],"MIDI note-off reaches the original processor");
+  ui.engine.send({Action::play});render(512);ui.record();host.keyPressed(KeyPress('D',{},0));render(9000);ui.release(64);render(400);ui.playStop();render(128);ui.timerCallback();render(256);
+  check(ui.nativePanel&&ui.region()&&ui.region()->notes.size()==1&&ui.region()->notes[0].pitch==64,"Record and commit played notes without closing the editor");
+  ui.closeNative();ui.dock=Studio::effects;ui.fxIndex=0;ui.pluginWindow();
+  auto effectInstance=ui.nativeLink.processor;
+  check(effectInstance&&effectInstance==ui.engine.live->processorAt(id,slot),"Effect editor shares the live LSP instance");
+  int gain=0;while(gain<effectInstance->count()&&!effectInstance->label(gain).equalsIgnoreCase("Input gain"))++gain;
+  require(gain<effectInstance->count(),"Missing LSP input gain");
+  ui.engine.go(0);ui.playStop();render(2048);auto before=render(10000);
+  effectInstance->write(gain,0);render(6000);auto muted=render(5300);
+  log.appendText("Input gain test, peaks "+number(before,7)+" and "+number(muted,7)+"\n");
+  check(before>.0001&&muted<before*.1f&&ui.engine.running,"Native parameter change affects sound before window close");
+  effectInstance->write(gain,.52f);render(4000);auto restored=render(9000);
+  check(restored>.0001&&ui.engine.running,"Audio remains running through editor changes");
+  ui.syncNative(true);auto session=dir.getChildFile("live.vtxsong");ui.doc.save(session);
+  auto saved=SessionIO::read(session);auto loaded=make_unique<Renderer>(saved,48000,ui.catalog,true);
+  auto copied=loaded->processorAt(id,slot);
+  check(!saved.tracks[0].inserts[0].state.isEmpty()&&std::abs(copied->read(gain)-.52f)<.005f&&copied!=effectInstance,"Save during native editing recalls gain on a separate offline instance");
+  ui.edit("Bypass live insert",[&](Song& edit){edit.track(id)->inserts[0].bypass=true;});render(512);
+  check(!ui.nativePanel&&ui.engine.running,"Bypass detaches editor safely without stopping transport");
+  ui.masterSelected=true;ui.edit("Master insert",[&](Song& edit){edit.inserts.push_back({effect,"",false,edit.next++});});
+  render(512);ui.pluginWindow();playMidi(68,true);render(8000);
+  check(ui.engine.lit[68]&&ui.nativePanel&&ui.nativeLink.track==0,"Master editor leaves selected MIDI instrument playable");
+  playMidi(68,false);ui.nativePanel->closeButtonPressed();ui.timerCallback();render(512);
+  check(!ui.nativePanel&&ui.engine.running&&!ui.engine.lit[68],"Closing the native window keeps transport running");
+  log.appendText(String(checks)+" live editor checks passed\n");return 0;
+ }catch(const std::exception& e){log.appendText("FAIL "+String(e.what())+"\n");return 1;}
+}
+}

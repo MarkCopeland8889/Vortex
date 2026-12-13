@@ -118,6 +118,26 @@ inline int verifyInterface(File dir){
   ui.dock=Studio::instrument;ui.gridSize=10;ui.inversions=false;redraw();
   auto pad=boxFor("Voicing /");mouse(pad.x-97,pad.y+36);pump();check(ui.chord==4&&ui.inversion==0,"Voicing starts on a four-note chord");
   mouse(pad.x+94,pad.y-36);pump();check(ui.inversion==9&&ui.chord>=12&&ui.held.empty(),"Ten-column voicing and release");
+  Song dragSong;dragSong.bpm=120;dragSong.setSection({1,120,3,4});
+  auto& dragTrack=dragSong.add(keys,"Drag test");auto& clip=dragSong.region(dragTrack,.125,12,"Offset region");
+  dragSong.note(clip,60,2.2,.75);dragSong.note(clip,65,2.282,.5);
+  ui.activate(dragSong);pump();ui.rollZoom=3;ui.rollLeft=1.5;ui.keyTop=66;ui.rollGrid=.5;ui.rollSnap=true;redraw();
+  auto noteX=[&](double rel){return 74+roundToInt((rel-ui.rollLeft)*(ui.edgeX-74)*ui.rollZoom/ui.region()->len);};
+  int noteY=ui.rowsBottom+72+14*(ui.keyTop-60)+6;
+  auto over=[&](int x,int y){ui.mouse={x,y};return ui.hoverCursor();};
+  check(over(noteX(2.2)+2,noteY)==MouseCursor::LeftRightResizeCursor&&over(noteX(2.95)-4,noteY)==MouseCursor::LeftRightResizeCursor,"Horizontal resize cursors on both real MIDI edges");
+  check(over(noteX(2.45),noteY)==MouseCursor::DraggingHandCursor&&over(220,ui.rowsBottom)==MouseCursor::UpDownResizeCursor,"Move and vertical panel resize cursors");
+  mouse(noteX(2.74),noteY,roundToInt(.29*(ui.edgeX-74)/4),-14);pump();
+  auto dragged=ui.region()->notes[0];check(dragged.at==2.375&&dragged.pitch==61&&dragged.len==.75&&ui.region()->notes[1].at==2.282,"Zoomed offset clip snaps the note start to the closest project line regardless of grab point");
+  noteY-=14;mouse(noteX(dragged.at+dragged.len)-3,noteY,100,0);pump();
+  check(ui.region()->notes[0].at==2.375&&ui.region()->notes[0].len==1.,"Right trim preserves onset and snaps end");
+  mouse(noteX(dragged.at)+2,noteY,135,0);pump();dragged=ui.region()->notes[0];
+  check(dragged.at==2.875&&dragged.len==.5,"Left trim keeps the end fixed");
+  ui.rollLeft=3.1;redraw();check(over(75,noteY)==MouseCursor::DraggingHandCursor,"Viewport clipping cannot create false resize handles");
+  ui.rollGrid=-1;ui.rollLeft=1.5;mouse(noteX(3.1),noteY,110,0);pump();dragged=ui.region()->notes.front();
+  check(dragged.at==3.875&&ui.noteSnap(5.8)==6.875&&ui.noteSnap(5.1)==3.875,"Bar snapping follows the 4/4 to 3/4 change");
+  ui.rollSnap=false;mouse(noteX(dragged.at+.2),noteY,31,0);pump();
+  check(std::abs(ui.region()->notes.front().at-dragged.at-31.*4/(ui.edgeX-74))<1.e-8,"Free drag remains unsnapped at nonzero zoom and scroll");
   log.appendText(String(total)+" interface checks passed\n");return 0;
  }catch(const std::exception& e){log.appendText("FAIL "+String(e.what())+"\n");return 1;}
 }

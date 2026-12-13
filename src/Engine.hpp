@@ -8,14 +8,29 @@ inline unique_ptr<Processor> create(const String& name,const String& state,doubl
  auto it=trusted.find(name);require(it!=trusted.end(),"Select the missing VST3 in Plug-ins before rendering");
  return make_unique<Native>(it->second,rate,state,offline);
 }
+// A nonmodal editor pins only its exact live instance. Each render still owns its own audio graph.
+struct EditorLink {
+ int track=0,slot=0;
+ String pluginId,stored,baseline;
+ shared_ptr<Processor> processor;
+ String* storedState(Song& s)const{
+  auto* t=track?s.track(track):nullptr;
+  if(track&&!t)return nullptr;
+  if(!slot)return t&&t->sound==external&&t->instrument==pluginId?&t->voiceState:nullptr;
+  for(auto& f:t?t->inserts:s.inserts)if(f.id==slot&&f.name==pluginId&&!f.bypass)return &f.state;
+  return nullptr;
+ }
+};
 struct Chain {
- vector<unique_ptr<Processor>> fx;
+ vector<shared_ptr<Processor>> fx;
  int latency=0;
  vector<vector<std::pair<String,float>>> controls;
- void prepare(const vector<Fx>& chain,double rate,bool offline,const Catalog& trusted){
+ void prepare(const vector<Fx>& chain,double rate,bool offline,const Catalog& trusted,const EditorLink* link=nullptr){
   for(auto& f:chain){
    if(f.bypass)continue;
-   fx.push_back(create(f.name,f.state,rate,offline,trusted));latency+=fx.back()->latency();
+   if(link&&link->slot==f.id)fx.push_back(link->processor);
+   else fx.push_back(create(f.name,f.state,rate,offline,trusted));
+   latency+=fx.back()->latency();
    auto& params=controls.emplace_back();
    for(int i=0;i<fx.back()->count();++i)params.emplace_back(fx.back()->label(i),fx.back()->read(i));
   }
@@ -110,12 +125,15 @@ struct Strip {
  std::atomic<float> peak{0},reduction{0},db,pan;
  explicit Strip(const Track& track):t(track),db(t.db),pan(t.pan){midi.ensureSize(65536);}
  void reset(){synth.voices={};before.clear();after.clear();if(duck)duck->reset();}
- void prepare(const Song& s,double rate,bool offline,const Catalog& trusted,bool suspended,Strip* previous){
+ void prepare(const Song& s,double rate,bool offline,const Catalog& trusted,bool suspended,Strip* previous,const EditorLink* link){
   synth.bpm=s.bpm;parent=s.index(t.parent);sendIdx=s.index(t.sendBus);keyIndex=s.index(t.side);
   for(auto id=t.parent;id;id=s.tracks[s.index(id)].parent)++depth;
-  if(!suspended&&t.sound==external)instrument=create(t.instrument,t.voiceState,rate,offline,trusted);
+  if(!suspended&&t.sound==external){
+   if(link&&link->track==t.id&&!link->slot)instrument=link->processor;
+   else instrument=create(t.instrument,t.voiceState,rate,offline,trusted);
+  }
 
-  if(!suspended)fx.prepare(t.inserts,rate,offline,trusted);
+  if(!suspended)fx.prepare(t.inserts,rate,offline,trusted,link);
   if(instrument)fx.latency+=instrument->latency();
   require(t.sound!=group||fx.latency==0,"Choose a zero-latency processor for this group");
   if(t.side){
@@ -198,13 +216,17 @@ struct Renderer {
  granite::Engine limiter;
  ClockInfo clock;Chain master; MidiBuffer scratch;
  std::atomic<float> volume,peakL{0},peakR{0},reduction{0};
- Renderer(const Song& s,double hz,const Catalog& catalog={},bool offline=false,bool suspended=false,Renderer* previous=nullptr):song(s),rate(hz),volume(s.master){
+ Renderer(const Song& s,double hz,const Catalog& catalog={},bool offline=false,bool suspended=false,Renderer* previous=nullptr,const EditorLink* link=nullptr):song(s),rate(hz),volume(s.master){
   song.validate();require(finite(hz,8000,384000),"Invalid sample rate");
+  if(link){
+   auto* saved=link->storedState(song);
+   if(offline||suspended||!previous||previous->rate!=rate||previous->song.uid!=song.uid||!saved||*saved!=link->stored)link=nullptr;
+  }
   bool anySolo=std::any_of(s.tracks.begin(),s.tracks.end(),[](auto& t){return t.solo;});
   int maxInsert=0,maxDuck=0;
   for(auto& t:song.tracks){
    auto r=make_unique<Strip>(t);auto* prev=previous&&!offline&&previous->rate==rate&&previous->song.uid==song.uid?previous->strip(t.id):nullptr;
-   r->prepare(song,rate,offline,catalog,suspended,prev);
+   r->prepare(song,rate,offline,catalog,suspended,prev,link);
    r->mod.prepare(t.lanes,t.db,t.pan,&t,t.inserts,r->fx,r->instrument.get());
    r->level=t.lanes.find("volume");r->balance=t.lanes.find("pan");
    maxInsert=std::max(maxInsert,r->fx.latency);if(r->duck)maxDuck=std::max(maxDuck,(int)r->duck->latency());
@@ -221,7 +243,7 @@ struct Renderer {
   }
   limiter.p[granite::kCeiling]=song.ceiling;limiter.p[granite::kGain]=song.drive;
   limiter.p[granite::kTruePeakLimit]=1;limiter.setSampleRate((float)rate);
-  if(!suspended)master.prepare(song.inserts,rate,offline,catalog);
+  if(!suspended)master.prepare(song.inserts,rate,offline,catalog,link);
   mod.prepare(song.lanes,song.master,song.masterPan,nullptr,song.inserts,master);
   for(bool isDrive:{true,false}){
    auto& v=limiter.p[isDrive?granite::kGain:granite::kCeiling];
@@ -234,6 +256,17 @@ struct Renderer {
   scratch.ensureSize(16384);
  }
  Strip* strip(int id){int i=song.index(id);return i<0?nullptr:strips[i].get();}
+ shared_ptr<Processor> processorAt(int trackId,int slotId){
+  auto* r=strip(trackId);if(trackId&&!r)return {};
+  if(!slotId)return r?r->instrument:nullptr;
+  auto& plugins=r?r->fx.fx:master.fx;
+  int j=0;
+  for(auto& f:r?r->t.inserts:song.inserts)if(!f.bypass){
+   if(f.id==slotId&&j<(int)plugins.size())return plugins[j];
+   ++j;
+  }
+  return {};
+ }
  // No allocation or reclamation at the callback boundary. Only migrate matching voices.
  void carryVoices(const Renderer& old,Frame at){
   for(auto& strip:strips){
