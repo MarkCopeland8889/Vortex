@@ -137,8 +137,64 @@ inline void Studio::chooseSound(){
  }
  edit("Changed sound",[&](Song& s){auto* t=s.track(selected);t->sample.reset();if(code>=100)t->loadPatch(patches[code-100]);else t->preset(code-1);});
 }
+inline void Studio::drawPads(Graphics& g,Box b){
+ int y=b.getY()+8,h=b.getHeight()-16,side=std::clamp(edgeX/3,254,410),left=side+32;
+ auto col=RGB(palette[tr()->colour]);
+ for(int slot=0;slot<16;++slot){
+  int x=14+(slot%4)*side/4,ty=y+(3-slot/4)*h/4;
+  Box r{x,ty,side/4-5,h/4-5};bool active=engine.lit[36+slot];
+  box(g,r,active?col:slot==padIndex?col.withAlpha(.27f):r.contains(mouse)?edge:rail,6);
+  if(slot==padIndex)stroke(g,r,col,6);
+  auto text=tr()->pads[slot]?tr()->padNames[slot]:padLabels[slot];
+  center(g,r.reduced(4,0),text,12.5,active?back:white,true);
+  if(tr()->pads[slot])dot(g,r.getRight()-6,r.getY()+6,3,mint);
+  bind(r,noteName(36+slot)+"   /   Trigger pad or right-click to load a sample",[this,slot]{
+   padIndex=slot;auto id=selected;
+   if(right){
+    int i=menu({"Assign audio file...","Use built-in drum","Clear steps for pad"});
+    if(i<0)return;
+    shared_ptr<Audio> asset;String name;
+    if(!i){FileChooser fc("Assign sample",dataRoot(),"*.wav;*.aif;*.aiff;*.flac;*.mp3");if(!fc.browseForFileToOpen())return;asset=readSound(fc.getResult());name=fc.getResult().getFileNameWithoutExtension().substring(0,60);}
+    edit("Updated pad",[&](Song& s){auto& t=*s.track(id);if(i==2){if(auto* c=t.clip(focused))std::erase_if(c->notes,[&](auto& n){return n.pitch==36+slot;});}else{t.pads[slot]=asset;t.padNames[slot]=name;}});return;
+   }
+   engine.note(id,36+slot,.9f);drag=[this,slot,id](int,int,bool end){if(end)engine.note(id,36+slot,0);};
+  });
+ }
+ label(g,{left,y,edgeX-left-244,28},tr()->pads[padIndex]?tr()->padNames[padIndex]:padLabels[padIndex],17,col,true);
+ button(g,{edgeX-217,y,90,27},"Sound",[this]{chooseSound();});
+ button(g,{edgeX-117,y,101,27},"New pattern",[this]{blankRegion(engine.beat);patternPage=0;dock=instrument;});
+ int w=edgeX-left-16;auto* c=region();
+ double at=c?c->at:snap(engine.beat),measure=song.atBeat(at).bar();
+ int pages=c?std::max(1,(int)std::ceil(c->len/measure)):1;
+ patternPage=std::clamp(patternPage,0,pages-1);
+ double section=patternPage*measure,duration=c?std::min(measure,c->len-section):measure;
+ double step=duration/16.;
+ int cy=y+std::max(40,h/3),cellH=std::min(62,h/3);
+ for(int i=0;i<16;++i){
+  int n=36+padIndex;double time=section+i*step;
+  bool hit=c&&std::any_of(c->notes.begin(),c->notes.end(),[&](auto& q){return q.pitch==n&&std::abs(q.at-time)<.00001;});
+  Box stepBox{left+i*w/16,cy,w/16-4,cellH};
+  box(g,stepBox,hit?col:stepBox.contains(mouse)?edge:(i/4)%2?rail:deck,4);
+  center(g,stepBox,String(i+1),13,hit?back:quiet,true);
+  if(engine.running&&engine.beat>=at+time&&engine.beat<at+time+step)rule(g,stepBox.getX(),cy-5,stepBox.getWidth(),3,mint);
+  bind(stepBox,"Toggle step   /   Shift for accent",[=,this]{
+   int cid=focused;edit("Drum step",[&](Song& s){
+    auto* track=s.track(selected);auto* dst=track->clip(cid);
+    if(!dst){dst=&s.region(*track,at,measure,"Beat");cid=dst->id;s.loopB=std::max(s.loopB,dst->end());}
+    if(hit)std::erase_if(dst->notes,[&](Note q){return q.pitch==n&&std::abs(q.at-time)<.00001;});
+    else s.note(*dst,n,time,step*.78,shift?1.f:.76f);
+   });
+   if(cid!=focused)select(selected,cid);
+   if(!hit){engine.note(selected,n,.8f);engine.note(selected,n,0);}
+  });
+ }
+ int row=y+h-32;
+ if(pages>1){button(g,{left,row,112,27},"Bar "+String(patternPage+1)+" / "+String(pages),[this,pages]{patternPage=(patternPage+1)%pages;});left+=125;}
+ label(g,{left,row,edgeX-left-13,27},"Click a step to toggle   /   Right-click a pad to load a sample",13,quiet);
+}
 inline void Studio::drawSynth(Graphics& g,Box b){
  if(!tr()||!tr()->midi()){center(g,b,"Select an instrument, or choose Add track",16,quiet);return;}
+ if(tr()->sound==kit){drawPads(g,b);return;}
  auto& t=*tr();auto color=RGB(palette[t.colour]);int y=b.getY()+11;
  int w=std::min(205,(edgeX-64)/5);int kh=std::clamp(b.getHeight()/3,50,100);int ky=b.getBottom()-kh-10;
  button(g,{17,y,w,29},t.sound==external?parseDesc(catalog.at(t.instrument)).name:t.patchName.isEmpty()?sounds[t.sound]:t.patchName,[this]{chooseSound();},true,color);

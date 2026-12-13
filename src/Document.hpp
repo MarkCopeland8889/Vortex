@@ -56,11 +56,19 @@ struct SessionIO {
    }
    FIELD(z,t,tone);FIELD(z,t,attack);FIELD(z,t,release);FIELD(z,t,detune);FIELD(z,t,blend);FIELD(z,t,sub);
    FIELD(z,t,root);FIELD(z,t,instrument);FIELD(z,t,voiceState);audio(z,t.sample);chain(z,t.inserts);
+   if(loading){
+    for(auto* slot:z.getChildIterator())if(slot->hasTagName("pad")){
+     int i=slot->getIntAttribute("index",-1);require(i>=0&&i<16&&!t.pads[i],"Invalid drum pad");
+     attr(*slot,"label",t.padNames[i]);audio(*slot,t.pads[i]);
+    }
+   }else for(int i=0;i<16;++i)if(t.pads[i]){
+    auto* slot=z.createNewChildElement("pad");slot->setAttribute("index",i);attr(*slot,"label",t.padNames[i]);audio(*slot,t.pads[i]);
+   }
    seq(z,"point",t.curve,[&](XmlElement& p,Point& v){FIELD(p,v,at);FIELD(p,v,db);});
    seq(z,"region",t.clips,[&](XmlElement& y,Region& c){
     FIELD(y,c,id);FIELD(y,c,name);FIELD(y,c,at);FIELD(y,c,len);FIELD(y,c,offset);FIELD(y,c,reverse);
     FIELD(y,c,gain);FIELD(y,c,fadeIn);FIELD(y,c,fadeOut);audio(y,c.audio);
-    seq(y,"note",c.notes,[&](XmlElement& w,Note& n){FIELD(w,n,id);FIELD(w,n,pitch);FIELD(w,n,at);FIELD(w,n,len);FIELD(w,n,vel);});
+    seq(y,"note",c.notes,[&](XmlElement& w,Note& n){FIELD(w,n,id);FIELD(w,n,pitch);FIELD(w,n,at);FIELD(w,n,len);FIELD(w,n,vel);if(!loading||w.hasAttribute("tie")){FIELD(w,n,tie);}});
    });
   });
 #undef FIELD

@@ -178,6 +178,27 @@ struct Checks {
    t->send({Action::stop});t->process(nullptr,0,nullptr,0,64);
    reject([&]{s.setSection({3,0,4,4});},"Reject zero tempo in timeline");
   }
+  {
+   Song kitSession;auto& t=kitSession.add(kit);auto& c=kitSession.region(t,0,4,"Kit");
+   for(int i=0;i<16;++i)kitSession.note(c,36+i,.25*i,.19f);
+   auto r=make_unique<Renderer>(kitSession,48000);
+   auto path=dir.getChildFile("kit.wav");bounce(*r,path,4,0);
+   auto drums=readSound(path);
+   bool present=true;for(int i=0;i<16;++i)present&=drums->b.getMagnitude(i*7500,7500)>.001f;
+   ok(present,"All 16 pads have output in the step render");
+   t.pads[0]=drums;t.padNames[0]="Custom";auto snapshot=dir.getChildFile("kit.vtxsong");
+   SessionIO::write(snapshot,kitSession);auto recovered=SessionIO::read(snapshot);
+   ok(recovered.tracks[0].pads[0]&&recovered.tracks[0].pads[0]->b.getNumSamples()==kitSession.frame(4,48000)&&std::abs(recovered.tracks[0].pads[0]->seconds()-2.5)<.000001,"Custom pad media and duration survive project reopen");
+  }
+  {
+   Song s;auto& t=s.add(pad);auto& c=s.region(t,0,4,"Split chord");s.note(c,69,0,3);
+   auto old=make_unique<Renderer>(s,48000);s.split(t,c.id,1.);auto split=make_unique<Renderer>(s,48000);
+   float difference=0;for(int i=0;i<440;++i){old->render(i*256,256,true);split->render(i*256,256,true);
+    for(int j=0;j<256;++j)difference=std::max(difference,std::abs(old->mix.getSample(0,j)-split->mix.getSample(0,j)));}
+   ok(difference==0,"MIDI split preserves held attack and release");
+   t.clips.back().at+=1;auto separated=make_unique<Renderer>(s,48000);
+   ok(separated->strips[0]->events.size()==4,"Separated split notes regain independent attacks");
+  }
   auto rendered=dir.getChildFile("Violet Hours.wav");
   auto render=make_unique<Renderer>(restored,48000,Catalog{},true);int lag=render->lag;
   bounce(*render,rendered,restored.length());auto decoded=readSound(rendered);

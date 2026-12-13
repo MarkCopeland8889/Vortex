@@ -56,7 +56,7 @@ inline void saveAudio(const Audio& a,File dest){
  {auto w=soundWriter(tmp.getFile(),a.rate,32);require(w->writeFromAudioSampleBuffer(a.b,0,a.b.getNumSamples()),"Audio write failed");}
  require(tmp.overwriteTargetFileWithTemporary(),"Unable to commit audio");
 }
-struct Note {int pitch=60; double at=0,len=.5;float vel=.8f;Id id=0;};
+struct Note {int pitch=60; double at=0,len=.5;float vel=.8f;Id id=0,tie=0;};
 struct Point {double at;float db;};
 struct Region {
  Id id=0; String name; double at=0,len=4;
@@ -101,6 +101,7 @@ inline constexpr Patch patches[]{
  {"Arcade",lead,4,5,12,.3f,.035f,.15f,0,.78f,.13f,.03f,0,.002f,.12f,.71f,.08f},
  {"Velour",lead,2,5,7,.19f,.12f,.11f,.003f,.42f,.31f,.25f,.09f,.05f,.21f,.69f,.32f}
 };
+inline const StringArray padLabels{"Kick","Rim","Snare","Clap","Snare 2","Low tom","Closed hat","Mid tom","Pedal","High tom","Open hat","Conga","Clave","Crash","Shaker","Ride"};
 struct Track {
  Id id=0;String name;int colour=0,sound=keys,parent=0;
  float db=-5,pan=0,tone=.65f,attack=.008f,release=.32f,detune=.09f,blend=.25f,sub=.15f;
@@ -111,6 +112,8 @@ struct Track {
  String patchName;
  int side=0;float keyGain=17,relMs=120;
  shared_ptr<Audio> sample;int root=60;
+ std::array<shared_ptr<Audio>,16> pads{};
+ std::array<String,16> padNames{};
  vector<Region> clips; vector<Fx> inserts;vector<Point> curve;
  String instrument,voiceState;
  bool midi()const{return sound!=wave&&sound!=group;}
@@ -209,7 +212,7 @@ struct Song {
   c->notes.clear();auto old=b.notes;b.notes.clear();
   for(auto n:old){
    if(n.at<cut){auto left=n;left.len=std::min(left.len,cut-n.at);if(left.len>.00001)c->notes.push_back(left);}
-   if(n.at+n.len>cut){if(n.at<cut)n.len-=cut-n.at;n.at=std::max(0.,n.at-cut);if(n.len>.00001)b.notes.push_back(n);}
+   if(n.at+n.len>cut){if(n.at<cut){n.tie=n.id;n.len-=cut-n.at;}n.at=std::max(0.,n.at-cut);if(n.len>.00001)b.notes.push_back(n);}
   }
   ids(b);t.clips.push_back(b);
  }

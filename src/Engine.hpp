@@ -48,11 +48,24 @@ struct Strip {
    duck=make_unique<granite::Engine>();duck->p[granite::kSidechain]=1;duck->p[granite::kCeiling]=0;
    duck->p[granite::kRelease]=t.relMs;duck->p[granite::kLookahead]=2;duck->setSampleRate((float)rate);
   }
+  struct Onset {Frame start,until; Note note;};
+  vector<Onset> starts;
   for(auto& clip:t.clips)for(auto n:clip.notes){
-   auto frame=s.frame(clip.at+n.at,rate);
-   auto until=std::max(frame+1,s.frame(clip.at+n.at+n.len,rate));
-   events.push_back({frame,n.pitch,n.vel,n.id,until});
-   events.push_back({until,n.pitch,0,n.id});
+   auto at=s.frame(clip.at+n.at,rate);starts.push_back({at,std::max(at+1,s.frame(clip.at+n.at+n.len,rate)),n});
+  }
+  std::sort(starts.begin(),starts.end(),[](auto& a,auto& b){return a.start<b.start;});
+  std::unordered_map<Id,size_t> links;
+  for(auto& onset:starts){
+   auto n=onset.note;auto tied=links.find(n.tie);
+   if(n.tie&&tied!=links.end()){
+    auto i=tied->second;
+    if(events[i].key==n.pitch&&events[i].until==onset.start){
+     events[i].until=events[i+1].time=onset.until;links[n.id]=i;continue;
+    }
+   }
+   links[n.id]=events.size();
+   events.push_back({onset.start,n.pitch,n.vel,n.id,onset.until});
+   events.push_back({onset.until,n.pitch,0,n.id});
   }
   std::sort(events.begin(),events.end(),[](auto a,auto b){return a.time<b.time||(a.time==b.time&&a.vel<b.vel);});
  }

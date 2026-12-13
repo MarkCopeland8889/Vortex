@@ -56,6 +56,14 @@ inline int verifyInterface(File dir){
    for(int j=0;j<6;++j){ui.dock=(Studio::Dock)j;redraw();}
    check(!ui.hits.empty()&&ui.edgeX>ui.split,"Render six panel states at width "+String(size.first));
   }
+  ui.doc.dirty=false;ui.make(2);ui.setSize(1366,768);ui.showFiles=false;redraw();
+  auto boxFor=[&](String tip){for(auto& h:ui.hits)if(h.tip.startsWith(tip))return h.area.getCentre();throw std::runtime_error("Missing control "+tip.toStdString());};
+  auto point=boxFor("Toggle step");mouse(point.x,point.y);pump(128);
+  check(ui.region()&&ui.region()->notes.size()==1&&ui.region()->notes.front().pitch==36,"First drum step creates an editable MIDI pattern");
+  mouse(point.x,point.y);pump();check(ui.region()->notes.empty(),"Step toggles off without removing the clip");
+  auto second=boxFor("C#2");mouse(second.x,second.y);pump();check(ui.padIndex==1,"Select a different drum pad");
+  FloatingConsole detached(ui);detached.setSize(1200,430);auto snapshot=detached.createComponentSnapshot(detached.getLocalBounds());
+  check(snapshot.getWidth()==1200&&!ui.hits.empty(),"Detached mixer paints independently of arrangement hit tests");
   log.appendText(String(total)+" interface checks passed\n");return 0;
  }catch(const std::exception& e){log.appendText("FAIL "+String(e.what())+"\n");return 1;}
 }

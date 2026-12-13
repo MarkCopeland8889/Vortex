@@ -76,7 +76,11 @@ inline void Studio::pluginWindow(){
  auto native=create(id,state,engine.hz,catalog.empty(),catalog);
  auto editor=unique_ptr<AudioProcessorEditor>(native->editor());
  require(!!editor,"This plug-in has no native editor");
- DialogWindow::showModalDialog(native->title()+"   /   Close to apply",editor.get(),this,panel,true,true,false);
+ Viewport port;auto available=Desktop::getInstance().getDisplays().getPrimaryDisplay()->userArea.reduced(56);
+ port.setViewedComponent(editor.get(),false);
+ port.setSize(std::min(editor->getWidth()+14,available.getWidth()),std::min(editor->getHeight()+14,available.getHeight()));
+ DialogWindow::showModalDialog(native->title()+"   /   Close to apply",&port,this,panel,true,true,false);
+ port.setViewedComponent(nullptr,false);
  editor.reset();
  String result=native->state();
  edit("Applied plug-in settings",[&](Song& s){
@@ -280,7 +284,7 @@ inline void Studio::clipMenu(){
 inline void Studio::press(int key){
  if(!tr()||!tr()->midi()||key<0||key>127||held.count(key))return;
  liveDest=selected;
- auto pitches=chord==1?vector<int>{key}:harmony(key,song.key,song.minor,chord,inversion);
+ auto pitches=chord==1||tr()->sound==kit?vector<int>{key}:harmony(key,song.key,song.minor,chord,inversion);
  for(int n:pitches){
   bool duplicate=false;for(auto& [k,old]:held)duplicate|=std::find(old.begin(),old.end(),n)!=old.end();
   if(!duplicate){
@@ -332,7 +336,7 @@ inline bool Studio::keyPressed(const KeyPress& k){
   if(code==KeyPress::spaceKey){playStop();return;}
   if(code==KeyPress::homeKey){engine.go(0);leftBeat=0;return;}
   auto idx=typingKeys().indexOfChar((juce_wchar)code);
-  if(typing&&idx>=0){press((octave+1)*12+idx);return;}
+  if(typing&&idx>=0){press((tr()&&tr()->sound==kit?36:(octave+1)*12)+idx);return;}
   if(code=='K'){releaseKeys();typing=!typing;if(typing)dock=instrument;}
   if(code=='R')record();if(code=='X'){if(sh)popMixer();else dock=dock==mixer?hidden:mixer;}
   if(code=='S')splitClip();if(code=='Q'&&region()&&!region()->audio)edit("Quantized",[&](Song& s){auto& c=*s.track(selected)->clip(focused);for(auto& n:c.notes)if(notes.empty()||notes.count(n.id)){n.at=std::min(snap(n.at),c.len-.0001);n.len=std::min(n.len,c.len-n.at);}});
@@ -342,7 +346,7 @@ inline bool Studio::keyPressed(const KeyPress& k){
 }
 inline bool Studio::keyStateChanged(bool){
  if(!typing)return false;auto map=typingKeys();
- for(int i=0;i<map.length();++i)if(!KeyPress::isKeyCurrentlyDown(map[i]))release((octave+1)*12+i);
+ for(int i=0;i<map.length();++i)if(!KeyPress::isKeyCurrentlyDown(map[i]))release((tr()&&tr()->sound==kit?36:(octave+1)*12)+i);
  return true;
 }
 inline void Studio::mouseWheelMove(const MouseEvent& e,const MouseWheelDetails& w){

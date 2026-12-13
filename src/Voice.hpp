@@ -7,16 +7,20 @@ struct Voice {
  double phase=0,phase2=0,sub=0,pos=0,step=0,drift=0,sampleSpeed=0;
  float level=0,value=0,filter=0,prev=0,releaseStep=0;
  float integrator1=0,integrator2=0;double cyclesPerSec=.5;
- int age=0;uint32 seed=0;bool alive=false;
+ int age=0;uint32 seed=0;bool alive=false;int drum=-1;
  void start(const Track& t,const Event& e,double rate){
   *this={};offset=e.time;key=e.key;uid=e.uid;alive=true;kind=t.sound;value=e.vel;
-  if(kind==kit)kind=key<=36?kick:(key==38||key==40||key==37)?snare:hats;
+  if(kind==kit){
+   drum=std::clamp(key-36,0,15);
+   kind=t.pads[drum]?sampler:drum==0?kick:(drum==2||drum==4)?snare:hats;
+  }
   seed=1+(uint32)key*331;step=std::min(.46,MidiMessage::getMidiNoteInHertz(key)/rate);
   drift=std::min(.47,step*std::pow(2.,(t.detune+t.interval)/12.));
-  if(t.sample)sampleSpeed=t.sample->rate/rate*std::pow(2.,(key-t.root)/12.);
+  if(drum>=0&&t.pads[drum])sampleSpeed=t.pads[drum]->rate/rate;
+  else if(t.sample)sampleSpeed=t.sample->rate/rate*std::pow(2.,(key-t.root)/12.);
  }
  void off(float amount,double rate){
-  if(kind>=kick&&kind<=hats)return;
+  if(drum>=0||kind>=kick&&kind<=hats)return;
   releaseStep=std::max(.0000001f,float(level/std::max(2.,amount*rate)));
  }
  static float saw(double x,double dt){
@@ -39,8 +43,21 @@ struct Voice {
   seed=seed*1664525u+1013904223u;
   float noise=(float)(int32)seed/2147483648.f;
   if(kind>=kick&&kind<=hats){
-   if(sec>.75){alive=false;return 0;}
+   if(sec>(drum==13||drum==15?2.:.85)){alive=false;return 0;}
    auto high=noise-prev;prev=noise;
+   if(drum>0&&drum!=2&&drum!=6){
+    auto dec=[&](double f){return float(std::exp(-sec*f));};
+    auto sin=[&](double f){return float(std::sin(tau*sec*f));};
+    if(drum==1||drum==12)return value*(.42f*sin(drum==1?845:1430)+.21f*sin(drum==1?1460:1900)+.14f*noise)*dec(drum==1?100:64);
+    if(drum==3){double local=sec<.041?std::fmod(sec,.0135):sec-.04;return value*(.27f*high+.13f*noise)*float(std::exp(-(sec<.041?142:19)*local));}
+    if(drum==4)return value*(.36f*noise+.32f*sin(219)) *dec(13);
+    if(drum==5||drum==7||drum==9||drum==11){
+     double f=drum==11?259:drum==5?88:drum==7?123:178;
+     return value*(.57f*float(std::sin(tau*(sec*f+.62*(1-std::exp(-sec*54)))))+.1f*sin(f*1.55))*dec(drum==11?13:9)+.05f*noise*dec(90);
+    }
+    if(drum==8||drum==10||drum==14)return value*.18f*high*dec(drum==8?57:drum==10?10:24);
+    return value*(.13f*high+.07f*sin(3477)*sin(5432)+.05f*sin(2240))*dec(drum==13?3:6);
+   }
    if(kind==kick)return value*float(.83*std::sin(tau*((42+16*t.tone)*sec+2.12*(1-std::exp(-sec*52))))*std::exp(-sec*10)+.08*noise*std::exp(-sec*800));
    if(kind==snare)return value*float((.29*std::sin(tau*(145+50*t.tone)*sec)+.46*noise)*std::exp(-sec*17));
    return value*.23f*high*float(std::exp(-sec*38));
@@ -49,8 +66,9 @@ struct Voice {
   else if(sec>t.attack)level=t.sustain+(1-t.sustain)*float(std::exp(-4*(sec-t.attack)/std::max(.001f,t.decay)));
   else level=std::min(1.f,level+float(1/std::max(5.,rate*t.attack)));
   if(kind==sampler){
-   if(!t.sample||pos>=t.sample->b.getNumSamples()-1){alive=false;return 0;}
-   auto* a=t.sample->b.getReadPointer(0);int i=(int)pos;float x=a[i]+float(pos-i)*(a[i+1]-a[i]);pos+=sampleSpeed;return x*level*value*.65f;
+   const auto& source=drum>=0?t.pads[drum]:t.sample;
+   if(!source||pos>=source->b.getNumSamples()-1){alive=false;return 0;}
+   auto* a=source->b.getReadPointer(0);int i=(int)pos;float x=a[i]+float(pos-i)*(a[i+1]-a[i]);pos+=sampleSpeed;return x*level*value*.65f;
   }
   double a=phase,b=phase2;
   phase+=step;phase-=int(phase);phase2+=drift;phase2-=int(phase2);sub+=step*.5;sub-=int(sub);
@@ -81,6 +99,7 @@ struct Synth {
  std::array<Voice,32> voices{};double bpm=120;
  void event(const Track& t,Event e,double rate){
   if(e.vel<=0){for(auto& v:voices)if(v.alive&&v.uid==e.uid&&v.key==e.key)v.off(t.release,rate);return;}
+  if(t.sound==kit&&(e.key==42||e.key==44))for(auto& v:voices)if(v.alive&&v.key==46)v.alive=false;
   auto* dst=&voices[0];for(auto& v:voices){if(!v.alive){dst=&v;break;}if(v.age>dst->age)dst=&v;}
   dst->start(t,e,rate);dst->cyclesPerSec=bpm/240.;
  }

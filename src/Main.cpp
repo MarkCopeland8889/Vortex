@@ -48,7 +48,9 @@ public:
      require(tmp.overwriteTargetFileWithTemporary(),"Icon write failed");
     }
     capture("Start");app->make(0);capture("Arrange");app->dock=Studio::instrument;capture("Synth");app->dock=Studio::mixer;capture("Mixer");
-    app->setSize(1024,650);app->showFiles=true;app->dock=Studio::instrument;capture("Small");app->dock=Studio::effects;app->masterSelected=true;capture("Master");quit();return;
+    app->setSize(1024,650);app->showFiles=true;app->dock=Studio::instrument;capture("Small");app->dock=Studio::effects;app->masterSelected=true;capture("Master");
+    app->showFiles=false;app->setSize(1366,768);app->make(2);capture("Pads");
+    app->make(0);app->dock=Studio::instrument;app->synthPage=2;capture("Filter");quit();return;
    }
    if(a.size()&&!a[0].endsWithIgnoreCase(".vtxsong")){setApplicationReturnValue(2);quit();return;}
    window=make_unique<MainWindow>();
