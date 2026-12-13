@@ -361,10 +361,10 @@ inline void Studio::drawAudio(Graphics& g,Box b){
   label(g,{16,y,edgeX-32,38},"Select a microphone in Audio & MIDI, or record a mixer channel. Monitoring is off.",15,quiet);return;
  }
  button(g,{16,y,98,29},"Reverse",[this]{edit("Reversed clip",[&](Song& s){auto* c=s.track(selected)->clip(focused);c->reverse=!c->reverse;});},c->reverse);
- button(g,{126,y,105,29},"Normalize",[this]{edit("Normalized clip",[&](Song& s){auto* c=s.track(selected)->clip(focused);auto& a=*c->audio;int k=(int)(c->offset*a.rate);auto peak=a.b.getMagnitude(k,std::min(a.b.getNumSamples()-k,roundToInt(c->len*60/s.bpm*a.rate)));if(peak>.00001)c->gain=std::min(100.f,.89125f/peak);});});
+ button(g,{126,y,105,29},"Normalize",[this]{edit("Normalized clip",[&](Song& s){auto* c=s.track(selected)->clip(focused);auto& a=*c->audio;int k=(int)(c->offset*a.rate);auto peak=a.b.getMagnitude(k,std::min(a.b.getNumSamples()-k,roundToInt(s.duration(*c)*a.rate)));if(peak>.00001)c->gain=std::min(100.f,.89125f/peak);});});
  button(g,{243,y,144,29},"Slice to sampler",[this]{
   auto c=*region();auto& a=*c.audio;
-  auto sample=make_shared<Audio>();sample->rate=a.rate;int start=int(c.offset*a.rate),len=std::min(a.b.getNumSamples()-start,roundToInt(c.len*60/song.bpm*a.rate));
+  auto sample=make_shared<Audio>();sample->rate=a.rate;int start=int(c.offset*a.rate),len=std::min(a.b.getNumSamples()-start,roundToInt(song.duration(c)*a.rate));
   require(len>1,"Slice too short");sample->b.setSize(2,len);for(int i=0;i<2;++i)sample->b.copyFrom(i,0,a.b,i,start,len);
   sample->b.applyGain(c.gain);if(c.reverse)sample->b.reverse(0,len);sample->index();int id=0;
   edit("Added sampler",[&](Song& s){auto& t=s.add(sampler,c.name);t.sample=sample;id=t.id;});select(id);dock=instrument;ensureTrack();
@@ -374,7 +374,7 @@ inline void Studio::drawAudio(Graphics& g,Box b){
  slider(g,{420+w,y,w-8,34},"Fade out",c->fadeOut,0,2," s",[this](float f){edit("Fade out",[&](Song& s){s.track(selected)->clip(focused)->fadeOut=f;});});
  y+=48;Box view{17,y,edgeX-34,b.getBottom()-y-11};box(g,view,back,5);auto& a=*c->audio;
  auto col=RGB(palette[tr()->colour]);
- for(int j=0;j<view.getWidth();++j){auto u=j/double(view.getWidth()),duration=c->len*60/song.bpm;
+ for(int j=0;j<view.getWidth();++j){auto u=j/double(view.getWidth()),duration=song.duration(*c);
   int k=std::clamp(int((c->offset+(c->reverse?1-u:u)*duration)*a.rate/128),0,(int)a.peaks.size()-1);
   double gain=c->gain*std::min({1.,u*duration/std::max(c->fadeIn,.0000001),(1-u)*duration/std::max(c->fadeOut,.0000001)});
   int h=std::max(1,roundToInt(view.getHeight()*.46*std::min(1.,a.peaks[k]*gain)));

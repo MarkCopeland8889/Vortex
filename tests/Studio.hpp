@@ -164,6 +164,20 @@ struct Checks {
    }
    ok(hashes.size()==std::size(patches),"24 original patches, distinct non-silent test renders after reopen");
   }
+  {
+   Song s;s.bpm=120;auto id=s.add(wave).id;
+   auto a=make_shared<Audio>();a->b.setSize(2,144000);a->b.clear();s.region(s.tracks[0],2,6,"Three seconds").audio=a;
+   s.setSection({1,60,7,8});s.setSection({3,150,3,4});
+   ok(s.frame(5,48000)==144000&&s.frame(11,48000)==432000&&s.startOf(4)==14,"Tempo and meter integration across two sections");
+   ok(s.beatAt(432000+19200,48000)==12&&s.atFrame(432000,48000).num==3,"Inverse beat mapping and exact downbeat transition");
+   ok(s.tracks[0].clips[0].end()==6&&s.duration(s.tracks[0].clips.front())==3,"Preserve recorded duration across tempo events");
+   auto f=dir.getChildFile("tempo.vtxsong");SessionIO::write(f,s);auto seen=SessionIO::read(f);ok(seen.frame(12,48000)==451200,"Reopen conductor events");
+   auto t=make_unique<Transport>();t->publish(make_unique<Renderer>(s,48000));t->go(4);t->take.prepare(id,true,48000);t->send({Action::record});t->process(nullptr,0,nullptr,0,167999);
+   ok(t->lead==1&&t->beat==4,"One local 7/8 measure at 60 BPM before the punch");
+   t->process(nullptr,0,nullptr,0,1);ok(t->state==2,"Punch begins at local measure boundary");
+   t->send({Action::stop});t->process(nullptr,0,nullptr,0,64);
+   reject([&]{s.setSection({3,0,4,4});},"Reject zero tempo in timeline");
+  }
   auto rendered=dir.getChildFile("Violet Hours.wav");
   auto render=make_unique<Renderer>(restored,48000,Catalog{},true);int lag=render->lag;
   bounce(*render,rendered,restored.length());auto decoded=readSound(rendered);

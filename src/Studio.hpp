@@ -51,6 +51,7 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
  double messageAt=0;
  File lastPath;
  vector<File> recent,library;
+ double copiedSeconds=0;
  std::optional<Region> copied;vector<Note> copiedNotes;
  std::optional<Fx> copiedFX;
  std::optional<Track> copiedTrack;
@@ -242,7 +243,7 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
    edit("Imported "+name,[&](Song& s){
     if(asSample){auto& t=s.add(sampler,name);t.sample=audio;id=t.id;return;}
     auto& t=tr()&&tr()->sound==wave?*s.track(selected):s.add(wave,name);
-    auto& c=s.region(t,at,audio->seconds()*s.bpm/60,name);c.audio=audio;clip=c.id;id=t.id;
+    auto& c=s.region(t,at,s.audioBeats(at,audio->seconds()),name);c.audio=audio;clip=c.id;id=t.id;
     s.loopB=std::max(s.loopB,std::ceil(c.end()/s.bar())*s.bar());
    });
   }

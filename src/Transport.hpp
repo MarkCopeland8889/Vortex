@@ -26,15 +26,16 @@ struct Take {
  }
  void put(Song& song)const{
   auto* track=song.track(dest);require(track&&track->midi()!=audio,"Take target unavailable");
-  auto spb=song.spb(rate);require(used>0,"Count-in cancelled");
-  auto& c=song.region(*track,start/spb,used/spb,track->name+" take");
+  require(used>0,"Count-in cancelled");
+  auto origin=song.beatAt(start,rate);
+  auto& c=song.region(*track,origin,song.beatAt(start+used,rate)-origin,track->name.substring(0,120)+" take");
   if(audio){
    auto a=make_shared<Audio>();a->rate=rate;a->b.setSize(2,(int)used);
    for(int i=0;i<2;++i)a->b.copyFrom(i,0,sound,i,0,(int)used);
    a->index();c.audio=a;
   }else{
    std::array<Event,128> active{};
-   auto endNote=[&](int key,Frame end){auto& e=active[key];if(e.vel>0&&end>e.time)song.note(c,key,e.time/spb,(end-e.time)/spb,e.vel);e.vel=0;};
+   auto endNote=[&](int key,Frame end){auto& e=active[key];if(e.vel>0&&end>e.time)song.note(c,key,song.beatAt(start+e.time,rate)-origin,song.beatAt(start+end,rate)-song.beatAt(start+e.time,rate),e.vel);e.vel=0;};
    for(auto e:events){endNote(e.key,e.time);if(e.vel>0)active[e.key]=e;}
    for(int i=0;i<128;++i)endNote(i,used);
    require(!c.notes.empty(),"Empty take discarded");
@@ -85,7 +86,7 @@ struct Transport final:AudioIODeviceCallback,MidiInputCallback {
   if(order==2&&size>1){k=p.index%(2*size-2);if(k>=size)k=2*size-2-k;}
   if(order==3)k=int((uint32(p.index)*2654435761u+761u)%uint32(size));
   p.current=ordered[k];
-  double duration=live->song.spb(live->rate)*4/std::max(1,division.load())*(1.+((p.index%2)?-1:1)*swing.load());
+  double duration=live->rate*60/live->song.atFrame(now,live->rate).tempo*4/std::max(1,division.load())*(1.+((p.index%2)?-1:1)*swing.load());
   p.boundary+=duration;p.next=std::llround(p.boundary);
   p.end=std::min(p.next,p.cursor+std::max<Frame>(1,std::llround(duration*gate.load())));
   ++p.index;
@@ -143,7 +144,8 @@ struct Transport final:AudioIODeviceCallback,MidiInputCallback {
    moving=true;
   }
   if(a.kind==Action::record&&!capturing){
-   take.start=now;lead=leadTotal=moving?0:s.frame(s.bar(),live->rate);
+   take.start=now;auto current=s.atFrame(now,live->rate);
+   lead=leadTotal=moving?0:(Frame)std::llround(current.bar()*live->rate*60/current.tempo);
    capturing=true;state=lead?1:2;moving=true;
   }
   if(a.kind==Action::arpNote){patternNote(a.track,a.key,a.vel);return;}
@@ -166,7 +168,7 @@ struct Transport final:AudioIODeviceCallback,MidiInputCallback {
   for(int ch=0;ch<outputs;++ch)if(out[ch])FloatVectorOperations::clear(out[ch],total);
   if(!retired.load())if(auto* r=pending.exchange(nullptr)){
    auto* old=live;if(old){
-    now=r->song.frame(now/old->song.spb(old->rate),r->rate);
+    now=r->song.frame(old->song.beatAt(now,old->rate),r->rate);
     if(old->rate==r->rate&&old->song.uid==r->song.uid)r->carryVoices(*old,now);
    }
    live=r;retired.store(old);
@@ -186,6 +188,7 @@ struct Transport final:AudioIODeviceCallback,MidiInputCallback {
     if(now>=end){now=begin;live->panic();}
     n=(int)std::min<Frame>(n,end-now);
    }
+   if(moving&&!lead)n=s.slice(now,n,rate);
    if(pattern.count){
     performStep();
     if(pattern.count){
@@ -209,14 +212,15 @@ struct Transport final:AudioIODeviceCallback,MidiInputCallback {
     take.used+=n;
    }
    if(moving&&(lead||click.load())){
-    double interval=s.spb(rate)*4./s.den;
-    auto at=lead?leadTotal-lead:now;
+    auto section=s.atFrame(now,rate);
+    double interval=rate*60/section.tempo*4./section.den;
+    auto at=lead?leadTotal-lead:now-std::llround(section.time*rate);
     auto index=(int64)std::floor((at+.5)/interval);
-    if(lead)count=std::max(1,s.num-int(index));
+    if(lead)count=std::max(1,section.num-int(index));
     for(int i=0;i<n;++i){
      if(at+i>=std::llround((index+1)*interval))++index;
      double t=(at+i-std::llround(index*interval))/rate;
-     if(t<.04){auto x=float(.17*std::sin(tau*(index%s.num?1000:1600)*t)*std::exp(-115*t));for(int c=0;c<2;++c)live->mix.addSample(c,i,x);}
+     if(t<.04){auto x=float(.17*std::sin(tau*(index%section.num?1000:1600)*t)*std::exp(-115*t));for(int c=0;c<2;++c)live->mix.addSample(c,i,x);}
     }
    }
    for(int c=0;c<std::min(outputs,2);++c)if(out[c])FloatVectorOperations::copy(out[c]+base,live->mix.getReadPointer(c),n);
@@ -230,7 +234,7 @@ struct Transport final:AudioIODeviceCallback,MidiInputCallback {
    if(pattern.count)pattern.cursor+=n;
    base+=n;
   }
-  inputPeak=high;beat=now/s.spb(rate);running=moving;
+  inputPeak=high;beat=s.beatAt(now,rate);running=moving;
  }
  void audioDeviceIOCallbackWithContext(const float*const* in,int inputs,float*const* out,int outputs,int n,const AudioIODeviceCallbackContext&)override{
   const auto start=Time::getHighResolutionTicks();

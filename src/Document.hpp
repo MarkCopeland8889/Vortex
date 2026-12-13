@@ -39,6 +39,8 @@ struct SessionIO {
 #define FIELD(node,obj,key) attr(node,#key,obj.key)
   FIELD(root,s,uid);FIELD(root,s,name);FIELD(root,s,next);FIELD(root,s,bpm);FIELD(root,s,num);FIELD(root,s,den);FIELD(root,s,key);FIELD(root,s,minor);
   FIELD(root,s,loopA);FIELD(root,s,loopB);FIELD(root,s,limit);FIELD(root,s,master);FIELD(root,s,drive);FIELD(root,s,ceiling);
+  seq(root,"section",s.sections,[&](XmlElement& p,Section& v){FIELD(p,v,measure);FIELD(p,v,tempo);FIELD(p,v,num);FIELD(p,v,den);});
+  if(loading)s.compileMap();
   chain(root,s.inserts);
   seq(root,"strip",s.tracks,[&](XmlElement& z,Track& t){
    FIELD(z,t,id);FIELD(z,t,name);FIELD(z,t,sound);FIELD(z,t,colour);FIELD(z,t,parent);FIELD(z,t,db);FIELD(z,t,pan);
@@ -109,7 +111,12 @@ struct Document {
 inline void writeMidi(Song s,File dest){
  MidiFile file;file.setTicksPerQuarterNote(960);
  MidiMessageSequence meta;
- meta.addEvent(MidiMessage::tempoMetaEvent((int)std::round(60000000./s.bpm)));meta.addEvent(MidiMessage::timeSignatureMetaEvent(s.num,s.den));file.addTrack(meta);
+ meta.addEvent(MidiMessage::tempoMetaEvent((int)std::round(60000000./s.bpm)));meta.addEvent(MidiMessage::timeSignatureMetaEvent(s.num,s.den));
+ for(auto& change:s.sections){
+  meta.addEvent(MidiMessage::tempoMetaEvent((int)std::round(60000000./change.tempo)),change.at*960.);
+  meta.addEvent(MidiMessage::timeSignatureMetaEvent(change.num,change.den),change.at*960.);
+ }
+ file.addTrack(meta);
  int channel=1;
  for(auto& t:s.tracks)if(t.midi()){
   MidiMessageSequence seq;seq.addEvent(MidiMessage::textMetaEvent(3,t.name));

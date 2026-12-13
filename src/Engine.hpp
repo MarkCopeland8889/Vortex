@@ -170,10 +170,13 @@ struct Renderer {
  void reset(){panic();limiter.reset();for(auto& r:strips)r->reset();}
  void render(Frame start,int n,bool playing){
   ScopedNoDenormals noDenormals;
-  const double spb=song.spb(rate),ppq=start/spb;
-  clock.set(rate,start,ppq,song.bpm,song.num,song.den,playing);sum.clear();
+  auto section=song.atFrame(start,rate);
+  const double spb=rate*60./section.tempo,ppq=song.beatAt(start,rate);
+  clock.set(rate,start,ppq,section.tempo,section.num,section.den,playing);
+  clock.pos.setPpqPositionOfLastBarStart(section.startOf(section.barAt(ppq)));sum.clear();
   int deepest=0;
   for(auto& r:strips){
+   r->synth.bpm=section.tempo;
    if(r->t.sound!=group)r->source(song,rate,start,n,playing,clock);
    else {r->bus.clear();deepest=std::max(deepest,r->depth);}
   }
@@ -218,7 +221,7 @@ inline void renderStems(Renderer& r,const vector<std::pair<Id,File>>& files,doub
  require(total>first&&(total-first)*8<4294960000LL,"Choose a shorter stem range");
  for(Frame pos=0;pos<total;){
   if(stop)throw std::runtime_error("Stems cancelled");
-  int n=(int)std::min<Frame>(block,total-pos);r.render(pos,n,true);
+  int n=r.song.slice(pos,(int)std::min<Frame>(block,total-pos),r.rate);r.render(pos,n,true);
   int skip=(int)std::clamp<Frame>(first-pos,0,n);
   if(skip<n)for(auto& t:targets)require(t.output->writeFromAudioSampleBuffer(t.channel->post,skip,n-skip),"Stem write failed");
   pos+=n;progress=float(double(pos)/total);
@@ -241,7 +244,7 @@ inline void bounce(Renderer& r,File file,double beats,double tail=1.25,std::atom
  require((total-skipFrames)*2*(bits/8)<4294960000LL,"Choose a shorter bounce for this format");
  for(Frame pos=0;pos<total;){
   if(stop&&stop->load())throw std::runtime_error("Bounce cancelled");
-  int n=int(std::min<Frame>(block,total-pos));r.render(pos,n,true);
+  int n=r.song.slice(pos,int(std::min<Frame>(block,total-pos)),r.rate);r.render(pos,n,true);
   int skip=(int)std::clamp<Frame>(skipFrames-pos,0,n);
   auto& audio=channel?channel->post:r.mix;
   if(skip<n)require(w->writeFromAudioSampleBuffer(audio,skip,n-skip),"Could not write bounce");

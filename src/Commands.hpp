@@ -18,7 +18,7 @@ inline void Studio::timerCallback(){
   attempt([&]{SessionIO::write(doc.recovery(),song,doc.revision);savedRev=doc.revision;});
  }
 
- if(engine.running&&!home&&beatX(engine.beat)>=edgeX&&edgeX>split)leftBeat=std::floor(engine.beat.load()/song.bar())*song.bar();
+ if(engine.running&&!home&&beatX(engine.beat)>=edgeX&&edgeX>split)leftBeat=song.startOf(song.atBeat(engine.beat).barAt(engine.beat));
  if(engine.running&&engine.loop&&engine.beat<leftBeat-.02)leftBeat=0;
  if(!home)repaint();
  if(detached&&detached->isVisible()){if(home)detached->setVisible(false);else detached->getContentComponent()->repaint();}
@@ -181,7 +181,7 @@ inline void Studio::trackMenu(){
 }
 inline void Studio::blankRegion(double at){
  require(tr()&&tr()->midi(),"Add an instrument track to draw notes");
- int id=0;edit("New MIDI region",[&](Song& s){auto& c=s.region(*s.track(selected),snap(at),s.bar(),tr()->name);id=c.id;s.loopB=std::max(s.loopB,c.end());});
+ int id=0;edit("New MIDI region",[&](Song& s){auto& c=s.region(*s.track(selected),snap(at),s.atBeat(snap(at)).bar(),tr()->name);id=c.id;s.loopB=std::max(s.loopB,c.end());});
  select(selected,id);dock=piano;
 }
 inline void Studio::changeKey(){
@@ -207,7 +207,7 @@ inline void Studio::erase(){
 inline void Studio::copy(bool cut){
  require(region(),"Select a region first");copiedNotes.clear();copied.reset();
  if(noteFocus&&!notes.empty()){for(auto n:region()->notes)if(notes.count(n.id))copiedNotes.push_back(n);}
- else copied=*region();
+ else {copied=*region();copiedSeconds=song.duration(*region());}
  if(cut)erase();else say("Copied selection");
 }
 inline void Studio::paste(bool duplicate){
@@ -221,7 +221,7 @@ inline void Studio::paste(bool duplicate){
   });notes=next;noteFocus=true;return;
  }
  require(copied&&tr()->sound!=group&&tr()->midi()!=bool(copied->audio),"Choose a compatible track or region");
- int id=0;edit("Pasted region",[&](Song& s){auto c=*copied;s.ids(c);id=c.id;c.at=duplicate?copied->end():snap(engine.beat);
+ int id=0;edit("Pasted region",[&](Song& s){auto c=*copied;s.ids(c);id=c.id;auto duration=c.audio?(copiedSeconds>0?copiedSeconds:s.duration(c)):0;c.at=duplicate?copied->end():snap(engine.beat);if(c.audio)c.len=s.audioBeats(c.at,duration);
   s.track(selected)->clips.push_back(c);s.loopB=std::max(s.loopB,c.end());});select(selected,id);
 }
 inline void Studio::moveSelected(double delta,int offset){
@@ -231,7 +231,7 @@ inline void Studio::moveSelected(double delta,int offset){
   for(int i=0;i<(int)s.tracks.size();++i){
    auto& t=s.tracks[i];for(auto c:t.clips)if(regions.count(c.id)){
     auto k=i+offset;require(k>=0&&k<(int)s.tracks.size()&&s.tracks[k].midi()==t.midi()&&s.tracks[k].sound!=group&&c.at+delta>=0,"Invalid destination");
-    c.at+=delta;moving.emplace_back(k,c);if(c.id==clip)newId=s.tracks[k].id;
+    auto duration=s.duration(c);c.at+=delta;if(c.audio)c.len=s.audioBeats(c.at,duration);moving.emplace_back(k,c);if(c.id==clip)newId=s.tracks[k].id;
    }
    std::erase_if(t.clips,[&](auto& c){return regions.count(c.id)>0;});
   }
@@ -257,8 +257,8 @@ inline void Studio::clipMenu(){
  if(i==8){
   auto dir=dataRoot().getChildFile("Library").getChildFile(song.uid);dir.createDirectory();
   auto f=dir.getNonexistentChildFile(File::createLegalFileName(region()->name),region()->audio?".wav":".mid");
-  Song s=song;s.tracks={*tr()};auto& t=s.tracks.front();t.clips={*region()};t.clips[0].at=0;t.side=t.parent=t.sendBus=0;t.trim=0;t.polarity=false;t.mute=t.ghost=false;t.inserts.clear();s.inserts.clear();s.limit=false;s.master=t.db=0;t.pan=0;t.curve.clear();
-  if(region()->audio){auto r=make_unique<Renderer>(s,engine.hz.load(),catalog,true);bounce(*r,f,s.length()<region()->len?s.length():region()->len,0);}
+  Song s=song;s.tracks={*tr()};auto& t=s.tracks.front();t.clips={*region()};auto timing=s.atBeat(region()->at);auto seconds=s.duration(t.clips[0]);s.sections.clear();s.bpm=timing.tempo;s.num=timing.num;s.den=timing.den;t.clips[0].at=0;if(t.clips[0].audio)t.clips[0].len=s.audioBeats(0,seconds);t.side=t.parent=t.sendBus=0;t.trim=0;t.polarity=false;t.mute=t.ghost=false;t.inserts.clear();s.inserts.clear();s.limit=false;s.master=t.db=0;t.pan=0;t.curve.clear();
+  if(region()->audio){auto r=make_unique<Renderer>(s,engine.hz.load(),catalog,true);bounce(*r,f,t.clips[0].len,0);}
   else writeMidi(s,f);refreshFiles();say("Saved "+f.getFileName()+" in Library");
  }
  if(i==9)erase();

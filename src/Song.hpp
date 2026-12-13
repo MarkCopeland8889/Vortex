@@ -129,15 +129,67 @@ struct Track {
   env=p.env;wobble=p.move;attack=p.rise;decay=p.fall;sustain=p.hold;release=p.tail;
  }
 };
+struct Section {
+ int measure=0;double tempo=120;int num=4,den=4;double at=0,time=0;
+ double bar()const{return num*4./den;}
+ double beatAt(double seconds)const{return at+(seconds-time)*tempo/60.;}
+ double timeAt(double beat)const{return time+(beat-at)*60./tempo;}
+ int barAt(double beat)const{return measure+std::max(0,(int)std::floor((beat-at+.0000001)/bar()));}
+ double startOf(int i)const{return at+(i-measure)*bar();}
+};
 struct Song {
  String uid=Uuid().toString(),name="Untitled";
  int next=1,num=4,den=4,key=0;bool minor=false;
  double bpm=96,loopA=0,loopB=32;
  float master=-2,ceiling=-1,drive=0; bool limit=true;
  vector<Track> tracks;vector<Fx> inserts;
+ vector<Section> sections;
+ Section origin()const{return {0,bpm,num,den};}
+ template<class T>Section lookup(double value,T coordinate)const{
+  const auto it=std::upper_bound(sections.begin(),sections.end(),value,[&](double v,const Section& x){return v<coordinate(x);});
+  return it==sections.begin()?origin():*(it-1);
+ }
+ Section atBeat(double b)const{return lookup(b,[](auto& p){return p.at;});}
+ Section atTime(double sec)const{return lookup(sec,[](auto& p){return p.time;});}
+ Section atFrame(Frame f,double rate)const{return atTime((f+.499999)/rate);}
+ double startOf(int bar)const{return lookup(bar,[](auto& p){return p.measure;}).startOf(bar);}
+ double beatAt(Frame f,double rate)const{
+  auto p=atFrame(f,rate);
+  return f==std::llround(p.time*rate)?p.at:p.beatAt(f/rate);
+ }
+ double timeAt(double b)const{return atBeat(b).timeAt(b);}
+ double audioBeats(double b,double seconds)const{
+  auto end=timeAt(b)+seconds;return atTime(end).beatAt(end)-b;
+ }
+ double duration(const Region& c)const{return timeAt(c.end())-timeAt(c.at);}
  double bar()const{return num*4./den;}
  double spb(double rate)const{return rate*60./bpm;}
- Frame frame(double beat,double rate)const{return (Frame)std::llround(beat*spb(rate));}
+ Frame frame(double beat,double rate)const{return (Frame)std::llround(timeAt(beat)*rate);}
+ int slice(Frame f,int n,double rate)const{
+  if(sections.empty())return n;
+  auto it=std::upper_bound(sections.begin(),sections.end(),f,[&](Frame v,const Section& p){return v<std::llround(p.time*rate);});
+  return it==sections.end()?n:(int)std::min<Frame>(n,std::llround(it->time*rate)-f);
+ }
+ void compileMap(){
+  require(sections.size()<=1024,"Tempo map exhausted");auto last=origin();
+  for(auto& p:sections){
+   require(p.measure>last.measure&&p.measure<100000&&finite(p.tempo,30,300)&&p.num>0&&p.num<=16&&(p.den==2||p.den==4||p.den==8||p.den==16),"Invalid tempo or meter change");
+   p.at=last.startOf(p.measure);p.time=last.timeAt(p.at);last=p;
+  }
+ }
+ void setSection(Section nextSection,bool remove=false){
+  vector<double> lengths;for(auto& t:tracks)for(auto& c:t.clips)if(c.audio)lengths.push_back(duration(c));
+  if(!nextSection.measure){
+   require(!remove,"The starting tempo is required");bpm=nextSection.tempo;num=nextSection.num;den=nextSection.den;
+   require(finite(bpm,30,300)&&num>0&&num<=16&&den>0,"Invalid initial tempo or meter");
+  }else{
+   std::erase_if(sections,[&](auto& p){return p.measure==nextSection.measure;});
+   if(!remove)sections.push_back(nextSection);
+   std::sort(sections.begin(),sections.end(),[](auto a,auto b){return a.measure<b.measure;});
+  }
+  compileMap();int i=0;
+  for(auto& t:tracks)for(auto& c:t.clips)if(c.audio)c.len=audioBeats(c.at,lengths.at(i++));
+ }
  double length()const{double n=bar();for(auto& t:tracks)for(auto& c:t.clips)n=std::max(n,c.end());return n;}
  int index(int id)const{for(int i=0;i<(int)tracks.size();++i)if(tracks[i].id==id)return i;return -1;}
  Track* track(int id){int i=index(id);return i<0?nullptr:&tracks[i];}
@@ -153,7 +205,7 @@ struct Song {
  void split(Track& t,int id,double beat){
   auto* c=t.clip(id);require(c&&beat>c->at+.0001&&beat<c->end()-.0001,"Position the playhead inside the region");
   auto b=*c;double cut=beat-c->at;b.at=beat;b.len-=cut;c->len=cut;
-  if(b.audio){if(b.reverse)c->offset+=b.len*60/bpm;else b.offset+=cut*60/bpm;b.fadeIn=c->fadeOut=0;}
+  if(b.audio){if(b.reverse)c->offset+=duration(b);else b.offset+=duration(*c);b.fadeIn=c->fadeOut=0;}
   c->notes.clear();auto old=b.notes;b.notes.clear();
   for(auto n:old){
    if(n.at<cut){auto left=n;left.len=std::min(left.len,cut-n.at);if(left.len>.00001)c->notes.push_back(left);}
@@ -162,8 +214,7 @@ struct Song {
   ids(b);t.clips.push_back(b);
  }
  void tempo(double v){
-  for(auto& t:tracks)for(auto& c:t.clips)if(c.audio)c.len*=v/bpm;
-  bpm=v;
+  setSection({0,v,num,den});
  }
  void validate()const;
 };
@@ -195,7 +246,7 @@ inline void Song::validate()const{
   double last=-1;for(auto v:t.curve){require(finite(v.at,0,100000)&&v.at>last&&finite(v.db,-72,12),"Invalid automation");last=v.at;}
   for(auto& c:t.clips){
    checkId(c.id);require(t.sound!=group && (bool)c.audio==(t.sound==wave)&&c.name.length()<=128&&finite(c.at,0,100000)&&finite(c.len,.00001,100000)&&finite(c.offset,0,10000)&&finite(c.fadeIn,0,10000)&&finite(c.fadeOut,0,10000)&&finite(c.gain,0,100),"Invalid region");
-   if(c.audio)require(c.notes.empty()&&c.offset+c.len*60/bpm<c.audio->seconds()+.001,"Region exceeds source");
+   if(c.audio)require(c.notes.empty()&&c.offset+duration(c)<c.audio->seconds()+.001,"Region exceeds source");
    for(auto n:c.notes){checkId(n.id);require(n.pitch>=0&&n.pitch<128&&finite(n.vel,0,1)&&finite(n.at,0,c.len)&&finite(n.len,.000001,100000)&&n.at+n.len<=c.len+.00001,"Note outside region");}
   }
  }
