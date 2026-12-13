@@ -2,6 +2,16 @@
 
 > The song is the source of truth. The audio callback consumes a prepared snapshot. The user can keep playing while a sample or AI response loads.
 
+## Implemented in 0.2.1
+
+- Main.cpp and Studio.hpp own the application, window, editor shell, device manager, snapshot publication, export worker and shutdown. Commands.hpp, Arrange.hpp, Editors.hpp, MixWindow.hpp and Ink.hpp handle actions, drawing and both mixer views.
+- Song.hpp defines the typed document, validation limits, tempo and meter sections. Document.hpp owns transactions, 64 undo records in memory, project XML, SHA-256 media checks and MIDI files. Split notes share one timing algorithm between the render and MIDI export paths.
+- Transport.hpp owns bounded queues and the sample clock, generated steps, pedal, lead-in and a preallocated take. Engine.hpp renders strips, group sends, external key detection, latency compensation and file exports. Voice.hpp runs built-in instruments.
+- Plugins.hpp hosts the allowlisted effects and registered VST3 processors. Scanner.hpp polls a child per selected VST3 candidate. The editor can suspend all plug-ins while preserving the song state. A plug-in that crashes during processing can still bring down the host.
+- tests/Host.hpp, Studio.hpp and Interface.hpp exercise DSP, files and simulated input. NativeSession.hpp separately requires real plug-ins and the device check is separately invoked.
+
+The remaining sections describe the target design. In the current preview graph preparation, project I/O and native editor operations happen on the owner thread. The audio thread swaps prepared renderers and returns retired graphs for owner-thread destruction. Worker-based loading, disk streaming, a durable edit journal and the assistant service are outstanding.
+
 ## The document owns intent
 
 Version a project with stable IDs for tracks, regions, notes, processors, ports, routes, parameters and assets. Use 64-bit sample positions and high-resolution musical positions. Integrate a positive tempo map to convert between quarter notes and samples. Meter changes adjust bar layout and accents. Absolute recordings and video keep time independently. Round once at a scheduled boundary.

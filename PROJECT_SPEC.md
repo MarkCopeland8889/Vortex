@@ -17,4 +17,4 @@ The pasted clipboard example is data, not a request to load code. Its opaque leg
 
 The editor and an authorized assistant eventually call identical validated operations. The owner can work entirely offline, inspect a proposed change and undo a whole action. Never require a paid model for core DAW functions.
 
-Read the [complete plan](README.md) and [requirements crosswalk](docs/Coverage.md). Each acceptance row includes all subrequirements in the supplied section. The current activity ends with planning and a review pause.
+Read the [complete plan](README.md) and [requirements crosswalk](docs/Coverage.md). Each acceptance row includes all subrequirements in the supplied section. The owner approved implementation. The current preview and measured results are listed in [Progress](PROGRESS.md).

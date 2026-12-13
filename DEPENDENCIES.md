@@ -4,12 +4,12 @@ Check the locked artifact digests in scripts/build.ps1, scripts/setup.ps1 and sc
 
 | Component | Evidence | Work still needed |
 | --- | --- | --- |
-| Windows x64, MSVC 14.44, CMake 3.31.6, Ninja, C++20 | Release host experiment | Restore a clean checkout and repair the Debug build before any feature checkpoint |
-| [JUCE 9.0.7](https://github.com/juce-framework/JUCE/releases/tag/9.0.7) | Commit ae9ad0d7bc5f7a96d11c69b23c1560132aadb99a | Audio devices, native panels, streaming and graph lifetime tests |
+| Windows x64, MSVC 14.44, CMake 3.31.6, Ninja, C++20 | Debug and Release built and passed the three suites | Recheck on a clean machine |
+| [JUCE 9.0.7](https://github.com/juce-framework/JUCE/releases/tag/9.0.7) | Commit ae9ad0d7bc5f7a96d11c69b23c1560132aadb99a | Long sessions, disk streaming, device changes and broad plug-in coverage |
 | [FST](https://github.com/pierreguillot/FTS) | b16f9b7ce8ab9675747e413f2d1b51df8df142df for selected legacy x64 effects | Keep isolated from general plug-in registration. Review pointer layout, process lifetime and the pinned binary allowlist |
-| [Granite](https://github.com/epsilon-records/granite) | bed64f02b7464289755a189dcc4b78bce0d1471b. Header present | Instantiate and test lookahead, external detection, independent detector gain, latency, bypass and recall |
-| [Airwindows](https://www.airwindows.com/vsts/) | The official WinVST64s archive was selected for the local experiment. SHA-256 4F30CA7586838058535B3E442322D52728104CF627036BB2A710908FE30570A3 | Local 100-entry [manifest](scripts/bank.csv) includes individual hashes and byte counts. Treat the upstream archive as mutable |
-| [VST3](https://github.com/steinbergmedia/vst3sdk) | One stereo VST3 effect ran through JUCE | Verify a real instrument, MIDI output, parameter state and complex buses |
+| [Granite](https://github.com/epsilon-records/granite) | bed64f02b7464289755a189dcc4b78bce0d1471b. Master and track sidechain integrated. External key, 96-frame alignment at 48 kHz, sample ceiling and bypass tested | Independent true-peak measurement and live performance testing |
+| [Airwindows](https://www.airwindows.com/vsts/) | The personal build packages 100 effects from WinVST64s. SHA-256 4F30CA7586838058535B3E442322D52728104CF627036BB2A710908FE30570A3 | Local 100-entry [manifest](scripts/bank.csv) includes individual hashes and byte counts. Treat the upstream archive as mutable |
+| [VST3](https://github.com/steinbergmedia/vst3sdk) | Vital 1.5.5 and ValhallaFreqEcho 1.2.0 ran together, including editor creation, state recall and bounce | User input in native editors, MIDI output, many instances and additional bus layouts |
 | [CLAP](https://github.com/free-audio/clap) | Planned | Verify the SDK, multi-class factories, extension negotiation, event IDs, main-thread callbacks and editor teardown |
 | [FluidSynth](https://github.com/FluidSynth/fluidsynth), [sfizz](https://github.com/sfztools/sfizz), [Signalsmith Stretch](https://signalsmith-audio.co.uk/code/stretch/) | Candidates | Test footprint, latency, sound, licensing, supported opcodes, large files and shutdown |
 | [WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/overview-features-apis), local agents and optional cloud | Research only | Recheck runtime, policy, account, quota and feature capability at point of use |

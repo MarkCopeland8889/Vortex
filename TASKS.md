@@ -1,22 +1,26 @@
-# First actions after approval
+# Implementation queue
 
-> No source changes are authorized during this review. If approved, finish each line with reproducible evidence and a checkpoint before depending on it.
+The plan review is complete. Development is active. The first local preview is Vortex 0.2.1. Read [the actual results](PROGRESS.md) and [remaining limits](KNOWN_ISSUES.md) before the broader [plan](ROADMAP.md). A checked item covers the stated work only.
 
-## D1 implementation queue
+## D1 through D4
 
-**01. Protect the boundary.** Archive this repository and test a restore in isolation. Set the app name to Vortex and the binary to Vortex.exe. Check the title bar, About panel and file metadata. Retire FL-specific probing, paths and tests. Verify the generic Airwindows host still works. Repair and retest Debug linking.
+- [x] Isolate the code and application identity, test a plan checkpoint restore, remove dedicated FL support and pass both build configurations.
+- [x] Validate the song model, tempo and meter changes, undo/redo transactions, project save, version checks, SHA-256 media integrity, backups and a separate safe working copy.
+- [x] Integrate the clock, native synthesis, step kits and sampled pads, editable piano roll, chords, arpeggiator, arrangement, mixer, sends, recording, sidechain, limiter and stereo, stem and MIDI exports.
+- [x] Exercise a real VST3 instrument and effect together, plus all 100 Airwindows effects independently.
+- [ ] Test a full song with a musician, a physical microphone and MIDI keyboard. Record the input/output device, buffer, exact latency, peak and any lost notes. Rehearse interruption, reconnect and cancellation without using important recordings.
+- [ ] Move media save, decoding and graph preparation off the owner thread. Add a durable transaction journal and streaming capture with crash recovery. Exercise full disk, truncated journal, unplugged storage and failed save. Validate dirty flags and recovery after abnormal exit.
+- [ ] Test device changes and multiple rates throughout playback and recording, including loop wraps, pedal held during a device change, punch and restart. Add sample-offset MIDI input timing and multi-channel controls.
+- [ ] Finish group latency compensation, per-insert taps, more buses, isolation during solo, reliable live parameter audition, smoother transitions and persistent mixer/workspace layout.
+- [ ] Complete multitrack clipboard, selection preservation, intermediate gain and plug-in automation, take lanes and remaining editing acceptance cases. Keep the unsupported opaque clipboard payload outside the trusted state path.
 
-**02. Make the model independent.** Define immutable IDs, typed tracks and clips, musical and sample coordinates, rate and meter maps, media references, route ports and versioned state. Add a headless reader, writer and malformed fixture tests.
+## D5 through D7
 
-**03. Centralize editing.** Implement selection and command validation, grouped undo, a revision journal and atomic recovery. Test bad destinations, stale requests and crashes. Add a project screen and open the first saved fixture.
+- [ ] Extend sampler mapping, library search and preview, metadata, asset relinking and licensed content. Add SF2/SFZ and CLAP support after format-specific tests.
+- [ ] Expand safe VST3 scanning, explicit path relinking, crash isolation, native editor interactions, auxiliary buses and parameter automation. Test other installed processors individually.
+- [ ] Share validated reversible operations with a local MCP adapter. Add consent, review, authorization boundaries and the two provider sessions. Run real account checks only when appropriate.
+- [ ] Add the protected browser and opt-in generation with provenance. Complete long-session and clean-machine testing. Check every applicable W, F and U requirement before workstation acceptance.
 
-**04. Bring up audio.** Connect device enumeration, clock, scheduler, transport and click to a bounded renderer. Prove exact note onsets and timing across device buffers. Test clean stop, note panic and device recovery. Record the actual device and latency.
+## Later work
 
-**05. Build a minimal song test.** Create two independent signal sources, gain, pan and master output. Compile and exchange graphs without holding the audio thread. Compare live capture against a decoded WAV. Close during playback and verify clean shutdown.
-
-**06. Review with the musician.** Listen through a real interface. Try a different buffer and sample rate. Inspect the save folder, undo an edit after reopening where history is retained, and intentionally recover a test project. Document findings and adjust D2 estimates.
-
-**End of the planning phase**  
-The current deliverable is a plan for review. A future implementation session starts here only after approval. Nothing is scheduled to run in the background.
-
-[Plan index](README.md) · [Requirements](docs/Coverage.md)
+Keep Singularity separate until workstation review. Follow [the synth and production sequence](docs/SequenceLater.md) for S1 through S5 and X1 through X4. Preserve [the complete requirements register](docs/Coverage.md).

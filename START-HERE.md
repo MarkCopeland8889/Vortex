@@ -1,0 +1,57 @@
+# Vortex 0.2.1 for Windows x64
+
+Run Vortex.exe from the writable out/Vortex folder. Keep the entire folder together, including Airwindows and Notices. This is a personal preview. No installer or account is needed.
+
+## Hear the demo
+
+1. Choose Open demo song on the Violet Hours screen, or press Enter.
+2. Press Space. The eight bars repeat while Cycle is on. Press Home to return to the beginning. If you hear nothing, use the gear to select an output under Audio & MIDI.
+3. Press X for the mixer. On Sub bass, click Key Kick and turn the sidechain off. Listen for the difference at each kick. Ctrl+Z restores the setting. Shift+X opens the mixer in a separate window.
+4. Double-click a colored region, drag a note and press Space to audition the change. Press Ctrl+Shift+S to keep your version in its own folder.
+
+Examples contains a rendered stereo WAV, a Vortex song and a MIDI score. The built-in demo opens a new copy. You can also open the song from disk with Ctrl+O.
+
+## Make something new
+
+Use the menu beside the Vortex icon to return to Projects. Try Keys & voice, Beat sketch or Blank session.
+
+- Select a pitched track, open Instrument and choose a sound. The preset menu includes 24 patches, a search and options to save and load your own .vtxsound files. Use the Shape menu for oscillator, filter and envelope pages.
+- Press K to play from the computer keyboard. Start with A W S E D F T G. Try a chord type or an arpeggio rate. Esc releases notes and exits typing mode. Shortcuts which double as notes are unavailable while typing.
+- In Beat sketch, select Drum kit and open Instrument. Click Kick, then steps 1, 5, 9 and 13. Click Snare and add 5 and 13. Shift-click an empty step to accent it. Right-click a pad to assign an audio sample. Edit the same notes in Piano roll.
+- Double-click an empty instrument lane to add a region. In Piano roll, drag in empty space to draw, drag a note to move it or pull its right edge to resize. Shift-drag selects several notes. Right-click a note for velocity.
+- Click the ruler to seek. Right-click it for tempo, meter or a one-bar cycle. Right-click the Cycle button to set a range in beats from zero. Ctrl+wheel zooms the arrangement. Shift+wheel scrolls across it.
+- Right-click a track for naming, color, grouping and volume automation. Right-click a clip to rename it, transpose MIDI or save to the library. B opens the library. Ctrl+I imports audio or MIDI.
+- S splits at the cursor. Q quantizes notes to the grid. Ctrl+D duplicates. Ctrl+C, Ctrl+X and Ctrl+V work within the editor. Delete removes the selection. Ctrl+Z undoes and Ctrl+Y redoes.
+
+## Record a part
+
+Vortex starts with stereo output and no microphone. The gear opens Audio & MIDI, where you can select a device input or enable a MIDI keyboard. Input monitoring is off. Sustaining notes with a MIDI pedal (CC64) extends their recorded length. MIDI channels share one destination.
+
+1. For MIDI, select an instrument. For sound, select an audio track or use Add recording track under Audio. Choose Device input, Master output or a track as the audio source.
+2. Press R from stopped for one measure of lead-in. For a rolling punch, start playback and press R. Play your part. Recording runs linearly through cycle boundaries.
+3. Press Space to finish. Inspect the new region and save it. The Audio tab also has clip tools including fades, reverse, normalize and Slice to sampler.
+
+Capture uses RAM. Keep audio takes under four minutes or 32 million frames, whichever comes first. Test the input with a short disposable take before recording anything important.
+
+## Mix and use plug-ins
+
+- X opens the docked mixer. Adjust level and pan or use M and S on each channel. Choose Routing for trim, polarity and a pre- or post-fader send to a group.
+- On the receiving channel, choose Sidechain and pick a source. Adjust Key trim in Inserts. Use the source channel's silent-key option if it should drive the detector without reaching the mix. The Master strip has independent Granite limiter controls for drive and ceiling.
+- Click + Insert to choose one of 100 included Airwindows effects. Right-click an existing insert for order, copy, duplication and removal.
+- For another installed instrument or effect, choose Scan plug-ins and select a trusted VST3 file or bundle. Then use Add track for instruments or Inserts for effects. Scanning uses a child process. Playback loads trusted processors in the app. Native editor changes apply when you close the editor. Leave installed plug-ins available when reopening a song.
+
+## Keep your work
+
+Ctrl+S saves. Ctrl+Shift+S saves a new copy. Back up the whole project folder, including Audio. Previous saves go into Backups as .vtxbackup files. Use Open song for a backup and save the restored song under a new name. Check Recent projects for recovery copies after an interruption.
+
+To diagnose a faulty plug-in, choose Open safe copy on the home screen or use Ctrl+Shift+O. All insert chains are suspended and external instruments are silent. You can still edit notes and export MIDI. Vortex also opens a copy automatically if a required VST3 is unregistered or its file is missing. Restore the installed file at its registered path, scan it, then choose Enable plug-ins from the project menu. Keep the original until you have heard and saved the recovered mix.
+
+If the app detects a changed WAV, restore the matching original recording from a backup. New saves store a SHA-256 checksum for each recording.
+
+The StudioData folder beside Vortex.exe holds local projects, recovery files, presets, library clips, plug-in registrations and exports. Preserve this folder when changing versions. Recovery is a convenience. Save frequently and keep separate copies of important recordings.
+
+Ctrl+E exports the song or the cycle. Choose 16-bit, 24-bit or floating-point WAV, 24-bit FLAC, multitrack MIDI, or aligned floating-point WAV stems before the master chain. Choose a longer tail for lingering effects. MIDI carries notes and timing. Use audio for the sound of the mix.
+
+## Preview limits
+
+This build has one recording destination at a time, up to 72 tracks and 12 inserts per chain. Audio files load into memory. Missing media can prevent recall. The limit is 48 million frames per input file and 96 million unique frames per song. Save before trying unfamiliar processors. Some edits rebuild processing and can interrupt effect tails. Long sessions, physical microphone and MIDI performance, full take comping and provider workflows still need work or testing. This build runs offline and includes the first synth. Singularity is planned separately.

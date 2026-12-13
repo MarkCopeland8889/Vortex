@@ -14,10 +14,7 @@ The full workstation adds the extended editing rules, sampler, drum kits, librar
 
 ## What exists today
 
-An isolated Windows host experiment predates this review. It exercised the 100 chosen effects and one VST3 effect. The dedicated FL experiment is retired from the plan. There is no playable workstation yet.
-
-**Decision requested**  
-Review the intended workflow and the order of work. Implementation is paused. Keep the previous project entirely separate.
+The owner approved implementation after reviewing the plan. The [personal preview](START-HERE.md) now opens a seven-track session, records and edits music, mixes it and exports audio and MIDI. The [test record](docs/Verification.md) separates automated coverage from the physical musician session that remains open. Vortex uses its own project format and storage.
 
 Further reading   [Logic Pro for Mac](https://www.apple.com/logic-pro/) · [Logic user guide](https://support.apple.com/guide/logicpro/welcome/mac)
 

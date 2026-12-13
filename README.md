@@ -1,10 +1,16 @@
 # Vortex
 
-[Open the review PDF](Vortex-Plan.pdf) · [All requirement checks](docs/Coverage.md) · [Delivery gates](ROADMAP.md) · [Next tasks after review](TASKS.md)
+[Launch Vortex](out/Vortex/Vortex.exe) · [Portable ZIP](out/Vortex-0.2.1-Windows-x64.zip) · [Quick start](START-HERE.md) · [Hear the example](out/Vortex/Examples/Violet%20Hours.wav) · [See the mixer](out/Vortex/Previews/Mixer.png)
 
-**Vortex** is the application name. `Vortex-Astra` is the folder name only.
+**Vortex 0.2.1** is a playable personal Windows x64 preview. Open Violet Hours and press Space. Press X to mix or Shift+X for a second mixer window. The portable folder includes the application, 100 verified effects, an example project, its WAV and MIDI exports, notices and repeatable test results. The folder and local data are excluded from source control.
 
-**Planning pause, December 12, 2026.** This is a personal Windows music workstation plan. All three supplied briefs are included in the scope. The existing host experiment is a technical checkpoint only. There is no usable DAW to launch yet. No further development before review.
+The application is **Vortex**. The development folder is Vortex-Astra. This project has independent code, storage and tests.
+
+[What works](PROGRESS.md) · [Current limits](KNOWN_ISSUES.md) · [Next implementation tasks](TASKS.md) · [Build and test](HANDOFF.md)
+
+## Approved design and requirements
+
+The [review PDF](Vortex-Plan.pdf) captures the original plan at the review checkpoint. The owner subsequently authorized implementation. The 146 items in [the requirements register](docs/Coverage.md) describe the full target. See [current verification](docs/Verification.md) for delivered capabilities. The design chapters below include future features.
 
 ## Read in order
 
@@ -44,7 +50,7 @@
 34. [When each milestone is ready](docs/Sequence.md)
 35. [The synth and professional expansion](docs/SequenceLater.md)
 36. [How to prove a release works](TESTING.md)
-37. [First actions after approval](TASKS.md)
+37. [Remaining implementation tasks](TASKS.md)
 
 ## Source and project controls
 

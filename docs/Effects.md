@@ -1,6 +1,6 @@
 # One hundred individual effects
 
-> The personal collection uses 100 Airwindows Windows x64 plug-ins. Categories below are proposed browser groupings. They do not represent different editions of the same host.
+> The personal collection uses 100 Airwindows Windows x64 plug-ins. The insert picker groups these processors by category. They do not represent different editions of the same host.
 
 | Collection | Individual modules |
 | --- | --- |
@@ -15,9 +15,9 @@
 | Mix | Console7Channel, Console7Buss, Channel9, BussColors4, CStrip2, MidSide, Wider, StereoFX, PurestGain, BitDualPan |
 | Finish | DeBess, DeHiss, SoftGate, Gatelope, DeRez3, BitGlitter, ADClip8, ClipOnly2, Mastering, Monitoring |
 
-**Observed in a local host experiment.** All 100 loaded, ran a short stereo processing test and closed. The test checked state for the first parameter where available. It did not establish native editor behavior, musical quality, latency correctness, long sessions or reliable workstation recall.
+**Vortex 0.2.1.** All 100 individual x64 DLLs matched the [pinned manifest](../scripts/bank.csv). Each processed 96 stereo blocks of 256 samples at 48 kHz, produced finite non-silent output and closed. The host restored and compared all exposed parameter values where available. A second fixture independently inserted, saved, reopened and processed each effect through the song renderer. See [host checks](../out/Vortex/Checks/bank.txt) and [song checks](../out/Vortex/Checks/results.txt).
 
-**Before inclusion.** Match hashes to the pinned input manifest, preserve attribution, inspect gain at defaults and extremes, test mono compatibility, silence, bypass and independent instances. Require undo, save, reopen and actual rendered recall for every slot. Only count distinct passing processors in the shipped bank.
+**Further testing.** Listen at realistic and extreme settings. Measure mono compatibility, latency, silence, bypass transitions, independent instances and long-session stability. The packaged tests measure a short run.
 
 **Additional tools**  
 Granite is separate. A native parametric EQ, compressor with optional key input, gate, spectrum, tuner, phase correlation, utility trim, aligned delay and room reverb should be reachable without finding a particular legacy binary.

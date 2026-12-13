@@ -4,7 +4,7 @@
 
 | Gate | Focus | Requires | Pass criterion | Engineer-weeks |
 | --- | --- | --- | --- | --- |
-| P0 | Review the plan | Now | No application changes pending review. Decide scope and processing rules before resuming. | Review |
+| P0 | Review the plan | Complete | The owner authorized implementation after the plan and clarified the Vortex name. | Reviewed |
 | D1 | Audio and project foundation | P0 | Open, edit, hear, save, recover and null-test a generated two-track session. Prove stable device lifecycle and command history. | 4-7 |
 | D2 | Songwriting and arrangement | D1 | Create a multi-section song with an analog synth, native preset instrument, chords, patterns, piano roll, arrangement and automation. Edit and reopen it. | 6-11 |
 | D3 | Performance and recording | D2 | Capture keyboard, controller and audio takes with meter-aware lead-in. End on Space, edit the take and undo it once. | 5-9 |

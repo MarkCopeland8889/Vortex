@@ -2,6 +2,8 @@
 
 > Keep unit results, actual mouse and keyboard tests, live devices, plug-in compatibility, provider runs and human listening in separate columns.
 
+The [current results](PROGRESS.md) and [build commands](HANDOFF.md) apply to 0.2.1. The following release criteria extend beyond the preview.
+
 ## Repeatable audio tests
 
 Use deterministic offline fixtures for impulses, sines, silence, clipped input, key pulses, note boundaries, tempo ramps and meter changes. Exercise 44.1, 48 and 96 kHz, block sizes 64 through 1,024 and irregular tail blocks. Require zero dropped note-offs and finite output. Target a maximum one-sample error for conversions and compensated impulse alignment.

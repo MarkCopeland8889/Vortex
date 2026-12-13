@@ -2,6 +2,8 @@
 
 135 numbered sections plus the 11 owner decisions. The rows identify where to do the work and evidence to obtain. They are not completed tests. W is the workstation brief, S is Singularity, F is the workflow brief and U is subsequent direction. S codes in the milestone column designate synth phases. A stage can close only after all assigned applicable requirements pass. Requirements include every sub-list and acceptance bullet under the cited heading.
 
+The owner has now approved implementation. [Measured progress](../PROGRESS.md) and [current checks](Verification.md) describe the playable 0.2.1 build. The table retains the complete target even where only part is implemented.
+
 ## DAW brief
 
 | Ref | Section | Gate | Decision or acceptance evidence |
@@ -157,13 +159,13 @@
 | Ref | Section | Gate | Decision or acceptance evidence |
 | --- | --- | --- | --- |
 | U01 | Independent personal-use app | P0 | Work only in Vortex-Astra. Keep source, catalog, configs and backups independent of the previous project. |
-| U02 | Full plan before development | P0 | Present all requested scope, gates and evidence. Pause after the plan. No automatic resumption. |
+| U02 | Full plan before development | P0 | Plan presented and review pause honored. The owner then requested implementation. |
 | U03 | Logic-style workflow | D2 D4 | Write, synthesize, record and mix in one song. Review extended workflows X1-X4. |
 | U04 | Dedicated mixer | D4 | Open docked or separate mixer with channels, groups, buses and a fixed master. Restore layout. |
 | U05 | Open-source limiter | D4 | Instantiate Granite on the master and prove ceiling, time alignment, bypass and saved recall. |
 | U06 | External sidechain | D4 | Key bass reduction from kick. Prove no key leakage, aligned paths, recovery and missing-source handling. |
 | U07 | Around 100 open-source plug-ins | D4 D5 | Verify 100 distinct Airwindows effects against hashes, parameter recall and project reloading. |
-| U08 | No dedicated FL integration | D1 | Remove the earlier FL-specific experiment after approval. Verify operation with no FL installation. |
+| U08 | No dedicated FL integration | D1 | FL-specific path removed. Verify clean-machine operation without FL installed. |
 | U09 | Native instant sounds | D2 D5 | Search original or permitted patches, preview, play, edit macro values and recall the variation without FL. |
 | U10 | Native insert recording | D3 D4 | Record at multiple signal points, edit non-destructively, drag into a sampler and verify the original survives. |
 | U11 | Application name | P0 D1 | Name the app Vortex and its executable Vortex.exe. Vortex-Astra is the folder name only. |
