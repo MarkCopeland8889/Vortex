@@ -1,6 +1,6 @@
 # Vortex development handoff
 
-The owner completed plan review and requested implementation. The Vortex 0.3.0 personal preview is at application source checkpoint dd15f8f. Start with [the quick guide](START-HERE.md), [results](PROGRESS.md), [current gaps](KNOWN_ISSUES.md) and [remaining tasks](TASKS.md). The review PDF captures the earlier planning phase.
+The owner completed plan review and requested implementation. The Vortex 0.3.0 personal preview is at application source checkpoint e961872. Start with [the quick guide](START-HERE.md), [results](PROGRESS.md), [current gaps](KNOWN_ISSUES.md) and [remaining tasks](TASKS.md). The review PDF captures the earlier planning phase.
 
 ## Keep separate
 

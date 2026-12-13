@@ -1,18 +1,22 @@
 # Vortex 0.3.0
 
-Personal Windows x64 preview, December 13, 2026. Application source checkpoint dd15f8f. The previous release is preserved. [Launch Vortex](out/Vortex-0.3/Vortex.exe) · [Portable ZIP](out/Vortex-0.3.0-Windows-x64.zip) · [Start here](START-HERE.md) · [Limits](KNOWN_ISSUES.md)
+Personal Windows x64 preview, December 13, 2026. Application source checkpoint e961872. The previous release is preserved. [Launch Vortex](out/Vortex-0.3/Vortex.exe) · [Portable ZIP](out/Vortex-0.3.0-Windows-x64.zip) · [Start here](START-HERE.md) · [Limits](KNOWN_ISSUES.md)
 
 ## What changed
 
 - [Piano roll](out/Vortex-0.3/Previews/Piano.png) moves notes during playback and changes pitch as you drag. With the magnet on, the grabbed note's start lands on the closest project grid line. Choose Bar to follow the meter. Other selected notes keep their relative timing. Esc cancels and a completed drag takes one undo step. Fit shows dimmed portions outside the clip. Sessions retain the full note. Playback and exported MIDI use the portion inside the clip. Synth releases and effect tails are allowed to decay.
 - The roll has independent snap, straight, triplet and dotted grids through 1/128, two resize edges, horizontal zoom, octave controls, selection or region transposition and adjustable quantization. Drag over track numbers for ranges or in empty arrangement space for a marquee.
 - [Automation](out/Vortex-0.3/Previews/Automation.png) puts Master first. A shows the target menu under each track. Choose volume, pan, channel controls, synth settings or exposed insert parameters. Tempo changes by bar. The [mixer](out/Vortex-0.3/Previews/Mixer.png) offers three widths. Shift-drag a fader for fine changes or type a value using right-click. Sidebar gain is editable.
-- [Voicing](out/Vortex-0.3/Previews/Voicing.png) starts at four notes on the pad, extends to 13 voices and offers grids up to 10 by 10. The horizontal axis can retain the bass or invert the chord. Arp steps follow the song clock.
+- [Voicing](out/Vortex-0.3/Previews/Voicing.png) starts with Triad, 1-3-5-1, Seventh, Ninth, Eleventh and Thirteenth. The second row doubles the played root an octave up. Grids up to 12 by 12 preserve access to all 13 voices. The horizontal axis can retain the bass or invert the chord. Arp steps follow the song clock.
 - One native editor can stay open while playing, recording, adjusting a sound or controlling the transport. Its lower strip includes a clickable keyboard, Play keys, octave, Play, Rec and Panic. The active processor is shared with playback. Offline jobs have separate instances.
 - [938 selectable sounds](out/Vortex-0.3/Sound%20catalog.csv) include FluidR3 GM, GeneralUser GS, Virtual Playing Orchestra and Salamander drums. The [200 VST3 classes](docs/NativeCatalog.csv) include nine instruments and 191 effects from LSP and Surge Synth Team. The [100 Airwindows effects](scripts/bank.csv) remain available. [Source inventory](docs/SoundLibrary.md) distinguishes the installed content from the [additional references](docs/SourceIndex.csv).
 - Use Save As for older songs. This preview reads schema 1 and writes schema 2. User data lives in StudioData beside each executable.
 
-## Evidence
+## Voicing update
+
+The [Release checks](out/Vortex-0.3/Checks) passed 94 engine assertions, 81 interface checks, 100 Airwindows probes and 17 live editor checks. The [portable interface check](build/chord03/portable/interface.txt) also passed all 81. The original demo ID is preserved. All 7,333 ZIP entries matched SHA-256. The refreshed ZIP is 1,749,054,310 bytes with SHA-256 1E998C4205E797F6CE8ACA30638F0C7683F140953CB2E65A3C9947FD52A977CD.
+
+## Original 0.3.0 evidence at dd15f8f
 
 | Run | Outcome |
 | --- | --- |
