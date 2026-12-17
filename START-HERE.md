@@ -1,6 +1,17 @@
-# Vortex 0.3.0 for Windows x64
+# Vortex 0.3.1 for Windows x64
 
-Run Vortex.exe from the writable out/Vortex-0.3 folder. Keep the entire folder together, including Sounds, Processors, Airwindows, the two DLLs and Notices. This is a personal preview. No installer or account is needed.
+Run Vortex.exe from the writable out/Vortex-0.3.1 folder. Keep the entire folder together, including Sounds, Processors, Airwindows, the two DLLs and Notices. This is a personal preview. No installer or account is needed.
+
+## Explore the Library
+
+Open a song and press B or click Library. Drag the left edge of the panel to resize it.
+
+- Files opens on Sounds. Click a preset to hear it, then choose Add track or Replace sound if you want to use it. Search by name or filter by instrument family.
+- Click the folder icon, paste a path and press Enter, or use the up arrow to reach This PC. Click a folder to enter it. Use + to pin the open folder for next time. Click a pin to jump back. Right-click a custom pin to remove it. The menu beside the pins lists all locations and Refresh.
+- Click a WAV, AIFF, FLAC, MP3 or Ogg Vorbis file to listen. Clicking another sound switches the preview. Click empty space in Files to stop. The small slider changes preview volume independently of the song. Preview audio stays out of the recorded mix and export. Choose Import to add a file or Sampler to play a sample on keys. MIDI, SF2 and SFZ files also support preview.
+- AI shows Coming soon.
+- Browser opens Splice in a separate Microsoft Edge WebView2 profile. Enter a web address or search terms. Click a bookmark to open it or use the star to save or remove the current page. Expand gives the page more room. The menu also has zoom controls and Open in default browser for sites that require a separate browser. Switching tabs or closing the Library mutes the embedded page.
+- The Browser tab needs the WebView2 Runtime. Your usual browser bookmarks and logins stay separate. Vortex keeps pins and bookmarks in StudioData/Library.xml and browser data in StudioData/WebProfile. Keep this folder private.
 
 ## Move notes and hear the result
 
@@ -25,7 +36,7 @@ Run Vortex.exe from the writable out/Vortex-0.3 folder. Keep the entire folder t
 - Set quantization with the resolution beside Quantize. The percentage menu controls strength, swing, starts, ends and scope. Press Q to apply. This works with either magnet setting. Ctrl+Z reverses it.
 - In Instrument, move up the voicing pad from Triad to 1-3-5-1 (the root repeated one octave higher), Seventh, Ninth, Eleventh, Thirteenth and larger chords. The chord menu follows the same order. Move right to open the upper voices over a fixed bass, or switch on Inversions to rotate voices. Pick a grid up to 12 x 12 and drag the panel divider up for more room. Arp off opens the song-synced rate, gate, order, octave and swing options. Single note is the default when playing a keyboard.
 - Drag a track's sidebar level or its mixer fader. Hold Shift before dragging for 0.01 dB per pixel. Right-click to type a level and double-click for unity. The mixer width menu offers Slim, Narrow and Wide.
-- Choose Library > Sound library, or Add track > Sound library. Find a sound searches the 938 entries. The current sound button in Instrument can replace a patch on the current track. Bass and percussion often use lower keys. Try C2 for drums. See Sound catalog.csv for available patches.
+- Choose Library > Files > Sounds or Add track > Sound library to search the 938 entries. The current sound button in Instrument can replace a patch on the current track. Bass and percussion often use lower keys. Try C2 for drums. See Sound catalog.csv for available patches.
 - Choose Add track > VST3 instrument for Surge XT. In Inserts, use + Insert effect > Linux Studio Plugins (LSP) or Surge Synth Team. Scroll the parameter list, or choose Open native editor. The first plug-in or library load can pause the interface.
 
 Examples/Library.vtxsong plays the two SoundFonts, strings, brass and drums. Examples/Surge.vtxsong plays Surge XT through a compressor with a changing threshold. Each has a rendered WAV for comparison.
