@@ -2,7 +2,7 @@
 
 > Keep unit results, actual mouse and keyboard tests, live devices, plug-in compatibility, provider runs and human listening in separate columns.
 
-The [current results](PROGRESS.md) and [build commands](HANDOFF.md) apply to 0.3.0. Run the offscreen editor, stock catalog and sounds checks alongside CTest. For a human pass, drag notes across both clip edges while looping, undo and recover the tails with Fit. Play a hardware keyboard while browsing native presets, record from the plug-in strip and confirm note-offs after switching focus. The following release criteria extend beyond the preview.
+The [current results](PROGRESS.md) and [build commands](HANDOFF.md) apply to 0.3.1. Run the offscreen editor, stock catalog, sounds, library and browser checks alongside CTest. The browser suite uses a local page with a second destination. The optional --splice-test goes online in an isolated profile. For a listening pass, click several samples during playback, stop the last one on blank space, record the mix and confirm the previews are absent. Pin a folder and bookmark a page, restart, then verify both shortcuts. For a human pass, drag notes across both clip edges while looping, undo and recover the tails with Fit. Play a hardware keyboard while browsing native presets, record from the plug-in strip and confirm note-offs after switching focus. The following release criteria extend beyond the preview.
 
 ## Repeatable audio tests
 

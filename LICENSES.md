@@ -2,6 +2,7 @@
 
 Keep this build local and personal. These are engineering inventory notes. No commercial distribution, public releases, reverse migration, account access or purchases are authorized by the plan.
 
+- [Microsoft.Web.WebView2 1.0.3405.78](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.3405.78) supplies the headers and static x64 loader. The personal package includes WebView2-LICENSE.txt and WebView2-NOTICE.txt in Notices. The installed Windows runtime supplies the engine. No browser profile, Google Chrome binary or third-party service content is bundled.
 - [JUCE 9 terms](https://github.com/juce-framework/JUCE/blob/9.0.7/LICENSE.md) describe AGPLv3 and commercial licensing alternatives. Keep the upstream material and license notices. Review obligations before sharing.
 - [FST](https://github.com/pierreguillot/FTS) is a GPLv3-or-later compatibility header set. Verify permitted binaries and licenses individually. No Steinberg VST2 SDK bundle.
 - [Granite](https://github.com/epsilon-records/granite) uses the MIT license. Preserve notice for Nate Houk / Epsilon Records. [Airwindows source](https://github.com/airwindows/airwindows) has an MIT notice. Preserve [Chris Johnson's notice](docs/Airwindows-LICENSE.txt). Keep the 100 local binaries tied to their exact provenance.

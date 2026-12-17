@@ -1,6 +1,6 @@
 # Implementation queue
 
-The plan review is complete. Development is active. The current personal preview is Vortex 0.3.0. Read [the actual results](PROGRESS.md) and [remaining limits](KNOWN_ISSUES.md) before the broader [plan](ROADMAP.md). A checked item covers the stated work only.
+The plan review is complete. Development is active. The current personal preview is Vortex 0.3.1. Read [the actual results](PROGRESS.md) and [remaining limits](KNOWN_ISSUES.md) before the broader [plan](ROADMAP.md). A checked item covers the stated work only.
 
 ## D1 through D4
 
@@ -20,10 +20,12 @@ The plan review is complete. Development is active. The current personal preview
 ## D5 through D7
 
 - [x] Load two SF2 banks and two SFZ collections. Register 198 LSP classes, Surge XT and Surge XT Effects. Record the additional catalog sources separately.
-- [ ] Extend sampler mapping, library search and preview, metadata, asset relinking and licensed content. Check the remaining articulations and CLAP support.
+- [x] Open Files on Sounds with search, folder navigation, pins, and a preview that stays out of the recorded mix. Keep AI at Coming soon.
+- [x] Embed WebView2 with independent storage, bookmarks, navigation, expansion and an external browser option. Load Splice's public page while transport advances.
+- [ ] Extend sampler mapping, library indexing, metadata, asset relinking and licensed content. Check the remaining articulations and CLAP support.
 - [ ] Expand safe VST3 scanning, explicit path relinking, crash isolation, native editor interactions, auxiliary buses and parameter automation. Test other installed processors individually.
 - [ ] Share validated reversible operations with a local MCP adapter. Add consent, review, authorization boundaries and the two provider sessions. Run real account checks only when appropriate.
-- [ ] Add the protected browser and opt-in generation with provenance. Complete long-session and clean-machine testing. Check every applicable W, F and U requirement before workstation acceptance.
+- [ ] Test hands-on browser focus and media, download cancellation, profile clearing and runtime recovery. Add opt-in generation with provenance. Complete long-session and clean-machine testing. Check every applicable W, F and U requirement before workstation acceptance.
 
 ## Later work
 

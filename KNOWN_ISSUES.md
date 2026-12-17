@@ -1,9 +1,11 @@
-# Vortex 0.3.0 limits
+# Vortex 0.3.1 limits
 
 Use the preview for sketches and duplicate test projects. Keep separate backups of important audio. Physical performance, long sessions, recovery under interruption and clean-machine installation still need verification.
 
 | Area | Current behavior | Follow-up |
 | --- | --- | --- |
+| Files | Search covers the open folder or sound catalog. Patches and MIDI files play a short example or an independent score. A large instrument or slow drive can delay first sound. | Broad codec and articulation coverage, removable media, offline shares and long streaming runs |
+| Browser | Requires Microsoft Edge WebView2. Separate profile and bookmarks. Site permission requests are denied. Browser media uses Windows audio. Some sign-ins, downloads and protected media may require Open in default browser. | Physical keyboard and focus, multiple displays and scaling, service logins, profile clearing and interruption tests |
 | Recording | One target at a time. Recording proceeds linearly. Live monitoring is off. Capture stays in RAM for at most 240 seconds or 32 million frames, bounded by remaining media space. | Disk-backed capture, latency calibration, take lanes, comping, loop takes and crash recovery |
 | MIDI | Incoming keyboard channels share the selected part. Pedal sustain extends recorded note durations. Events from physical devices are consumed at callback boundaries. | Verify hardware, sample offsets, multi-channel CC, clock, expression and controller disconnects |
 | Storage | Project XML under 64 MB, 48 million frames per mono or stereo file, 96 million unique frames per song. Missing or changed audio prevents recall. The latest recovery snapshot is written after editing pauses. | Asset relinking, versioned journals and temporary capture fragments. Undo is in memory for up to 64 edits |
@@ -12,7 +14,7 @@ Use the preview for sketches and duplicate test projects. Keep separate backups 
 | Processing | Graph preparation, plug-in changes and media I/O can block the interface. Rebuilding can reset tails and some held voices. The audio engine retains compatible native voices. | Worker preparation, smoother live updates and extended real-time stress runs |
 | Routing | Up to 72 tracks, 12 inserts per chain, one separate group send per nongroup source. Groups require zero-latency inserts. Key detection is provided by Granite. | More sends, per-slot taps, latency on groups, additional plug-in bus layouts and independent true-peak verification |
 | Plug-ins | Discovery runs in a child. Playback and editors run in process. The active editor shares the playback instance. Large state snapshots can take time. A scan cannot rule out a processor crash. | Save first. Use Open safe copy to skip external instruments and all insert chains. Rescan a restored VST3 at the same path. Relocation, sandboxed runtime and other formats remain open |
-| Libraries and tools | 24 built-in synth patches, 938 sound choices, 200 bundled VST3 classes and 100 Airwindows effects. Only selected SFZ articulations were rendered. Additional catalog references are listed separately. | Sample coverage, metadata, streaming stress, CLAP, provider tools, generation, browser and the separate Singularity synth |
-| Validation | Simulated interface input, offline comparison and short silent Windows output checks. | Human listening through the actual device, hands-on GUI, physical inputs, extended load and clean-machine testing |
+| Libraries and tools | 24 built-in synth patches, 938 sound choices, 200 bundled VST3 classes and 100 Airwindows effects. Only selected SFZ articulations were rendered. Additional catalog references are listed separately. | Sample coverage, metadata, streaming stress, CLAP, provider tools, generation and the separate Singularity synth |
+| Validation | Simulated interface input, offline comparison and a prior silent Windows output check. The AI tab is a placeholder. | Human listening through the actual device, hands-on GUI, physical inputs, extended load and clean-machine testing |
 
 Vital and ValhallaFreqEcho are external test plug-ins. The package includes Surge XT and Linux Studio Plugins. No dedicated FL integration or content is included. No external accounts are needed for this preview.

@@ -1,4 +1,18 @@
-# Vortex 0.3.0
+# Vortex 0.3.1
+
+Personal Windows x64 preview, December 17, 2026. Application source 3038a2b. [Launch Vortex](out/Vortex-0.3.1/Vortex.exe) · [Portable ZIP](out/Vortex-0.3.1-Windows-x64.zip) · [Guide](START-HERE.md) · [Limits](KNOWN_ISSUES.md)
+
+Press B in a song to open [Files](out/Vortex-0.3.1/Previews/Library.png) on Sounds. Browse folders and drives, enter a path or use pins. One click auditions a sound and a blank click stops it. Select Import, Add track or Replace sound to edit the song. [AI](out/Vortex-0.3.1/Previews/AI.png) shows Coming soon. Browser opens Splice using a separate WebView2 profile with bookmarks and an expandable page.
+
+## Release checks
+
+- Debug and Release passed all three CTest suites. [Portable runs](build/portable031/status.txt) passed the engine's 94 assertions, 81 simulated interface checks, 100 Airwindows probes and 17 live editor checks. The [content runs](build/portable031/catalog/status.txt) processed all 200 stock classes and checked the 938-entry catalog, including two GM banks and 462 SFZ mappings.
+- [31 Library checks](build/portable031/library.txt) include auditions during playback and recording, silent captured mix during isolated preview, stale-request cancellation, invalid audio, folder history, pin persistence and AI tab behavior.
+- [13 embedded browser checks](build/portable031/browser.txt) passed on loopback. [7 online checks](build/portable031/splice.txt) passed with the actual Splice page title and advancing transport in a hidden panel. No account, paid downloads, physical devices or hands-on desktop interaction were tested for this update.
+- [Package](build/Release/package-031.log) compared 7,338 files with the build inputs. [ZIP verification](build/Release/archive-031.log) checked all 7,339 entries including the manifest by SHA-256. The archive is 1,750,501,408 bytes. SHA-256 is 09BCB92819817568F40D082781EFE398714EA3BD2FE16F7DE9E86D5D2A3894FD.
+- [Fresh extraction](build/Portable%20check%200.3.1/checks/status.txt) on this PC passed all 31 Library and 13 browser checks from a separate folder with spaces in its path. The executable, manifest, catalog, Files and AI preview images matched the packaged files.
+
+## Previous preview 0.3.0
 
 Personal Windows x64 preview, December 13, 2026. Application source checkpoint e961872. The previous release is preserved. [Launch Vortex](out/Vortex-0.3/Vortex.exe) · [Portable ZIP](out/Vortex-0.3.0-Windows-x64.zip) · [Start here](START-HERE.md) · [Limits](KNOWN_ISSUES.md)
 

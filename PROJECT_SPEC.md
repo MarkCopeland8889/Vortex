@@ -6,9 +6,11 @@ A personal, Windows-first production instrument for writing, tracking, arranging
 
 ## Current interaction requirements
 
+Library opens on Files with Sounds selected. Pins reopen folders with one click. Users can browse drives, open folders or paste paths. Click a supported sound to preview through the monitor. Selecting another replaces it. Empty space stops playback of the preview. Import and replacement are explicit. AI displays Coming soon. Browser embeds Chromium with address entry, site bookmarks, Splice and a profile separate from the song and the user's regular browsers.
+
 A dragged note follows its original grab point in real time. The piano magnet moves its onset to the closest selected grid line, including a Bar option. Moving a selection preserves relative timing. The first and last edges remain editable beyond the region. The saved event keeps its full length. Playback and MIDI export intersect it with the current region. Fit reveals the silent portions. One gesture produces one undo step.
 
-Native plug-in windows leave the transport and selected MIDI instrument active. Play keys enables typing from the native window. The master appears first with a tempo lane, regular mix controls and insert automation. Use [the operator guide](START-HERE.md) and [the limits](KNOWN_ISSUES.md) for the controls included in 0.3.0.
+Native plug-in windows leave the transport and selected MIDI instrument active. Play keys enables typing from the native window. The master appears first with a tempo lane, regular mix controls and insert automation. Use [the operator guide](START-HERE.md) and [the limits](KNOWN_ISSUES.md) for the controls included in 0.3.1.
 
 ## Source of truth
 The three supplied briefs were read in full. The functional requirements below are retained for traceability. Older assumptions about repository locations, legacy code, preserving an installed release, test counts, licensing and implementing Singularity immediately do not apply. For this independent line use only new tests, fresh code and primary upstream libraries. No legacy migration without a separate, user-supplied interchange specification. New priority requirements include an independent mixer, an open-source limiter with external key selection, approximately 100 individual open-source plugins and original native tools for instant sound selection and in-mixer recording. Dedicated FL integration has been dropped. No FL license, bridge or content will be used.

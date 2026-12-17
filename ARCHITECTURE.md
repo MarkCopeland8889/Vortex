@@ -2,8 +2,11 @@
 
 > The song is the source of truth. The audio callback consumes a prepared snapshot. The user can keep playing while a sample or AI response loads.
 
-## Implemented in 0.3.0
+## Implemented in 0.3.1
 
+- LibraryPane.hpp and LibraryView.hpp handle the tabs, keyboard focus, browser sizing and preview controls. LibraryModel.hpp indexes one requested folder on a worker and discards superseded results. Pins, bookmarks and monitor level live in StudioData/Library.xml.
+- Audition.hpp decodes local audio, renders a separate MIDI score or creates a library voice on its own worker. A request ID cancels obsolete output. Transport reads a preallocated ring of 48 stereo blocks after mix capture. No audition state goes into the song or the export graph.
+- Browser.cpp creates a WebView2 child on demand in StudioData/WebProfile. The owner thread updates bounds and mutes hidden pages. Weak callbacks and explicit close let the controller shut down before its parent. Tests use a separate temporary profile.
 - Main.cpp and Studio.hpp own the application, window, editor shell, device manager, snapshot publication, export worker and shutdown. Commands.hpp, Arrange.hpp, Editors.hpp, MixWindow.hpp and Ink.hpp handle actions, drawing and both mixer views.
 - Song.hpp defines the typed document, validation limits, tempo and meter sections. Document.hpp owns transactions, 64 undo records in memory, project XML, SHA-256 media checks and MIDI files. Split notes share one timing algorithm between the render and MIDI export paths.
 - Transport.hpp owns bounded queues and the sample clock, generated steps, pedal, lead-in and a preallocated take. Engine.hpp renders strips, group sends, external key detection, latency compensation and file exports. Voice.hpp runs built-in instruments.

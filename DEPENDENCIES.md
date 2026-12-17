@@ -1,6 +1,6 @@
 # Personal development dependencies
 
-Check the locked artifact digests in scripts/build.ps1, scripts/setup.ps1, scripts/bank.csv and [the pinned instrument artifacts](scripts/instruments.lock.json). Pin approved source tags, SHA-256, local use rights, retrieval date, tested architecture, supported channels and upgrade notes before changing any dependency. Re-run save/restore, native-editor and render tests on an update.
+Check the locked artifact digests in scripts/build.ps1, scripts/setup.ps1, scripts/webview.ps1, scripts/bank.csv and [the pinned instrument artifacts](scripts/instruments.lock.json). Pin approved source tags, SHA-256, local use rights, retrieval date, tested architecture, supported channels and upgrade notes before changing any dependency. Re-run save/restore, native-editor and render tests on an update.
 
 | Component | Evidence | Work still needed |
 | --- | --- | --- |
@@ -14,6 +14,7 @@ Check the locked artifact digests in scripts/build.ps1, scripts/setup.ps1, scrip
 | [Instruments and players](docs/SoundLibrary.md) | TinySoundFont a3621a1, sfizz 1.2.3, FluidR3, GeneralUser GS, Virtual Playing Orchestra and Salamander | Full sample and articulation coverage, long streaming runs |
 | [Bundled VST3s](docs/NativeCatalog.csv) | LSP 1.2.37 built locally for Windows x64 and portable Surge XT 1.3.4. 200 classes passed short runs. | Individual effect validation, performance and additional buses |
 | [FluidSynth](https://github.com/FluidSynth/fluidsynth) and [Signalsmith Stretch](https://signalsmith-audio.co.uk/code/stretch/) | Candidates | Test footprint, latency, sound, licensing, supported opcodes, large files and shutdown |
-| [WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/overview-features-apis), local agents and optional cloud | Research only | Recheck runtime, policy, account, quota and feature capability at point of use |
+| [WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/overview-features-apis) | Microsoft.Web.WebView2 1.0.3405.78, pinned NuGet digest in scripts/webview.ps1. Static x64 loader, existing Windows WebView2 Runtime. Tested loopback and public Splice navigation. | Recheck missing runtime, authentication, focus and mixed DPI |
+| Local agents and optional cloud | Research only | Recheck runtime, policy, account, quota and feature capability at point of use |
 
 Toolchain detection was local. No legacy project build, old dependency cache or original workstation code is a dependency.

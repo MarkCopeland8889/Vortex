@@ -1,10 +1,12 @@
 # Vortex
 
-[Launch Vortex](out/Vortex-0.3/Vortex.exe) · [Portable ZIP](out/Vortex-0.3.0-Windows-x64.zip) · [Quick start](START-HERE.md) · [Hear the example](out/Vortex-0.3/Examples/Violet%20Hours.wav) · [See the mixer](out/Vortex-0.3/Previews/Mixer.png)
+[Launch Vortex](out/Vortex-0.3.1/Vortex.exe) · [Portable ZIP](out/Vortex-0.3.1-Windows-x64.zip) · [Quick start](START-HERE.md) · [Hear the example](out/Vortex-0.3.1/Examples/Violet%20Hours.wav) · [See the mixer](out/Vortex-0.3.1/Previews/Mixer.png)
 
-**Vortex 0.3.0** is a playable personal Windows x64 preview. Open Violet Hours and press Space. Drag a note in the [piano roll](out/Vortex-0.3/Previews/Piano.png) while it plays. Use Fit to see muted parts outside the clip. Press A for automation, X for the mixer or Shift+X for a second mixer window. Open a native editor and use its Play keys strip to audition sounds.
+**Vortex 0.3.1** is a playable personal Windows x64 preview. Open Violet Hours and press **B** for the [Library](out/Vortex-0.3.1/Previews/Library.png). Files opens on the sound catalog. Click a sound to preview it, click blank space to stop and pin any accessible folder with +. Browser opens Splice with a bookmark bar in a separate WebView2 profile. AI shows Coming soon.
 
-[Browse 938 sounds](out/Vortex-0.3/Sound%20catalog.csv) · [200 stock VST3 classes](docs/NativeCatalog.csv) · [100 Airwindows effects](scripts/bank.csv) · [Source inventory and limits](docs/SoundLibrary.md) · [Hear the orchestra and drums](out/Vortex-0.3/Examples/Library.wav) · [Hear Surge with LSP](out/Vortex-0.3/Examples/Surge.wav)
+Press Space to play. Drag a note in the [piano roll](out/Vortex-0.3.1/Previews/Piano.png) while it plays. Use Fit to see muted parts outside the clip. Press A for automation, X for the mixer or Shift+X for a second mixer window. Open a native editor and use its Play keys strip to audition sounds.
+
+[Browse 938 sounds](out/Vortex-0.3.1/Sound%20catalog.csv) · [200 stock VST3 classes](docs/NativeCatalog.csv) · [100 Airwindows effects](scripts/bank.csv) · [Source inventory and limits](docs/SoundLibrary.md) · [Hear the orchestra and drums](out/Vortex-0.3.1/Examples/Library.wav) · [Hear Surge with LSP](out/Vortex-0.3.1/Examples/Surge.wav)
 
 Keep the complete folder together. Use Save As on older projects. The portable files and personal data stay outside source control.
 
