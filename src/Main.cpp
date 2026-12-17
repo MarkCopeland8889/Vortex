@@ -4,6 +4,8 @@
 #include "../tests/NativeSession.hpp"
 #include "../tests/Libraries.hpp"
 #include "../tests/LiveEditor.hpp"
+#include "../tests/Browser.hpp"
+#include "../tests/Library.hpp"
 using namespace va;
 class MainWindow final:public DocumentWindow {
 public:
@@ -22,12 +24,14 @@ class StudioApp final:public JUCEApplication {
  unique_ptr<MainWindow> window;
 public:
  const juce::String getApplicationName()override{return "Vortex";}
- const juce::String getApplicationVersion()override{return "0.3.0";}
+ const juce::String getApplicationVersion()override{return "0.3.1";}
  void initialise(const juce::String&)override{
   theme.setColour(PopupMenu::backgroundColourId,panel);theme.setColour(PopupMenu::highlightedBackgroundColourId,violet);
   theme.setColour(PopupMenu::highlightedTextColourId,back);LookAndFeel::setDefaultLookAndFeel(&theme);
   auto a=getCommandLineParameterArray();
   try{
+   if(a[0]=="--library-test"){setApplicationReturnValue(checkLibrary(File(a[1])));quit();return;}
+   if(a[0]=="--browser-test"||a[0]=="--splice-test"){setApplicationReturnValue(checkBrowser(File(a[1]),a[0]=="--splice-test"));quit();return;}
    if(a[0]=="--live-editor"){setApplicationReturnValue(checkLiveEditor(File(a[1])));quit();return;}
    if(a[0]=="--sounds"){setApplicationReturnValue(checkBanks(File(a[1])));quit();return;}
    if(a[0]=="--stock"){setApplicationReturnValue(checkStock(File(a[1]),a[2].getIntValue()));quit();return;}
@@ -53,8 +57,8 @@ public:
      require(tmp.overwriteTargetFileWithTemporary(),"Icon write failed");
     }
     capture("Start");app->make(0);capture("Arrange");app->dock=Studio::instrument;capture("Synth");app->dock=Studio::mixer;capture("Mixer");
-    app->setSize(1024,650);app->showFiles=true;app->dock=Studio::instrument;capture("Small");app->dock=Studio::effects;app->masterSelected=true;capture("Master");
-    app->showFiles=false;app->setSize(1366,768);app->make(2);capture("Pads");
+    app->setSize(1024,650);app->showLibrary(true);app->dock=Studio::instrument;capture("Small");app->dock=Studio::effects;app->masterSelected=true;capture("Master");
+    app->showLibrary(false);app->setSize(1366,768);app->make(2);capture("Pads");
     app->make(0);app->dock=Studio::instrument;app->synthPage=2;capture("Filter");
     app->setSize(1450,960);app->bottom=400;app->voicing=6;app->gridSize=10;app->inversion=3;app->arp=16;capture("Voicing");
     app->bottom=275;app->automation=true;
@@ -69,7 +73,7 @@ public:
     for(auto& [key,xml]:app->catalog)if(parseDesc(xml).name=="Compressor Stereo"){
      app->edit("Insert compressor",[&](Song& song){song.inserts.push_back({key,"",false,song.next++});});capture("Inserts");break;
     }
-    app->masterSelected=false;app->dock=Studio::piano;app->bottom=388;app->showFiles=false;
+    app->masterSelected=false;app->dock=Studio::piano;app->bottom=388;app->showLibrary(false);
     app->select(app->song.tracks[0].id,app->song.tracks[0].clips[0].id);
     app->edit("Note edges",[](Song& song){
      auto& c=song.tracks[0].clips[0];c.notes.clear();
@@ -79,6 +83,7 @@ public:
      }
     });
     app->keyTop=71;app->rollGrid=.5;app->fitRoll();capture("Piano");
+    app->bottom=290;app->showLibrary(true);capture("Library");app->shelf.change(LibraryPane::ai);capture("AI");app->showLibrary(false);
     quit();return;
    }
    if(a.size()&&!a[0].endsWithIgnoreCase(".vtxsong")){setApplicationReturnValue(2);quit();return;}

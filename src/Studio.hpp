@@ -1,6 +1,7 @@
 #pragma once
 #include "Ink.hpp"
 #include "Scanner.hpp"
+#include "LibraryPane.hpp"
 namespace va {
 struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
  enum Dock{piano,instrument,mixer,effects,detail,hidden};
@@ -107,6 +108,7 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
  void drawPads(Graphics&,Box);
  void chooseSound();
  void pickBank(bool add);
+ void applySound(SoundChoice,bool);
  struct Voicing {const char* label;int voices;bool doubleRoot=false;};
  // The menu and pad share an order. The two four-voice rows sound different.
  static constexpr Voicing voicings[]={
@@ -123,14 +125,26 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
  bool home=true,automation=false,showFiles=false,armed=false,recordRequest=false,masterSelected=false;
  bool noteFocus=false;
  Dock dock=piano;
- int split=255,bottom=292,trackH=58,scrollY=0,mixX=0,keyTop=74,sideW=230,scrollFX=0;
+ int split=255,bottom=292,trackH=58,scrollY=0,mixX=0,keyTop=74,scrollFX=0;
  std::map<int,int> heights;
  double zoom=1,leftBeat=0,grid=.25;
  int rowsBottom=0,width=0,height=0,edgeX=0;double px=0;
  String message="Ready",filter,lastHint;
  double messageAt=0;
  File lastPath;
- vector<File> recent,library;
+ vector<File> recent;
+ LibraryPane shelf;
+ void placeShelf(){
+  if(home||!showFiles){if(shelf.isVisible())shelf.hide();return;}
+  int w=shelf.widthFor(getWidth());shelf.setBounds(getWidth()-w,101,w,std::max(0,getHeight()-127));
+  if(!shelf.isVisible())shelf.open();
+ }
+ void showLibrary(bool open){
+  showFiles=open;placeShelf();
+  if(!open&&isShowing())grabKeyboardFocus();
+  repaint();
+ }
+ void resized()override{placeShelf();}
  struct ClipCopy{int offset;Region clip;double duration;};
  vector<ClipCopy> copiedBatch;
  double copiedSeconds=0;
@@ -139,7 +153,14 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
  
  int savedRev=-1,autosaveCountdown=0,tap=0;bool pre=false;
  const bool verify;
- explicit Studio(bool test=false):verify(test){
+ explicit Studio(bool test=false):shelf(engine,test?File{}:dataRoot()),verify(test){
+  addChildComponent(shelf);
+  shelf.onClose=[this]{showLibrary(false);};
+  shelf.onLayout=[this]{placeShelf();repaint();};
+  shelf.onFocus=[this]{releaseKeys();};
+  shelf.onImport=[this](File path,bool sampler){importFile(path,sampler);};
+  shelf.onSong=[this](File path){openFile(path);};
+  shelf.onPatch=[this](SoundChoice patch,bool add){applySound(patch,add);};
   setWantsKeyboardFocus(true);setMouseClickGrabsKeyboardFocus(true);setOpaque(true);
   doc.load(example());selectFirst();loadCatalog();
   if(!test){
@@ -152,7 +173,7 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
   rebuild();setSize(1450,900);
  }
  ~Studio()override{
-  stopTimer();scanner.reset();detached.reset();tips.reset();devices.removeMidiInputDeviceCallback({},&engine);devices.removeAudioCallback(&engine);
+  stopTimer();shelf.hide();shelf.web.close();scanner.reset();detached.reset();tips.reset();devices.removeMidiInputDeviceCallback({},&engine);devices.removeAudioCallback(&engine);
   devices.closeAudioDevice();closeNative(false);job.reset();
  }
  void say(String m){message=m;messageAt=Time::getMillisecondCounterHiRes();repaint();}
@@ -233,7 +254,7 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
   publish(std::move(ready));safeMode=false;say("Plug-ins restored from saved settings");
  }
  void activate(Song s,File path={},bool suspended=false){
-  auto r=make_unique<Renderer>(s,engine.hz.load(),catalog,false,suspended);
+  shelf.stop();auto r=make_unique<Renderer>(s,engine.hz.load(),catalog,false,suspended);
   safeMode=suspended;protectedSource=File{};tap=0;pre=false;masterSelected=false;
   releaseKeys();engine.send({Action::stop});engine.go(0);doc.load(std::move(s),path);publish(std::move(r));
   leftBeat=0;zoom=1;scrollY=mixX=0;heights.clear();selectFirst();home=false;keyTop=71;dock=piano;armed=typing=automation=false;autosaveCountdown=0;say("Opened "+song.name);
@@ -251,7 +272,7 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
  String title(){return (safeMode?String("Safe   "):String{})+song.name+(doc.dirty?" *":"");}
  static File projects(){return dataRoot().getChildFile("Projects");}
  void refreshFiles(){
-  recent.clear();library.clear();
+  recent.clear();
   auto list=[&](File root,String pattern,vector<File>& dest){
    if(!root.isDirectory()||root.isSymbolicLink())return;
    for(auto f:root.findChildFiles(File::findFiles,false,pattern))if(!f.isSymbolicLink())dest.push_back(f);
@@ -262,7 +283,8 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
   auto known=dataRoot().getChildFile("Recent.txt");
   if(known.existsAsFile()){StringArray a;a.addLines(known.loadFileAsString());for(auto& v:a)if(File::isAbsolutePath(v)&&v.endsWithIgnoreCase(".vtxsong")&&File(v).existsAsFile()&&std::find(recent.begin(),recent.end(),File(v))==recent.end())recent.push_back(File(v));}
   std::sort(recent.begin(),recent.end(),[](auto& a,auto& b){return a.getLastModificationTime()>b.getLastModificationTime();});
-  list(dataRoot().getChildFile("Library"),"*.wav;*.flac;*.aif;*.aiff;*.mid;*.midi",library);
+  if(shelf.isVisible()&&shelf.current.kind==Place::directory&&shelf.current.path.isAChildOf(dataRoot().getChildFile("Library")))
+   shelf.go(shelf.current,false);
  }
  void remember(File path){
   auto f=dataRoot().getChildFile("Recent.txt");dataRoot().createDirectory();
@@ -431,8 +453,8 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
  void drawSynth(Graphics&,Box);
  void drawAudio(Graphics&,Box);
  void dashboard(Graphics&);
- void files(Graphics&);
  void mouseDown(const MouseEvent& e)override{
+  if(shelf.isVisible())shelf.stop();
   if(e.eventComponent==this&&isShowing())grabKeyboardFocus();if(drag)cancelDrag();downAt=mouse=e.getPosition();right=e.mods.isPopupMenu();twice=e.getNumberOfClicks()>=2;control=e.mods.isCommandDown();shift=e.mods.isShiftDown();drag=nullptr;moved=false;gesture=idle;dragShape=hoverCursor();
   Fn action;for(auto i=hits.rbegin();i!=hits.rend();++i)if(i->area.contains(mouse)){action=i->fn;break;}
   if(action)attempt(action);if(drag)setMouseCursor(dragShape);repaint();

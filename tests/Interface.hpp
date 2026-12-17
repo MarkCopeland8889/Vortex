@@ -52,11 +52,11 @@ inline int verifyInterface(File dir){
   auto path=dir.getChildFile("interface.vtxsong");
   ui.doc.save(path);auto reopen=SessionIO::read(path);check(reopen.tracks.back().sample!=nullptr,"Sampler survives session reload");
   for(auto size:std::array<std::pair<int,int>,3>{{{1024,650},{1366,768},{1920,1080}}}){
-   ui.setSize(size.first,size.second);ui.showFiles=true;
+   ui.setSize(size.first,size.second);ui.showLibrary(true);
    for(int j=0;j<6;++j){ui.dock=(Studio::Dock)j;redraw();}
    check(!ui.hits.empty()&&ui.edgeX>ui.split,"Render six panel states at width "+String(size.first));
   }
-  ui.doc.dirty=false;ui.make(2);ui.setSize(1366,768);ui.showFiles=false;redraw();
+  ui.doc.dirty=false;ui.make(2);ui.setSize(1366,768);ui.showLibrary(false);redraw();
   auto boxFor=[&](String tip){for(auto& h:ui.hits)if(h.tip.startsWith(tip))return h.area.getCentre();throw std::runtime_error("Missing control "+tip.toStdString());};
   auto point=boxFor("Toggle step");mouse(point.x,point.y);pump(128);
   check(ui.region()&&ui.region()->notes.size()==1&&ui.region()->notes.front().pitch==36,"First drum step creates an editable MIDI pattern");
@@ -80,7 +80,7 @@ inline int verifyInterface(File dir){
   ui.attempt([&]{ui.enablePlugins();});check(ui.safeMode,"Unsuccessful restore keeps the safe graph");
   ui.openFile(path,true);pump();check(ui.safeMode&&ui.tr()!=nullptr,"Explicit safe open of saved sampler session");
   ui.enablePlugins();pump();check(!ui.safeMode,"Restore the graph after safe open");
-  ui.doc.dirty=false;ui.make(0);ui.setSize(1450,960);ui.showFiles=false;ui.bottom=295;redraw();pump();
+  ui.doc.dirty=false;ui.make(0);ui.setSize(1450,960);ui.showLibrary(false);ui.bottom=295;redraw();pump();
   int first=ui.selected;
   mouse(165,112);redraw();check(ui.automation&&ui.rowTop(0)==131+Studio::masterH+Studio::automationH,"Automation button and first Master lane");
   auto& fields=ui.targetsFor(first);

@@ -22,6 +22,7 @@ if(!(Test-Path 'third_party/JUCE/CMakeLists.txt')){
  if($LASTEXITCODE){throw 'JUCE extraction failed'}
 }
 & "$PSScriptRoot/setup.ps1"
+& "$PSScriptRoot/webview.ps1"
 if(!(Test-Path 'third_party/music/sfizz.dll') -or !(Test-Path 'third_party/music/tsf.h')){
  python "$PSScriptRoot/instruments.py" --deps
  if($LASTEXITCODE){throw 'Sound engine download failed'}

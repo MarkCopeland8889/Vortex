@@ -1,5 +1,6 @@
 #pragma once
 #include "Engine.hpp"
+#include "Audition.hpp"
 namespace va {
 // Each producer has its own ring. Publication never waits for a consumer.
 template<class T,int N>struct Ring {
@@ -47,6 +48,7 @@ struct Take {
  }
 };
 struct Transport final:AudioIODeviceCallback,MidiInputCallback {
+ Audition audition;
  std::atomic<Renderer*> pending{nullptr},retired{nullptr};
  Renderer* live=nullptr;Renderer* newest=nullptr;
  // Reclamation only on the owner thread, after the callback has released a graph.
@@ -258,6 +260,7 @@ struct Transport final:AudioIODeviceCallback,MidiInputCallback {
     }
    }
    for(int c=0;c<std::min(outputs,2);++c)if(out[c])FloatVectorOperations::copy(out[c]+base,live->mix.getReadPointer(c),n);
+   audition.mix(out,outputs,base,n);
    if(inputs&&in[0])for(int i=0;i<n;++i)high=std::max(high,std::abs(in[0][base+i]));
    if(lead){lead-=n;if(!lead){state=2;count=0;clearNotes();}}
    else if(moving){

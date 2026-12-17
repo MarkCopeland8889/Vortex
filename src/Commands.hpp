@@ -2,6 +2,7 @@
 namespace va {
 inline void Studio::timerCallback(){
  engine.collect();
+ if(shelf.isVisible())shelf.tick();
  if(nativePanel)attempt([&]{serviceNative();});
  if(drag&&(rangeDrag||marquee)&&moved&&(mouse.y<143||mouse.y>rowsBottom-14)){
   int prev=scrollY;
@@ -101,7 +102,7 @@ inline void Studio::insertFX(){
 inline void Studio::fileMenu(){
  int i=menu({"Projects","New song     Ctrl+N","Open...     Ctrl+O","Save     Ctrl+S","Save as...     Ctrl+Shift+S","Rename song","-","Import audio or MIDI","Bounce or export...","-","Audio & MIDI","Reset workspace","About Vortex","Exit","-","Open a safe copy...",safeMode?"Enable plug-ins":"Suspend plug-ins"});
  switch(i){
- case 0:if(discard()){closeNative(false);doc.dirty=false;engine.send({Action::stop});refreshFiles();home=true;}break;
+ case 0:if(discard()){closeNative(false);doc.dirty=false;engine.send({Action::stop});refreshFiles();showLibrary(false);home=true;}break;
  case 1:make(3);break;
  case 2:openFile();break;
  case 3:case 4:save(i==4);break;
@@ -109,8 +110,8 @@ inline void Studio::fileMenu(){
  case 7:importFile();break;
  case 8:bounceMenu();break;
  case 10:audioSettings();break;
- case 11:split=255;bottom=292;heights.clear();zoom=1;scrollY=0;leftBeat=0;showFiles=false;dock=piano;break;
- case 12:AlertWindow::showMessageBox(MessageBoxIconType::InfoIcon,"Vortex","Version 0.3.0  /  Windows preview\n\nSpace    Play or stop\nX    Mixer     R    Record     S    Split\nCtrl+D    Duplicate selection\nDouble-click an empty lane to draw a region.\nRight-click a track or clip for more actions.\n\nAudio tools by JUCE, Granite and Airwindows.","Done",this);break;
+ case 11:split=255;bottom=292;heights.clear();zoom=1;scrollY=0;leftBeat=0;showLibrary(false);dock=piano;break;
+ case 12:AlertWindow::showMessageBox(MessageBoxIconType::InfoIcon,"Vortex","Version 0.3.1  /  Windows preview\n\nSpace    Play or stop\nX    Mixer     R    Record     S    Split\nCtrl+D    Duplicate selection\nDouble-click an empty lane to draw a region.\nRight-click a track or clip for more actions.\n\nAudio tools by JUCE, Granite and Airwindows.","Done",this);break;
  case 13:JUCEApplication::getInstance()->systemRequestedQuit();break;
  case 15:openFile({},true);break;
  case 16:if(safeMode)enablePlugins();
@@ -347,6 +348,7 @@ inline void Studio::arpOptions(){
 inline String typingKeys(){return "AWSEDFTGYHUJKOLP;'";}
 inline bool Studio::keyPressed(const KeyPress& k){
  auto mods=k.getModifiers();int code=k.getKeyCode();bool cmd=mods.isCommandDown(),sh=mods.isShiftDown();
+ if(shelf.isVisible()&&shelf.textFocus())return true;
  if(noteGesture()&&code!=KeyPress::escapeKey)return true;
  if(home&&!cmd){if(code==KeyPress::returnKey)attempt([&]{make(0);});else return false;return true;}
  attempt([&]{
@@ -370,7 +372,7 @@ inline bool Studio::keyPressed(const KeyPress& k){
   if(code=='A')automation=!automation;
    if(code=='S')splitClip();if(code=='Q'&&region()&&!region()->audio)quantize();
   if(code==KeyPress::deleteKey||code==KeyPress::backspaceKey)erase();
-  if(code=='B')showFiles=!showFiles;
+  if(code=='B')showLibrary(!showFiles);
  });repaint();return true;
 }
 inline bool Studio::keyStateChanged(bool){

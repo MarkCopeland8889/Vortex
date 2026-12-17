@@ -82,11 +82,11 @@ inline void Studio::dashboard(Graphics& g){
 inline void Studio::paint(Graphics& g){
  hits.clear();width=getWidth();height=getHeight();g.fillAll(back);
  if(home){dashboard(g);return;}
- split=std::clamp(split,206,width/3);bottom=std::clamp(bottom,246,std::max(247,height-355));sideW=std::clamp(sideW,184,width/3);
- edgeX=width-(showFiles?sideW:0);rowsBottom=height-26-(dock==hidden?38:bottom);
+ split=std::clamp(split,206,width/3);bottom=std::clamp(bottom,246,std::max(247,height-355));
+ edgeX=showFiles?std::max(680,width-shelf.widthFor(width)):width;rowsBottom=height-26-(dock==hidden?38:bottom);
  px=(edgeX-split)*zoom/32.;
  scrollY=std::clamp(scrollY,0,std::max(0,rowTop((int)song.tracks.size())+scrollY-rowsBottom+28));
- header(g);arrangement(g);drawDock(g);if(showFiles)files(g);
+ header(g);arrangement(g);drawDock(g);
  box(g,{0,height-26,width,26},RGB(0xff171820));
  String msg=message;
  if(scanner)msg=scanner->status;
@@ -100,7 +100,7 @@ inline void Studio::paint(Graphics& g){
 }
 inline void Studio::header(Graphics& g){
  box(g,{0,0,width,61},panel);rule(g,0,60,width,1);
- mark(g,{12,12,36,36});bind({4,4,49,50},"Projects",[this]{if(discard()){doc.dirty=false;engine.send({Action::stop});refreshFiles();home=true;}});
+ mark(g,{12,12,36,36});bind({4,4,49,50},"Projects",[this]{if(discard()){doc.dirty=false;engine.send({Action::stop});closeNative(false);refreshFiles();showLibrary(false);home=true;}});
  tool(g,{54,14,30,32},menuIcon,"File and project menu",[this]{fileMenu();});
  label(g,{89,11,split-99,37},title(),17,white,true);bind({89,11,split-99,37},"File and project menu",[this]{fileMenu();});
  int x=split+4;
@@ -148,7 +148,7 @@ inline void Studio::header(Graphics& g){
  tool(g,{width-205,67,30,28},plusIcon,"Zoom in",[this]{zoom=std::min(24.,zoom*1.25);});
  tool(g,{width-162,67,32,28},keyboardIcon,"Typing keyboard   K / Esc",[this]{releaseKeys();typing=!typing;if(typing)dock=instrument;},typing,typing?mint:quiet);
  tool(g,{width-120,67,32,28},mixIcon,"Mixer   X",[this]{dock=dock==mixer?hidden:mixer;},dock==mixer,dock==mixer?violet:quiet);
- button(g,{width-80,68,66,26},"Library",[this]{showFiles=!showFiles;if(showFiles)refreshFiles();},showFiles);
+ button(g,{width-80,68,66,26},"Library",[this]{showLibrary(!showFiles);},showFiles);
 }
 inline void Studio::arrangement(Graphics& g){
  box(g,{0,101,edgeX,30},panel);rule(g,0,101,edgeX,1,back);
@@ -365,20 +365,5 @@ inline void Studio::arrangement(Graphics& g){
    stroke(g,v,white,4,2);
   }
  }
-}
-inline void Studio::files(Graphics& g){
- Box area{edgeX,101,sideW,height-127};box(g,area,panel);rule(g,edgeX,101,1,area.getHeight());
- label(g,{edgeX+17,111,sideW-60,30},"Library",19,white,true);
- tool(g,{width-40,110,28,28},closeIcon,"Close",[this]{showFiles=false;});
- button(g,{edgeX+14,156,sideW-28,30},"Import audio or MIDI",[this]{importFile();});
- button(g,{edgeX+14,195,sideW-28,30},"Sampler from file",[this]{importFile({},true);});
- button(g,{edgeX+14,234,sideW-28,30},"Sound library",[this]{pickBank(true);},true);
- label(g,{edgeX+16,275,sideW-28,30},"Saved clips",15,quiet,true);
- if(library.empty()){
-  label(g,{edgeX+16,310,sideW-30,25},"Right-click a clip and",14,quiet);
-  label(g,{edgeX+16,333,sideW-30,25},"choose Save to library.",14,quiet);
- }
- int y=310;for(auto f:library){if(y+34>height-32)break;button(g,{edgeX+14,y,sideW-28,30},f.getFileName(),[this,f]{importFile(f);});y+=34;}
- bind({edgeX-4,102,8,height-128},"Drag to resize library",[this]{drag=[this,w=sideW](int dx,int,bool){sideW=w-dx;};},MouseCursor::LeftRightResizeCursor);
 }
 }

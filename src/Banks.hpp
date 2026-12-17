@@ -18,10 +18,10 @@ inline File libraryFile(String id){
  require(root.isAChildOf(assets("Sounds"))&&root.existsAsFile()&&root.hasFileExtension("sf2;sfz"),"Missing sound in Sounds: "+id);
  return root;
 }
-// Banks and instrument instances are created and reclaimed only on the owner thread.
-// Copies share the sample data but each has independent voices, effects and MIDI.
+// The preview worker owns a separate cache. TinySoundFont copies and their
+// reference counts stay on the owning thread, away from the audio callback.
 inline tsf* sourceBank(const File& file){
- static std::map<String,shared_ptr<tsf>> banks;
+ static thread_local std::map<String,shared_ptr<tsf>> banks;
  auto path=file.getFullPathName();
  auto& owner=banks[path];
  if(!owner){
@@ -66,10 +66,10 @@ struct LibraryVoice final:Processor {
  int preset;
  String name;
  float temp[2*block]{};
- LibraryVoice(const Track& track,double rate,bool offline):preset(track.program),name(track.patchName){
-  auto path=libraryFile(track.soundFile);
+ LibraryVoice(const Track& track,double rate,bool offline,File auditionFile={}):preset(track.program),name(track.patchName){
+  auto path=auditionFile==File()?libraryFile(track.soundFile):auditionFile;
   if(path.hasFileExtension("sf2")){
-   font.reset(tsf_copy(sourceBank(path)));
+   font.reset(auditionFile==File()?tsf_copy(sourceBank(path)):tsf_load_filename(path.getFullPathName().toRawUTF8()));
    require(font&&preset<tsf_get_presetcount(font.get()),"Missing SoundFont program");
    tsf_set_output(font.get(),TSF_STEREO_UNWEAVED,int(rate),-4);
    require(tsf_set_max_voices(font.get(),128)!=0,"Insufficient SoundFont memory");

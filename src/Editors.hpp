@@ -207,7 +207,11 @@ inline void Studio::pickBank(bool add){
   }
   require(!found.isEmpty(),"No matching sound");int j=menu(found);if(j<0)return;i=indices[j];
  }
- auto opt=soundsList[i-1];int id=selected;
+ applySound(soundsList[i-1],add);
+}
+inline void Studio::applySound(SoundChoice opt,bool add){
+ require(add||(tr()&&tr()->midi()&&!masterSelected),"Select an instrument track to replace its sound");
+ releaseKeys();int id=selected;
  edit("Loaded "+opt.name,[&](Song& s){
   auto& t=add?s.add(bankSound,opt.name):*s.track(id);id=t.id;t.preset(bankSound);
   t.program=opt.program;t.soundFile=opt.path;t.patchName=opt.name;
