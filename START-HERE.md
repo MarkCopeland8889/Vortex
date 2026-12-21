@@ -1,6 +1,22 @@
-# Vortex 0.3.1 for Windows x64
+# Vortex 0.3.2 for Windows x64
 
-Run Vortex.exe from the writable out/Vortex-0.3.1 folder. Keep the entire folder together, including Sounds, Processors, Airwindows, the two DLLs and Notices. This is a personal preview. No installer or account is needed.
+Run Vortex.exe from the writable out/Vortex-0.3.2 folder. Keep the entire folder together, including Sounds, Processors, Airwindows, the two DLLs and Notices. This is a personal preview. No installer or account is needed.
+
+## Arrange and play
+
+- Drag a track name to reorder it. Drag a MIDI or audio region to hear it at its new time while playing. Drop past the left edge to land at beat zero. Hold near an edge to scroll. Drag a region edge to trim. Esc cancels the gesture and Ctrl+Z undoes a completed move.
+- In Piano roll choose Select (1) to move notes or draw a selection box. Choose Edit (2) to create notes, resize either end, or drag a note vertically to adjust its velocity. Right-click a note to delete it in either tool. Shift + right-click opens the note menu. The minus button zooms out to 16 times the Fit span.
+- In Instrument click the chord pad once. The pointer becomes the dot. Move freely, then click again to release. You can also drag and let go. With Inversions off, the played key stays at the bottom of the chord. Right-click the pad to return to single notes.
+- Vel off beside the pad toggles fixed velocity. Drag its slider and release to set a value, or click once to follow the pointer and again to keep it. Right-click the slider for a number. Played notes, chords, arpeggios and MIDI input use the fixed velocity when enabled.
+- Use Key shift on the tab bar to transpose live notes by up to six semitones in either direction. The shift applies after chord generation. The keyboard stays in place. Recording captures the shifted pitches. Existing notes stay unchanged. Out-of-range pitches are skipped.
+- Click a Vortex slider to move it without holding the button. Click again to set it or press Esc to cancel. Drag and release also works. Click a dB number to type a gain. New tracks and new masters start at 0 dB, three quarters of the way up. Existing mixes including Violet Hours retain their levels.
+
+## Try low latency
+
+Select the channel you want to hear and click Low latency in Piano roll or Instrument. Open the adjacent menu for Direct, Track FX and buffer size. In a narrow window the control reads LL.
+
+- Direct plays the selected instrument or audio lane. Track FX adds its inserts. Both skip other channels, sends, sidechains, delay compensation, master inserts and the master limiter. The master level still applies. Start with a comfortable monitoring volume. Click Low latency in the top toolbar to hear the full mix again. Offline export always uses the normal mix.
+- Buffer choices start at 32 samples. The driver decides which hardware sizes are available. A processing-only choice splits Vortex's work into smaller blocks inside the current device buffer. The status bar reports the actual device size. Changing device buffers may interrupt playback. Use a larger size if you hear crackles. Disable the mode before recording a mix or another track's output.
 
 ## Explore the Library
 
@@ -15,9 +31,9 @@ Open a song and press B or click Library. Drag the left edge of the panel to res
 
 ## Move notes and hear the result
 
-- Drag the middle of a note. The hand keeps the spot you grabbed under the pointer. With the piano magnet on, the start moves in steps to the nearest project grid line. Choose Grid > Bar to land on measure starts, including meter changes. Turn the magnet off for free movement. A selection follows the grabbed note and keeps its internal timing.
+- In Select, drag the middle of a note. The hand keeps the spot you grabbed under the pointer. With the piano magnet on, the start moves in steps to the nearest project grid line. Choose Grid > Bar to land on measure starts, including meter changes. Turn the magnet off for free movement. A selection follows the grabbed note and keeps its internal timing.
 - During playback you hear the new timing as the playhead reaches it, even before you release. When stopped, dragging between rows auditions pitch. Let go to place the note. Esc cancels a drag. Ctrl+Z undoes the whole move.
-- Pull either real end with the horizontal resize cursor. Notes can extend beyond either edge of a MIDI clip. Only the part inside plays or exports as MIDI. A synth release or effect tail can still ring. Click Fit to see the dimmed parts, including fully hidden notes. Grab them again or extend the right edge of the region to restore the tail. Trimming a MIDI region keeps its hidden notes.
+- In Edit, pull either real end with the horizontal resize cursor. Notes can extend beyond either edge of a MIDI clip. Only the part inside plays or exports as MIDI. A synth release or effect tail can still ring. Click Fit to see the dimmed parts, including fully hidden notes. Grab them again or extend the right edge of the region to restore the tail. Trimming a MIDI region keeps its hidden notes.
 
 ## Play through an open plug-in
 
@@ -32,7 +48,7 @@ Open a song and press B or click Library. Drag the left edge of the panel to res
 - Master is the first row. Click FX for its inserts and Granite limiter. Master automation starts on Tempo. Changes apply at bar boundaries. Drag vertically to change a tempo or click the BPM value to type it. Choose Master volume, pan or an insert from the same picker.
 - Drag over the track numbers to select a range. Shift-click a header for a range or Ctrl-click to add or remove tracks. Drag the name of a selected track to reorder a group. Drag in empty arrangement space to select regions across tracks. Ctrl+D duplicates the selected regions. Delete removes the selected regions.
 - The arrangement and piano roll have independent magnets. A lit magnet snaps your next edit. Pick a resolution down to 1/128, including dotted and triplet choices. Existing notes and regions stay put until edited.
-- In the piano roll, wheel or pinch over the notes to zoom horizontally at the pointer. Shift-wheel pans. Scroll over the keys to move up and down. The Oct buttons position the view and change the playable keyboard. Transpose accepts signed semitone amounts for the whole region or selected notes.
+- In the piano roll, wheel or pinch over the notes to zoom horizontally at the pointer. Shift-wheel pans. Scroll over the keys to move up and down. The Oct buttons position the view and change the playable keyboard. Use Transpose notes to shift an entire region or the selected notes by a signed number of semitones.
 - Set quantization with the resolution beside Quantize. The percentage menu controls strength, swing, starts, ends and scope. Press Q to apply. This works with either magnet setting. Ctrl+Z reverses it.
 - In Instrument, move up the voicing pad from Triad to 1-3-5-1 (the root repeated one octave higher), Seventh, Ninth, Eleventh, Thirteenth and larger chords. The chord menu follows the same order. Move right to open the upper voices over a fixed bass, or switch on Inversions to rotate voices. Pick a grid up to 12 x 12 and drag the panel divider up for more room. Arp off opens the song-synced rate, gate, order, octave and swing options. Single note is the default when playing a keyboard.
 - Drag a track's sidebar level or its mixer fader. Hold Shift before dragging for 0.01 dB per pixel. Right-click to type a level and double-click for unity. The mixer width menu offers Slim, Narrow and Wide.
@@ -41,7 +57,7 @@ Open a song and press B or click Library. Drag the left edge of the panel to res
 
 Examples/Library.vtxsong plays the two SoundFonts, strings, brass and drums. Examples/Surge.vtxsong plays Surge XT through a compressor with a changing threshold. Each has a rendered WAV for comparison.
 
-Use Save As on older projects to keep a copy in their original format. Vortex 0.3 reads format 1 and saves format 2. The 0.2.1 version cannot open these new saves.
+Use Save As on older projects to keep a copy in their original format. Vortex 0.3 reads format 1 and saves format 2. The 0.2.1 version cannot open these new saves. Use 0.3.2 for songs with new VST3 panel edits. Earlier versions ignore the new adjustment data.
 
 ## Hear the demo
 
@@ -59,7 +75,7 @@ Use the menu beside the Vortex icon to return to Projects. Try Keys & voice, Bea
 - Select a pitched track, open Instrument and choose a sound. The preset menu includes 24 patches, a search and options to save and load your own .vtxsound files. Use the Shape menu for oscillator, filter and envelope pages.
 - Press K to play from the computer keyboard. Start with A W S E D F T G. Try a chord type or an arpeggio rate. Esc releases notes and exits typing mode. Shortcuts which double as notes are unavailable while typing.
 - In Beat sketch, select Drum kit and open Instrument. Click Kick, then steps 1, 5, 9 and 13. Click Snare and add 5 and 13. Shift-click an empty step to accent it. Right-click a pad to assign an audio sample. Edit the same notes in Piano roll.
-- Double-click an empty instrument lane to add a region. In Piano roll, drag in empty space to draw, drag a note to move it or pull either edge to resize. Shift-drag selects several notes. Right-click a note for velocity.
+- Double-click an empty instrument lane to add a region. In Piano roll, choose Edit to draw or resize. Choose Select to move notes or select several. Shift + right-click a note to type its velocity.
 - Click the ruler to seek. Right-click it for tempo, meter or a one-bar cycle. Right-click the Cycle button to set a range in beats from zero. Ctrl+wheel zooms the arrangement. Shift+wheel scrolls across it.
 - Right-click a track for naming, color, grouping and volume automation. Right-click a clip to rename it, transpose MIDI or save to the library. B opens the library. Ctrl+I imports audio or MIDI.
 - S splits at the cursor. Q applies the chosen quantize settings. Ctrl+D duplicates. Ctrl+C, Ctrl+X and Ctrl+V work within the editor. Delete removes the selection. Ctrl+Z undoes and Ctrl+Y redoes.

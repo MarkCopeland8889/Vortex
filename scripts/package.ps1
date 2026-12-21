@@ -1,4 +1,4 @@
-param([string]$Name='Vortex-0.3.1')
+param([string]$Name='Vortex-0.3.2')
 $ErrorActionPreference='Stop'
 Set-Location (Split-Path -Parent $PSScriptRoot)
 if ($Name -notmatch '^Vortex(?:-[a-zA-Z0-9.]+)?$') { throw 'Use a versioned name under out' }
@@ -9,7 +9,7 @@ $exe=Join-Path $root 'build\Release\Vortex.exe'
 $artifacts=Join-Path $root 'build\Release\verification'
 $build=(Get-Item -LiteralPath $exe)
 if ($build.VersionInfo.ProductName -ne 'Vortex' -or $build.VersionInfo.OriginalFilename -ne 'Vortex.exe'){throw 'Incorrect app identity'}
-foreach($file in @('results.txt','bank.txt','interface.txt','live-editor.txt','library.txt','browser.txt')){
+foreach($file in @('results.txt','bank.txt','interface.txt','live-editor.txt','library.txt','browser.txt','performance.txt')){
  $result=Get-Item -LiteralPath (Join-Path $artifacts $file)
  $last=Get-Content -LiteralPath $result.FullName -Tail 1
  if($build.LastWriteTimeUtc -gt $result.LastWriteTimeUtc -or $last -notmatch '^[1-9].*passed$'){throw "Re-run Release -Test first. $file is missing a current pass."}
@@ -53,10 +53,10 @@ Copy-Item -LiteralPath 'scripts/bank.csv' -Destination (Join-Path $dest 'Notices
 foreach($asset in @('Violet Hours.wav','Violet Hours.vtxsong','score.mid','Library.vtxsong','Library.wav','Surge.vtxsong','Surge.wav')){
  Copy-Item -LiteralPath (Join-Path $artifacts $asset) -Destination (Join-Path $dest 'Examples')
 }
-foreach($check in @('bank.txt','results.txt','interface.txt','stock.txt','sounds.txt','live-editor.txt','library.txt','browser.txt')){
+foreach($check in @('bank.txt','results.txt','interface.txt','stock.txt','sounds.txt','live-editor.txt','library.txt','browser.txt','performance.txt')){
  Copy-Item -LiteralPath (Join-Path $artifacts $check) -Destination (Join-Path $dest 'Checks')
 }
-foreach($view in @('Start','Arrange','Synth','Mixer','Filter','Pads','Voicing','Automation','Inserts','Piano','Library','AI')){
+foreach($view in @('Start','Arrange','Synth','Mixer','Filter','Pads','Voicing','Automation','Inserts','Piano','Library','AI','Edit')){
  Copy-Item -LiteralPath "build/Release/views/$view.png" -Destination (Join-Path $dest 'Previews')
 }
 python "$PSScriptRoot/manifest.py" $Name
