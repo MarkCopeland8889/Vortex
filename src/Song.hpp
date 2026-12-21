@@ -300,7 +300,21 @@ inline void Song::validate()const{
  require(guid(uid)&&name.isNotEmpty()&&name.length()<=150&&next>0&&next<1000000000,"Invalid project identity");
  require(finite(bpm,30,300)&&num>=1&&num<=16&&(den==2||den==4||den==8||den==16)&&key>=0&&key<12&&finite(loopA,0,100000)&&finite(loopB,loopA+.0625,100010),"Invalid tempo, cycle or meter");
  require(finite(master,-72,12)&&finite(ceiling,-18,0)&&finite(drive,0,24)&&tracks.size()<=maxTracks,"Invalid master");
- std::set<int> ids;auto checkId=[&](int x){require(x>0&&x<next&&ids.insert(x).second,"Duplicate or invalid ID");};
+ // A typical session has sequential IDs. Validate them with one bounded bit
+ // table per edit. Sparse IDs in an imported or long-lived song stay legal.
+ constexpr int denseLimit=1<<20;
+ vector<uint64_t> used((std::min(next,denseLimit)+63)/64,0);
+ std::set<int> sparse;
+ size_t totalIds=0;
+ auto checkId=[&](int x){
+  require(x>0&&x<next,"Invalid ID");
+  require(++totalIds<250000,"Session too large");
+  if(x>=denseLimit){require(sparse.insert(x).second,"Duplicate ID");return;}
+  auto mask=uint64_t(1)<<(x&63);
+  auto& word=used[x>>6];
+  require((word&mask)==0,"Duplicate ID");
+  word|=mask;
+ };
  auto checkFX=[&](auto& chain){require(chain.size()<=12,"Maximum 12 effects per strip");for(auto& fx:chain){
   checkId(fx.id);require((knownFX(fx.name)||pluginKey(fx.name))&&fx.state.length()<=8000000,"Invalid insert");
   require(fx.settings.empty()||(pluginKey(fx.name)&&fx.settings.size()<=8192),"Invalid parameter collection");
@@ -329,7 +343,6 @@ inline void Song::validate()const{
    for(auto n:c.notes){checkId(n.id);require(n.pitch>=0&&n.pitch<128&&finite(n.vel,0,1)&&finite(n.at,-100000,100000)&&finite(n.len,.000001,100000),"Invalid MIDI note");}
   }
  }
- require(ids.size()<250000,"Session too large");
 }
 inline Song example(){
  Song s;s.master=-2;s.name="Violet Hours";s.bpm=104;s.minor=true;s.key=9;

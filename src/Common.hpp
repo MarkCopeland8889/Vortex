@@ -32,6 +32,8 @@ using Frame = int64_t;
 using Buffer = AudioBuffer<float>;
 constexpr int block = 256, maxTracks=72;
 constexpr double tau = 2 * std::numbers::pi;
+// Literal diagnostics need no heap allocation when validation succeeds.
+template<size_t N> inline void require(bool valid,const char (&message)[N]){if(!valid)throw std::runtime_error(message);}
 inline void require(bool valid, String message){if(!valid) throw std::runtime_error(message.toStdString());}
 inline String number(double x,int decimals=1){return String(x,decimals);}
 inline File executable(){return File::getSpecialLocation(File::currentExecutableFile);}

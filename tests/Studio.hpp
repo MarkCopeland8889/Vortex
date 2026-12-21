@@ -54,6 +54,18 @@ struct Checks {
    arp->process(nullptr,0,nullptr,0,6000);ok(!arp->lit[60],"Off-grid arp waits for the eighth-note boundary");
    arp->process(nullptr,0,nullptr,0,1);ok(arp->lit[60],"Arp enters on the next song-clock sample");
   }
+  {
+   Song s;auto& t=s.add(keys);auto& c=s.region(t,0,4,"Validation");
+   for(int i=0;i<130;++i)s.note(c,60,0,1);
+   s.next=999999999;c.notes[1].id=1048575;c.notes[2].id=1048576;c.notes[3].id=s.next-1;
+   s.validate();ok(true,"Accept IDs across bit boundaries and sparse high IDs without allocating for the largest ID");
+   auto& id=c.notes.back().id;
+   id=1048576;reject([&]{s.validate();},"Reject duplicate sparse note ID");
+   id=1048575;reject([&]{s.validate();},"Reject duplicate ID at last dense bit");
+   id=t.id;reject([&]{s.validate();},"Note and track IDs must be distinct");
+   id=-1;reject([&]{s.validate();},"Reject negative ID before indexing");
+   id=s.next;reject([&]{s.validate();},"Reject ID at next free number");
+  }
   Document d;d.load(example());int rev=d.revision;double before=d.song.bpm;
   d.edit("tempo",[](Song& s){s.tempo(121);});
   reject([&]{d.edit("stale",[](Song&){},rev);},"Reject stale revision");
