@@ -1,6 +1,13 @@
-# Vortex 0.3.2 for Windows x64
+# Vortex 0.3.3 for Windows x64
 
-Run Vortex.exe from the writable out/Vortex-0.3.2 folder. Keep the entire folder together, including Sounds, Processors, Airwindows, the two DLLs and Notices. This is a personal preview. No installer or account is needed.
+Run Vortex.exe from the writable out/Vortex-0.3.3 folder. Keep the entire folder together, including Sounds, Processors, Airwindows, the two DLLs and Notices. This is a personal preview. No installer or account is needed.
+
+## Start here in 0.3.3
+
+- Turn on Anchor beside Import. Click the ruler at the bar you want. Space starts there, the next press returns there, and another Space plays from the same spot. Right-click the ruler for Anchor here. Turn Anchor off to pause in place. Choosing an anchor outside Cycle switches Cycle off. Home or rewind returns the anchor to the beginning. Opening another song clears it.
+- In Instrument, press K for typing, hold A and move the dot. The dot selects the chord silently. A held key keeps common tones and changes the other notes as you move. Release the key to stop. To hear the exact chord steps, start in the left column with Inversions off.
+- Turn on Build above the pad. Going up from the bottom gives 1 3 5, then 1 3 5 1, then 1 3 5 7 1, then 1 3 5 7 1 9. The second 1 is an octave above the root. Higher rows keep adding tones within MIDI range. Turn Build off for independent chord shapes.
+- Press Ctrl+O to open an existing project. For a fresh extraction, choose Scan plug-ins > Import registrations from another Vortex build. Select the StudioData/Plug-ins folder beside your earlier personal preview. Only import a folder you trust. Installed modules are rescanned. You can also select individual VST3s.
 
 ## Arrange and play
 
@@ -16,6 +23,7 @@ Run Vortex.exe from the writable out/Vortex-0.3.2 folder. Keep the entire folder
 Select the channel you want to hear and click Low latency in Piano roll or Instrument. Open the adjacent menu for Direct, Track FX and buffer size. In a narrow window the control reads LL.
 
 - Direct plays the selected instrument or audio lane. Track FX adds its inserts. Both skip other channels, sends, sidechains, delay compensation, master inserts and the master limiter. The master level still applies. Start with a comfortable monitoring volume. Click Low latency in the top toolbar to hear the full mix again. Offline export always uses the normal mix.
+- If the selected channel is the only one playing, turn Low latency off. If a processor stops responding, use the project menu > Reload audio engine. This restores the full mix and reloads saved plug-in settings. It can interrupt tails. Seeking into held notes replays them from their attack. Drum hits and one-shot samples wait for the next hit.
 - Buffer choices start at 32 samples. The driver decides which hardware sizes are available. A processing-only choice splits Vortex's work into smaller blocks inside the current device buffer. The status bar reports the actual device size. Changing device buffers may interrupt playback. Use a larger size if you hear crackles. Disable the mode before recording a mix or another track's output.
 
 ## Explore the Library
@@ -57,7 +65,7 @@ Open a song and press B or click Library. Drag the left edge of the panel to res
 
 Examples/Library.vtxsong plays the two SoundFonts, strings, brass and drums. Examples/Surge.vtxsong plays Surge XT through a compressor with a changing threshold. Each has a rendered WAV for comparison.
 
-Use Save As on older projects to keep a copy in their original format. Vortex 0.3 reads format 1 and saves format 2. The 0.2.1 version cannot open these new saves. Use 0.3.2 for songs with new VST3 panel edits. Earlier versions ignore the new adjustment data.
+Use Save As on older projects to keep a copy in their original format. Vortex 0.3 reads format 1 and saves format 2. The 0.2.1 version cannot open these new saves. Use 0.3.2 or newer for songs with new VST3 panel edits. Earlier versions ignore the new adjustment data.
 
 ## Hear the demo
 
@@ -101,7 +109,9 @@ Capture uses RAM. Keep audio takes under four minutes or 32 million frames, whic
 
 Ctrl+S saves. Ctrl+Shift+S saves a new copy. Back up the whole project folder, including Audio. Previous saves go into Backups as .vtxbackup files. Use Open song for a backup and save the restored song under a new name. Check Recent projects for recovery copies after an interruption.
 
-To diagnose a faulty plug-in, choose Open safe copy on the home screen or use Ctrl+Shift+O. All insert chains are suspended and external instruments are silent. You can still edit notes and export MIDI. Vortex also opens a copy automatically if a required VST3 is unregistered or its file is missing. Restore the installed file at its registered path, scan it, then choose Enable plug-ins from the project menu. Keep the original until you have heard and saved the recovered mix.
+An unavailable plug-in opens a repair copy. Working channels remain playable. A missing instrument stays silent and a missing insert is skipped, so the mix can sound different. The original is protected. Choose Repair plug-ins in the project menu to see the track, the unavailable slot and its load error. Restore the file or rescan, then retry. Save the recovered mix under a new name after listening. Audio export waits for repair or an explicit bypass or removal. MIDI export is available.
+
+Songs saved by 0.3.3 remember each plug-in's name, maker, class and role. Vortex can reconnect a moved class if exactly one installed registration matches. For older songs, restore the same file at its registered location and rescan it. If a plug-in crashes on load, choose Open safe copy on the home screen or use Ctrl+Shift+O. This deliberately suspends all external instruments and inserts. Use Enable plug-ins after fixing the problem.
 
 If the app detects a changed WAV, restore the matching original recording from a backup. New saves store a SHA-256 checksum for each recording.
 

@@ -1,14 +1,18 @@
 # Vortex
 
-[Launch Vortex](out/Vortex-0.3.2/Vortex.exe) · [Portable ZIP](out/Vortex-0.3.2-Windows-x64.zip) · [Quick start](START-HERE.md) · [Hear the example](out/Vortex-0.3.2/Examples/Violet%20Hours.wav) · [See the mixer](out/Vortex-0.3.2/Previews/Mixer.png)
+[Launch Vortex](out/Vortex-0.3.3/Vortex.exe) · [Portable ZIP](out/Vortex-0.3.3-Windows-x64.zip) · [Quick start](START-HERE.md) · [Hear the example](out/Vortex-0.3.3/Examples/Violet%20Hours.wav) · [See the mixer](out/Vortex-0.3.3/Previews/Mixer.png)
 
-**Vortex 0.3.2** is a playable personal Windows x64 preview. Drag regions or tracks to the edges. Press **1** to select and move notes, **2** to draw, resize and adjust velocity. [Instrument](out/Vortex-0.3.2/Previews/Voicing.png) has a free-moving chord dot, fixed velocity and live transpose. [Low latency](out/Vortex-0.3.2/Previews/Edit.png) isolates the selected channel with optional inserts.
+**Vortex 0.3.3** is a playable personal Windows x64 preview. Drag regions or tracks to the edges. Press **1** to select and move notes, **2** to draw, resize and adjust velocity. [Instrument](out/Vortex-0.3.3/Previews/Voicing.png) has a free-moving chord dot, fixed velocity and live transpose. [Low latency](out/Vortex-0.3.3/Previews/Edit.png) isolates the selected channel with optional inserts.
 
-Open Violet Hours and press **B** for the [Library](out/Vortex-0.3.2/Previews/Library.png). Files opens on the sound catalog. Click a sound to preview it, click blank space to stop and pin any accessible folder with +. Browser opens Splice with a bookmark bar in a separate WebView2 profile. AI shows Coming soon.
+Open Violet Hours and press **B** for the [Library](out/Vortex-0.3.3/Previews/Library.png). Files opens on the sound catalog. Click a sound to preview it, click blank space to stop and pin any accessible folder with +. Browser opens Splice with a bookmark bar in a separate WebView2 profile. AI shows Coming soon.
 
-Press Space to play. Drag a note in the [piano roll](out/Vortex-0.3.2/Previews/Piano.png) while it plays. Use Fit to see muted parts outside the clip. Press A for automation, X for the mixer or Shift+X for a second mixer window. Open a native editor and use its Play keys strip to audition sounds.
+Enable **Anchor** next to Import and click the ruler. Space now returns to that beat when stopping. In Instrument, press **K**, hold **A** and move the dot. The dot stays silent on its own. Toggle **Build** to retain the octave root as you add sevenths and higher tones.
 
-[Browse 938 sounds](out/Vortex-0.3.2/Sound%20catalog.csv) · [200 stock VST3 classes](docs/NativeCatalog.csv) · [100 Airwindows effects](scripts/bank.csv) · [Source inventory and limits](docs/SoundLibrary.md) · [Hear the orchestra and drums](out/Vortex-0.3.2/Examples/Library.wav) · [Hear Surge with LSP](out/Vortex-0.3.2/Examples/Surge.wav)
+A missing plug-in opens a protected repair copy with healthy channels available. Use **Repair plug-ins** in the project menu. A fresh ZIP can import registrations by rescanning a trusted earlier StudioData/Plug-ins folder. The [guide](START-HERE.md) covers recovery and restarting the full mix.
+
+Press Space to play. Drag a note in the [piano roll](out/Vortex-0.3.3/Previews/Piano.png) while it plays. Use Fit to see muted parts outside the clip. Press A for automation, X for the mixer or Shift+X for a second mixer window. Open a native editor and use its Play keys strip to audition sounds.
+
+[Browse 938 sounds](out/Vortex-0.3.3/Sound%20catalog.csv) · [200 stock VST3 classes](docs/NativeCatalog.csv) · [100 Airwindows effects](scripts/bank.csv) · [Source inventory and limits](docs/SoundLibrary.md) · [Hear the orchestra and drums](out/Vortex-0.3.3/Examples/Library.wav) · [Hear Surge with LSP](out/Vortex-0.3.3/Examples/Surge.wav)
 
 Keep the complete folder together. Use Save As on older projects. The portable files and personal data stay outside source control.
 

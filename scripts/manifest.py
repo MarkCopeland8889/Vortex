@@ -3,7 +3,7 @@ from pathlib import Path
 from functools import cache
 import csv,hashlib,os,sys,stat,re
 base=Path(__file__).resolve().parents[1]
-name=sys.argv[1] if len(sys.argv)>1 else 'Vortex-0.3.2'
+name=sys.argv[1] if len(sys.argv)>1 else 'Vortex-0.3.3'
 if not re.fullmatch(r"Vortex-[a-zA-Z0-9.]+",name):raise ValueError(name)
 dest=base/'out'/name
 build=base/'build'
