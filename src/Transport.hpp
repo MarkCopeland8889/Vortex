@@ -222,7 +222,11 @@ struct Transport final:AudioIODeviceCallback,MidiInputCallback {
   if(!live||std::abs(live->rate-hz.load())>.01)return;
   int mode=monitor.load(),focus=selected.load();
   if(mode!=lastMonitor||(mode&&focus!=lastFocus)){
-   clearNotes();live->reset();lastMonitor=mode;lastFocus=focus;
+   // Preserve the monitored instrument across routing changes. Re-entering
+   // channels chase their sustained score notes at the current transport frame.
+   if(lastMonitor&&focus!=lastFocus){clearNotes();live->reset();}
+   else live->reset(focus);
+   lastMonitor=mode;lastFocus=focus;
    for(auto& channel:live->strips){channel->peak=0;channel->reduction=0;}
   }
   int limit=mode&&quantum.load()?std::clamp(quantum.load(),32,block):block;

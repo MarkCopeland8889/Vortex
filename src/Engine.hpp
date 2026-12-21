@@ -153,6 +153,17 @@ struct Strip {
  String loadedVoice;
  unique_ptr<granite::Engine> duck;
  Align before,after;
+ // The owner prepares a note-on index for each pitch. A discontinuity can
+ // restore a sustained note in bounded time without walking the entire score.
+ struct Starts {
+  std::array<vector<int>,128> byKey;
+  void build(const vector<Event>& events){
+   for(auto& v:byKey)v.clear();
+   for(int i=0;i<int(events.size());++i)if(events[i].vel>0)byKey[events[i].key].push_back(i);
+  }
+ };
+ Starts starts;
+ bool needChase=true;
  vector<Event> events;
  static vector<Event> scoreFor(const Song& s,const Track& t,double rate){
   vector<Event> events;
@@ -166,7 +177,7 @@ struct Strip {
  }
  // The UI writes a spare timeline. The audio thread only exchanges indices
  // at a block boundary. A mouse move never rebuilds plug-ins or waits for DSP.
- struct Timeline {vector<Event> events;vector<Region> waves;bool active=false;};
+ struct Timeline {vector<Event> events;Starts starts;vector<Region> waves;bool active=false;};
  std::array<Timeline,3> timelines;
  std::atomic<int> middle{1};
  int writing=2,reading=0;
@@ -174,7 +185,7 @@ struct Strip {
  void preview(const Song& s,const Track* track,double rate){
   auto& dst=timelines[writing];dst.active=track!=nullptr;
   if(track&&track->sound==wave)dst.waves=track->clips;
-  else if(track)dst.events=scoreFor(s,*track,rate);
+  else if(track){dst.events=scoreFor(s,*track,rate);dst.starts.build(dst.events);}
   writing=middle.exchange(writing|4)&3;
  }
  const vector<Region>& playingAudio()const{return timelines[reading].active?timelines[reading].waves:t.clips;}
@@ -216,12 +227,33 @@ struct Strip {
    duck=make_unique<granite::Engine>();duck->p[granite::kSidechain]=1;duck->p[granite::kCeiling]=0;
    duck->p[granite::kRelease]=t.relMs;duck->p[granite::kLookahead]=2;duck->setSampleRate((float)rate);
   }
-  events=scoreFor(s,t,rate);
+  events=scoreFor(s,t,rate);starts.build(events);
   // Reuse the streaming pool. carryVoices releases any changed scheduled notes.
   if(!suspended&&t.sound==bankSound){
    if(previous&&previous->t.sound==bankSound&&previous->t.soundFile==t.soundFile&&previous->t.program==t.program)
     instrument=previous->instrument;
    if(!instrument)instrument=make_shared<LibraryVoice>(t,rate,offline);
+  }
+ }
+ void chase(Frame start,double rate){
+  needChase=false;
+  if(!start||!t.midi()||t.sound==kit||(t.sound>=kick&&t.sound<=hats)||t.sound==sampler
+     ||(t.sound==bankSound&&t.soundFile.startsWith("Salamander/")))return;
+  const auto& events=playingEvents();
+  const auto& index=timelines[reading].active?timelines[reading].starts:starts;
+  for(auto& positions:index.byKey){
+   if(positions.empty())continue;
+   auto next=std::lower_bound(positions.begin(),positions.end(),start,[&](int i,Frame frame){return events[i].time<frame;});
+   if(next==positions.begin()||(next!=positions.end()&&events[*next].time==start))continue;
+   const auto& ev=events[*(next-1)];
+   if(ev.until<=start)continue;
+   if(instrument){
+    if(sounding[ev.key].vel>0||midi.getNumEvents()>=1500)continue;
+    midi.addEvent(MidiMessage::noteOn(1,ev.key,ev.vel),0);sounding[ev.key]=ev;
+   }else{
+    auto matches=[&](auto& v){return v.alive&&!v.releaseStep&&v.uid==ev.uid&&v.key==ev.key;};
+    if(!std::any_of(synth.voices.begin(),synth.voices.end(),matches))synth.event(t,ev,rate);
+   }
   }
  }
  void source(const Song& s,double rate,Frame start,int n,bool running,const ClockInfo& clock,int monitor=0){
@@ -232,6 +264,7 @@ struct Strip {
   }
   if((t.sound==external||t.sound==bankSound)&&!instrument){midi.clear();before.run(bus,n);return;}
   if(running){
+   if(needChase)chase(start,rate);
    if(t.sound==wave)for(auto& clip:playingAudio()){
     Frame at=s.frame(clip.at,rate),end=s.frame(clip.end(),rate);
     if(at>=start+n||end<=start)continue;
@@ -383,12 +416,14 @@ struct Renderer {
   if(r->instrument)r->midi.addEvent(vel>0?MidiMessage::noteOn(1,note,vel):MidiMessage::noteOff(1,note),0);
   else r->synth.event(r->t,{0,note,vel,-note-1},rate);
  }
- void panic(){
+ void panic(int keep=0){
   for(auto& r:strips){
+   if(r->t.id==keep)continue;
+   r->needChase=true;
    r->synth.voices={};r->sounding={};r->midi.clear();if(r->instrument){r->midi.addEvent(MidiMessage::allNotesOff(1),0);r->midi.addEvent(MidiMessage::allSoundOff(1),0);}
   }
  }
- void reset(){panic();limiter.reset();for(auto& r:strips)r->reset();}
+ void reset(int keep=0){panic(keep);limiter.reset();for(auto& r:strips)if(r->t.id!=keep)r->reset();}
  void render(Frame start,int n,bool playing,int monitor=0,int focus=0){
   ScopedNoDenormals noDenormals;
   auto section=song.atFrame(start,rate);

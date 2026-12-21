@@ -343,8 +343,8 @@ inline void Studio::drawSynth(Graphics& g,Box b){
  int hx=28+w;
  button(g,{hx,y,98,29},typing?"Typing on":"Typing off",[this]{releaseKeys();typing=!typing;},typing,mint);
  button(g,{hx+105,y,88,29},"Oct  "+String(octave),[this]{int i=menu({"0","1","2","3","4","5","6","7","8"},octave);if(i>=0){releaseKeys();octave=i;}});
- button(g,{hx+200,y,104,29},voicings[voicing].label,[this]{
-  StringArray menuItems;for(auto shape:voicings)menuItems.add(shape.label);
+ button(g,{hx+200,y,104,29},voicingName(voicing),[this]{
+  StringArray menuItems;for(int n=0;n<=maxRows;++n)menuItems.add(voicingName(n));
   int i=menu(menuItems,voicing);if(i>=0){releaseKeys();voicing=i;padX=padY=-1;gridSize=std::max(gridSize,voicing);}
  },voicing>0);
  button(g,{hx+311,y,100,29},arp?"Sync   1/"+String(arp):"Arp off",[this]{arpOptions();},arp!=0,mint,"Tempo-synced arpeggiator");
@@ -608,6 +608,6 @@ inline void Studio::drawAudio(Graphics& g,Box b){
   double gain=c->gain*std::min({1.,u*duration/std::max(c->fadeIn,.0000001),(1-u)*duration/std::max(c->fadeOut,.0000001)});
   int h=std::max(1,roundToInt(view.getHeight()*.46*std::min(1.,a.peaks[k]*gain)));
   rule(g,j+view.getX(),view.getCentreY()-h,1,h*2,col);}
- bind(view,"Seek inside audio",[this,view]{engine.go(region()->at+region()->len*(mouse.x-view.getX())/view.getWidth());});
+ bind(view,"Seek inside audio",[this,view]{seek(region()->at+region()->len*(mouse.x-view.getX())/view.getWidth());});
 }
 }

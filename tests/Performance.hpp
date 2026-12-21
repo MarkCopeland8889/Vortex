@@ -2,7 +2,7 @@
 #include "../src/Studio.hpp"
 namespace va {
 inline int verifyPerformance(File dir){
- dir.createDirectory();auto log=dir.getChildFile("performance.txt");log.replaceWithText("Vortex 0.3.2 / generated gestures, MIDI and monitor signals\n");
+ dir.createDirectory();auto log=dir.getChildFile("performance.txt");log.replaceWithText("Vortex 0.3.3 / generated gestures, MIDI and monitor signals\n");
  int count=0;
  try{
   auto app=make_unique<Studio>(true);auto& ui=*app;auto& engine=ui.engine;
@@ -86,14 +86,36 @@ inline int verifyPerformance(File dir){
   auto hitCreated=Pos(74+roundToInt((created.at+created.len*.5)*(ui.edgeX-74)/ui.region()->len),empty.y);
   down(hitCreated,true);up(hitCreated);check(ui.region()->notes.size()==2,"Edit right-click deletes");
   key('1');draw();down(note,true);up(note);check(ui.region()->notes.size()==1,"Select right-click deletes");
-  ui.activate(song);render();ui.dock=Studio::instrument;ui.gridSize=10;ui.voicing=1;ui.press(62);ui.release(62);render();draw();
+  ui.activate(song);render();ui.dock=Studio::instrument;ui.gridSize=10;ui.voicing=1;ui.typing=true;draw();
   auto pad=find("Voicing /");auto dot=Pos(pad.getX()+9,pad.getY()+8);
-  click(dot);render();
-  check(ui.riding&&ui.dragShape==MouseCursor::NoCursor&&ui.held.contains(62)&&ui.held.at(62).front()==62,"Chord dot follows without holding and uses the last played root");
+  click(dot);
+  check(render()==0&&ui.riding&&ui.dragShape==MouseCursor::NoCursor&&ui.held.empty(),"A click on the chord dot grabs the pointer silently");
   float before=ui.padX;auto cell=ui.inversion;hover(dot.translated(3,0));
   check(ui.padX>before&&ui.inversion==cell,"Continuous dot movement within a cell keeps its voicing");
-  hover(dot.translated(30,0));check(ui.inversion>cell&&ui.held.at(62).front()==62,"Cell transition keeps the bass for high voicings");
-  click(dot.translated(30,0));render();check(!ui.riding&&ui.held.empty()&&!engine.lit[62],"Second click releases chord and pointer");
+  hover(dot.translated(30,0));check(render()==0&&ui.inversion>cell&&ui.held.empty(),"Drag across cells without a key stays silent");
+  auto row=[&](int level){return Pos(pad.getX()+5,pad.getBottom()-1-roundToInt((level-.5)*pad.getHeight()/ui.gridSize));};
+  hover(row(1));key('A');check(render()>0&&ui.held.at(60)==vector<int>{60,64,67},"Typing plays the selected pad voicing");
+  hover(row(2));render();
+  check(ui.held.at(60)==vector<int>{60,64,67,72}&&engine.lit[72],"Moving the dot revoices an already held key");
+  click(row(2));render();check(!ui.riding&&ui.held.contains(60)&&engine.lit[60],"Releasing the pointer never releases a typed key");
+  ui.release(60);render();check(ui.held.empty()&&!engine.lit[60]&&!engine.lit[72],"Typed key owns the chord release");
+  draw();click(find("Build /").getCentre());check(ui.buildChords,"Build can be enabled on the pad");
+  vector<int> previous;
+  bool builds=true;
+  for(int level=1;level<=Studio::maxRows;++level){
+   ui.voicing=level;
+   auto current=ui.pitchesFor(60);
+   builds&=std::includes(current.begin(),current.end(),previous.begin(),previous.end())&&current.size()==level+2;
+   if(level==3)builds&=current==vector<int>{60,64,67,71,72};
+   if(level==4)builds&=current==vector<int>{60,64,67,71,72,74};
+   previous=current;
+  }
+  check(builds,"Each Build level adds a tone, retaining seventh and octave through all twelve levels");
+  ui.voicing=3;ui.song.minor=true;ui.setTranspose(2);
+  check(ui.pitchesFor(60)==vector<int>{62,65,69,72,74},"Cumulative minor voicings precede keyboard transpose");
+  ui.song.minor=false;ui.setTranspose(0);click(find("Build /").getCentre());
+  check(!ui.buildChords&&ui.pitchesFor(60)==vector<int>{60,64,67,71},"Build off restores normal seventh chord");
+  ui.typing=false;
   bool roots=true;
   for(int k=0;k<12;++k)for(int pitch=36;pitch<97;++pitch)for(int row=1;row<=Studio::maxRows;++row){
    auto shape=Studio::voicings[row];auto notes=harmony(pitch,k,k%2,shape.voices,11,false,shape.doubleRoot);
@@ -163,6 +185,27 @@ inline int verifyPerformance(File dir){
   ui.voicing=0;ui.press(60);check(render(128)>0&&engine.lit[60],"Direct plays before normal master lookahead");ui.release(60);
   ui.setMonitor(2);render();ui.press(64);check(render(256)>0&&engine.newest->strip(other)->peak==0,"Track FX mode keeps the selected instrument audible");
   ui.release(64);ui.setMonitor(0);check(render(1024)>.2f&&engine.quantum==0&&ui.selected==player&&!project.tracks[0].solo,"Leaving monitor restores the mix and buffer policy");
+  ui.playStop();render();
+  Song sustaining;sustaining.limit=false;sustaining.bpm=120;
+  for(int k=0;k<2;++k){
+   auto& part=sustaining.add(keys);auto& longNote=sustaining.region(part,0,32,"Sustain");
+   sustaining.note(longNote,60+k,0,28,.8f);
+  }
+  ui.activate(sustaining);render();draw();
+  auto pin=find("Anchor /").getCentre();click(pin);click({ui.beatX(16),115});render();
+  check(ui.anchor==16&&std::abs(engine.beat-16)<1.e-7&&!ui.doc.dirty,"Anchor follows ruler at bar five without editing the song");
+  key(KeyPress::spaceKey);check(render(2048)>.001&&engine.running,"Playback starting inside a long chord is audible");
+  ui.setMonitor(1);ui.setBuffer(32);check(render(2048)>.001&&engine.live->strips[1]->peak==0,"Direct retains selected sounding notes and isolates others");
+  ui.setMonitor(0);render(2048);
+  check(engine.live->strips[0]->peak>.001&&engine.live->strips[1]->peak>.001,"Sustained channels resume immediately when leaving Direct");
+  key(KeyPress::spaceKey);render();
+  check(!engine.running&&std::abs(engine.beat-16)<1.e-7,"Space returns to anchor");
+  key(KeyPress::spaceKey);render(480);
+  check(std::abs(engine.beat-16.02)<1.e-7,"Next Space starts at anchored position");
+  click(pin);key(KeyPress::spaceKey);render();
+  check(ui.anchor<0&&engine.beat>16&&!engine.running,"Anchor off pauses in place");
+  key(KeyPress::spaceKey);check(render(2048)>.001,"Pause and resume restores notes already in progress");
+  ui.seek(28);check(render(1024)==0,"Chase excludes the exact note-off boundary");
   ui.playStop();render();
   log.appendText(String(count)+" performance checks passed\n");return 0;
  }catch(const std::exception& e){log.appendText("FAIL "+String(e.what())+"\n");return 1;}

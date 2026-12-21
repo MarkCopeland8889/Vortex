@@ -42,7 +42,7 @@ inline void Studio::restoreBuffer(){
 inline void Studio::setMonitor(int quality){
  require(!recordRequest,"Finish the take before changing low latency mode");
  require(!quality||(tr()&&tr()->sound!=group),"Select an instrument or audio channel");
- releaseKeys();shelf.stop();
+ shelf.stop();
  engine.monitor=quality;
  if(quality){
   monitorQuality=quality;
@@ -96,11 +96,12 @@ inline void Studio::drawPlayTools(Graphics& g,Box b){
  }
 }
 inline void Studio::drawPerformance(Graphics& g,int left,int y,int ky){
- button(g,{left,y,75,23},String(gridSize)+" x "+String(gridSize),[this]{
+ button(g,{left,y,63,23},String(gridSize)+" x "+String(gridSize),[this]{
   StringArray items;for(int i=4;i<=maxRows;++i)items.add(String(i)+" x "+String(i));auto n=menu(items,gridSize-4);
   if(n>=0){releaseKeys();gridSize=n+4;inversion=std::min(inversion,gridSize-1);voicing=std::min(voicing,gridSize);padX=padY=-1;}
  },false,violet,"Voicing grid size");
- button(g,{left+80,y,122,23},inversions?"Inversions on":"Inversions off",[this]{releaseKeys();inversions=!inversions;},inversions,mint,"Rotate chord tones or hold the bass and spread upper voices");
+ button(g,{left+67,y,53,23},"Build",[this]{buildChords=!buildChords;revoiceHeld();say(buildChords?"Build on   /   Keep the octave and add each new chord tone":"Build off   /   Standard chord voicings");},buildChords,mint,"Build / Keep the octave root on all higher rows");
+ button(g,{left+124,y,78,23},"Inversions",[this]{inversions=!inversions;revoiceHeld();},inversions,mint,"Rotate chord tones or hold the bass and spread upper voices");
  Box padBox{left,y+28,202,std::max(21,ky-y-34)};
  bool fixed=engine.fixedVelocity>0;
  button(g,{left-69,y,62,23},fixed?"Vel "+String(velocity):"Vel off",[this]{setVelocity(velocity,!engine.fixedVelocity.load());},fixed,mint,"Fixed velocity / Enable or disable for played and recorded notes");
@@ -126,14 +127,12 @@ inline void Studio::drawPerformance(Graphics& g,int left,int y,int ky){
  }
  float u=padX<0?(column+.5f)/gridSize:padX,v=padY<0?(row+.5f)/gridSize:padY;
  dot(g,left+roundToInt(u*(padBox.getWidth()-1)),padBox.getBottom()-1-roundToInt(v*(padBox.getHeight()-1)),std::clamp(padBox.getHeight()/(gridSize*2),2,7),voicing?mint:dim);
- bind(padBox,"Voicing / Click to follow the dot, click again to release. Drag to set.",[this,padBox]{
-  if(right){releaseKeys();voicing=inversion=0;padX=padY=-1;return;}
-  releaseKeys();
-  padKey=lastRoot>=0?lastRoot:(octave+1)*12+song.key;
+ bind(padBox,"Voicing / Hold typing keys to play. Move the dot to change the chord. Click again to release.",[this,padBox]{
+  if(right){voicing=inversion=0;padX=padY=-1;revoiceHeld();return;}
   follow([this,old=voicing,col=inversion,x=padX,y=padY]{
-   release(padKey);padKey=-1;voicing=old;inversion=col;padX=x;padY=y;
+   voicing=old;inversion=col;padX=x;padY=y;revoiceHeld();
   });
-  drag=[this,padBox](int,int,bool end){
+  drag=[this,padBox](int,int,bool){
    int prev=voicing*16+inversion;
    padX=std::clamp(float(mouse.x-padBox.getX())/(padBox.getWidth()-1),0.f,1.f);
    padY=std::clamp(float(padBox.getBottom()-1-mouse.y)/(padBox.getHeight()-1),0.f,1.f);
@@ -141,10 +140,9 @@ inline void Studio::drawPerformance(Graphics& g,int left,int y,int ky){
    // in the cell containing its centre. Keep the drawn dot continuous.
    inversion=std::min(gridSize-1,int(padX*gridSize));
    voicing=1+std::min(gridSize-1,int(padY*gridSize));
-   if(end){release(padKey);padKey=-1;return;}
-   if(prev!=voicing*16+inversion||!held.contains(padKey)){
-    release(padKey);press(padKey);
-    say(noteName(padKey)+"   /   "+String(voicings[voicing].label)+"   /   "+(inversions?"Inversion ":"Spread ")+String(inversion));
+   if(prev!=voicing*16+inversion){
+    revoiceHeld();
+    say(voicingName(voicing)+"   /   "+(inversions?"Inversion ":"Spread ")+String(inversion)+(typing?"   /   Play typing keys":"   /   K enables typing keys"));
    }
   };
  },MouseCursor::PointingHandCursor);

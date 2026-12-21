@@ -292,7 +292,7 @@ inline void Studio::selectBox(std::set<int> seed){
  say(String(regions.size())+" regions selected");
 }
 inline void Studio::changeOctave(int n){
- releaseKeys();lastRoot=-1;octave=std::clamp(n,0,8);
+ releaseKeys();octave=std::clamp(n,0,8);
  keyTop=std::min(127,(octave+1)*12+std::max(3,(bottom-72)/28));
 }
 inline void Studio::fitRoll(){

@@ -162,10 +162,17 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
   {"9 voices",9,false},{"10 voices",10,false},{"11 voices",11,false},{"12 voices",12,false},{"13 voices",13,false}
  };
  static constexpr int maxRows=int(std::size(voicings))-1;
- int octave=4,voicing=0,inversion=0,arp=0,lastRoot=-1,velocity=100;
+ int octave=4,voicing=0,inversion=0,arp=0,velocity=100;
  bool editTool=false;
  float padX=-1,padY=-1;
- int padKey=-1;
+ bool buildChords=false;
+ String voicingName(int n)const{
+  if(!buildChords||n<3)return voicings[n].label;
+  if(n>=7)return String(voicings[n].voices+1)+" voices";
+  return String(voicings[n].label)+" + 8ve";
+ }
+ vector<int> pitchesFor(int key);
+ void revoiceHeld();
  void drawPerformance(Graphics&,int,int,int);
  void drawPlayTools(Graphics&,Box);
  void setTranspose(int);
@@ -300,8 +307,28 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
   auto built=make_unique<Renderer>(stack.back().before,engine.hz.load(),catalog,false,safeMode,engine.newest,nativePanel?&nativeLink:nullptr);
   say(doc.history(redo));publish(std::move(built));reconcile();autosaveCountdown=35;
  }
+ // The anchor is a session navigation choice. Traversing a song never dirties it.
+ double anchor=-1;
+ void seek(double beat){
+  if(recordRequest)return;
+  beat=std::clamp(beat,0.,100000.);
+  if(anchor>=0)anchor=beat;
+  engine.go(beat);
+ }
+ void setAnchor(double beat){
+  if(recordRequest){say("Finish recording first");return;}
+  anchor=beat<0?-1:std::clamp(beat,0.,100000.);
+  say(anchor<0?String("Anchor off   /   Space pauses in place"):String("Anchor on   /   Space returns here. Click the ruler to move it."));
+ }
  void playStop(){
-  if(engine.running||recordRequest){releaseKeys();engine.send({Action::stop});return;}
+  if(engine.running||recordRequest||starting){
+   starting=false;releaseKeys();engine.send({Action::stop});
+   if(anchor>=0){
+    engine.go(anchor);
+    if(beatX(anchor)<split||beatX(anchor)>=edgeX)leftBeat=song.startOf(song.atBeat(anchor).barAt(anchor));
+   }
+   return;
+  }
   require(engine.connected||verify,"Open Audio settings and select an output");scheduleDirty();starting=true;engine.send({Action::play});
  }
  void record(){
@@ -337,7 +364,7 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
   safeMode=suspended;protectedSource=File{};tap=0;pre=false;masterSelected=false;
   if(drag)cancelDrag();
   if(engine.monitor.load())setMonitor(0);
-  lastRoot=-1;starting=false;releaseKeys();engine.send({Action::stop});engine.go(0);doc.load(std::move(s),path);publish(std::move(r));
+  anchor=-1;starting=false;releaseKeys();engine.send({Action::stop});engine.go(0);doc.load(std::move(s),path);publish(std::move(r));
   leftBeat=0;zoom=1;scrollY=mixX=0;heights.clear();selectFirst();home=false;keyTop=71;dock=piano;armed=typing=automation=false;autosaveCountdown=0;say("Opened "+song.name);
  }
  String input(String title,String value){

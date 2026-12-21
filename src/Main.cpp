@@ -25,7 +25,7 @@ class StudioApp final:public JUCEApplication {
  unique_ptr<MainWindow> window;
 public:
  const juce::String getApplicationName()override{return "Vortex";}
- const juce::String getApplicationVersion()override{return "0.3.2";}
+ const juce::String getApplicationVersion()override{return "0.3.3";}
  void initialise(const juce::String&)override{
   theme.setColour(PopupMenu::backgroundColourId,panel);theme.setColour(PopupMenu::highlightedBackgroundColourId,violet);
   theme.setColour(PopupMenu::highlightedTextColourId,back);LookAndFeel::setDefaultLookAndFeel(&theme);
@@ -62,7 +62,7 @@ public:
     app->setSize(1024,650);app->showLibrary(true);app->dock=Studio::instrument;capture("Small");app->dock=Studio::effects;app->masterSelected=true;capture("Master");
     app->showLibrary(false);app->setSize(1366,768);app->make(2);capture("Pads");
     app->make(0);app->dock=Studio::instrument;app->synthPage=2;capture("Filter");
-    app->setSize(1450,960);app->bottom=400;app->voicing=6;app->gridSize=10;app->inversion=3;app->arp=16;app->setVelocity(94,true);app->setTranspose(2);capture("Voicing");app->setTranspose(0);
+    app->setSize(1450,960);app->bottom=400;app->voicing=6;app->gridSize=10;app->buildChords=true;app->inversion=3;app->arp=16;app->setVelocity(94,true);app->setTranspose(2);capture("Voicing");app->setTranspose(0);
     app->bottom=275;app->automation=true;
     app->edit("Example automation",[](Song& song){
      song.setSection({4,124,4,4});song.setSection({6,98,4,4});
@@ -85,7 +85,7 @@ public:
      }
     });
     app->keyTop=71;app->rollGrid=.5;app->fitRoll();capture("Piano");
-    app->setTool(true);app->setMonitor(1);capture("Edit");app->setMonitor(0);app->setTool(false);
+    app->setAnchor(8);app->setTool(true);app->setMonitor(1);capture("Edit");app->setMonitor(0);app->setTool(false);app->setAnchor(-1);
     app->bottom=290;app->showLibrary(true);capture("Library");app->shelf.change(LibraryPane::ai);capture("AI");app->showLibrary(false);
     quit();return;
    }

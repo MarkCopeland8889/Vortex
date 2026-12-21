@@ -110,10 +110,10 @@ inline void Studio::header(Graphics& g){
  tool(g,{54,14,30,32},menuIcon,"File and project menu",[this]{fileMenu();});
  label(g,{89,11,split-99,37},title(),17,white,true);bind({89,11,split-99,37},"File and project menu",[this]{fileMenu();});
  int x=split+4;
- tool(g,{x,14,30,32},backIcon,"Return to start   Home",[this]{engine.go(0);leftBeat=0;});
- tool(g,{x+33,14,30,32},stopIcon,"Stop and rewind",[this]{engine.send({Action::stop});engine.go(0);leftBeat=0;});
+ tool(g,{x,14,30,32},backIcon,"Return to start   Home",[this]{seek(0);leftBeat=0;});
+ tool(g,{x+33,14,30,32},stopIcon,"Stop and rewind",[this]{releaseKeys();starting=false;engine.send({Action::stop});engine.go(0);leftBeat=0;if(anchor>=0)anchor=0;});
  box(g,{x+68,12,42,36},mint,7);
- tool(g,{x+68,12,42,36},engine.running?pauseIcon:playIcon,"Play / pause   Space",[this]{playStop();},false,back);
+ tool(g,{x+68,12,42,36},engine.running?(anchor>=0?stopIcon:pauseIcon):playIcon,anchor>=0?"Play / return to anchor   Space":"Play / pause   Space",[this]{playStop();},false,back);
  tool(g,{x+114,13,34,34},recIcon,"Record selected track   R",[this]{record();},recordRequest,red);
  tool(g,{x+151,13,34,34},loopIcon,"Cycle region   /   Right-click to set range",[this]{
   if(right){
@@ -128,7 +128,7 @@ inline void Studio::header(Graphics& g){
  auto value=String(1+barNo).paddedLeft('0',3)+"  "+two(1+int(local/scale)%here.num)+"  "+two(1+int(local/scale*4)%4);
  box(g,{x,9,122,42},back,6);
  label(g,{x+3,8,116,44},engine.count.load()>0?"Count  "+String(engine.count.load()):value,18,engine.count?red:mint,true,Justification::centred,true);
- bind({x,9,122,42},"Jump to bar",[this]{auto b=input("Go to bar",String(1+song.atBeat(engine.beat).barAt(engine.beat)));if(b.isNotEmpty()){auto beat=song.startOf(std::clamp(b.getIntValue(),1,100000)-1);engine.go(beat);leftBeat=beat;}});
+ bind({x,9,122,42},"Jump to bar",[this]{auto b=input("Go to bar",String(1+song.atBeat(engine.beat).barAt(engine.beat)));if(b.isNotEmpty()){auto beat=song.startOf(std::clamp(b.getIntValue(),1,100000)-1);seek(beat);leftBeat=beat;}});
  x+=132;
  button(g,{x,14,84,32},number(here.tempo,here.tempo==std::floor(here.tempo)?0:1)+" BPM",[this,here]{auto v=input("Tempo from bar "+String(here.measure+1),number(here.tempo,2));if(v.isNotEmpty())edit("Tempo changed",[&](Song& s){auto current=here;current.tempo=v.getDoubleValue();s.setSection(current);});});
  button(g,{x+90,14,48,32},String(here.num)+"/"+String(here.den),[this,here]{StringArray a{"3/4","4/4","5/4","6/8","7/8","9/8","12/8"};auto i=menu(a);if(i>=0)edit("Time signature",[&](Song& s){auto current=here;current.num=a[i].getIntValue();current.den=a[i].fromFirstOccurrenceOf("/",false,false).getIntValue();s.setSection(current);});});
@@ -138,8 +138,10 @@ inline void Studio::header(Graphics& g){
  tool(g,{width-128,14,30,32},saveIcon,"Save song   Ctrl+S",[this]{save(false);});
  button(g,{width-90,14,76,32},job?"Cancel":"Export",[this]{bounceMenu();},true,violet);
  box(g,{0,61,width,40},deck);
- button(g,{12,68,100,26},"+   Add track",[this]{addTrack();});
- button(g,{119,68,65,26},"Import",[this]{importFile();});
+ int addWidth=std::min(99,split-154);
+ button(g,{10,68,addWidth,26},addWidth<77?"+ Add":"+  Add track",[this]{addTrack();});
+ button(g,{15+addWidth,68,59,26},"Import",[this]{importFile();});
+ button(g,{79+addWidth,68,67,26},"Anchor",[this]{setAnchor(anchor>=0?-1:engine.beat.load());},anchor>=0,mint,"Anchor / Space returns to the chosen ruler position");
  int a=split+3;
  tool(g,{a,67,28,28},undoIcon,"Undo   Ctrl+Z",[this]{undo(false);},false,doc.past.empty()?dim:white);
  tool(g,{a+32,67,28,28},redoIcon,"Redo   Ctrl+Shift+Z",[this]{undo(true);},false,doc.future.empty()?dim:white);
@@ -188,15 +190,17 @@ inline void Studio::arrangement(Graphics& g){
   if(right){
    auto beat=xBeat(mouse.x);auto current=song.atBeat(beat);auto measure=current.barAt(beat);
    auto barStart=song.startOf(measure);
-   int command=menu({"Set tempo here...","Set time signature here...","Clear change at this bar","Cycle this bar"});
+   int command=menu({"Set tempo here...","Set time signature here...","Clear change at this bar","Cycle this bar","Anchor here",anchor>=0?"Clear anchor":"Enable anchor at playhead"});
    if(command<0)return;
+   if(command==4){if(!recordRequest){setAnchor(snap(beat));seek(anchor);}return;}
+   if(command==5){setAnchor(anchor>=0?-1:engine.beat.load());return;}
    if(command==3){edit("One bar cycle",[&](Song& s){s.loopA=barStart;s.loopB=barStart+current.bar();});engine.loop=true;return;}
    current.measure=measure;
    if(command==0){auto v=input("Tempo from bar "+String(measure+1),number(current.tempo,2));if(v.isEmpty())return;current.tempo=v.getDoubleValue();}
    if(command==1){StringArray meters{"3/4","4/4","5/4","6/8","7/8","9/8","12/8"};int k=menu(meters);if(k<0)return;current.num=meters[k].getIntValue();current.den=meters[k].fromFirstOccurrenceOf("/",false,false).getIntValue();}
    edit("Updated tempo map",[&](Song& s){s.setSection(current,command==2);});return;
   }
-  engine.go(snap(xBeat(mouse.x)));drag=[this](int,int,bool){engine.go(snap(xBeat(mouse.x)));};
+  seek(snap(xBeat(mouse.x)));drag=[this](int,int,bool){seek(snap(xBeat(mouse.x)));};
  });
  Box gridArea{split,131,edgeX-split,hi};
  {Graphics::ScopedSaveState within(g);g.reduceClipRegion({0,131,edgeX,hi});
@@ -272,7 +276,7 @@ inline void Studio::arrangement(Graphics& g){
   Graphics::ScopedSaveState clip(g);g.reduceClipRegion(gridArea);
   auto lane=Box{split,y,edgeX-split,h-1}.getIntersection(gridArea);
   bind(lane,t.midi()?"Double-click for a new region":"Double-click to import audio",[=,this]{
-   auto b=snap(xBeat(mouse.x));auto seed=control||shift?regions:std::set<int>{};select(id);engine.go(b);
+   auto b=snap(xBeat(mouse.x));auto seed=control||shift?regions:std::set<int>{};select(id);seek(b);
    if(!right&&!twice){
     marquee=true;
     drag=[=,this](int,int,bool end){if(moved)selectBox(seed);marquee=!end;};
@@ -333,6 +337,13 @@ inline void Studio::arrangement(Graphics& g){
   box(g,area,violet.withAlpha(.16f));stroke(g,area,violet,1);
  }
  if(song.tracks.empty())center(g,gridArea.withTrimmedTop(masterH),"Add an instrument or drop an audio file here",18,quiet);
+ }
+ if(anchor>=0){
+  int pin=beatX(anchor);
+  if(pin>=split&&pin<edgeX){
+   rule(g,pin,114,1,rowsBottom-114,mint.withAlpha(.62f));
+   box(g,{std::max(split,pin-4),117,9,9},mint,2);
+  }
  }
  int cur=beatX(engine.beat);
  if(cur>=split&&cur<edgeX){

@@ -1,7 +1,7 @@
 #pragma once
 namespace va {
 inline void Studio::timerCallback(){
- engine.collect();if(engine.running)starting=false;
+ engine.collect();if(engine.running||engine.lost.load())starting=false;
  if(shelf.isVisible())shelf.tick();
  if(nativePanel)attempt([&]{serviceNative();});
  if(drag&&clipGesture()&&moved&&(mouse.x>edgeX-15||mouse.x<split+15)){
@@ -115,7 +115,7 @@ inline void Studio::fileMenu(){
  case 8:bounceMenu();break;
  case 10:audioSettings();break;
  case 11:split=255;bottom=292;heights.clear();zoom=1;scrollY=0;leftBeat=0;showLibrary(false);dock=piano;break;
- case 12:AlertWindow::showMessageBox(MessageBoxIconType::InfoIcon,"Vortex","Version 0.3.2  /  Windows preview\n\nSpace    Play or stop\nX    Mixer     R    Record     S    Split\nCtrl+D    Duplicate selection\nDouble-click an empty lane to draw a region.\nRight-click a track or clip for more actions.\n\nAudio tools by JUCE, Granite and Airwindows.","Done",this);break;
+ case 12:AlertWindow::showMessageBox(MessageBoxIconType::InfoIcon,"Vortex","Version 0.3.3  /  Windows preview\n\nSpace    Play or stop\nX    Mixer     R    Record     S    Split\nCtrl+D    Duplicate selection\nDouble-click an empty lane to draw a region.\nRight-click a track or clip for more actions.\n\nAudio tools by JUCE, Granite and Airwindows.","Done",this);break;
  case 13:JUCEApplication::getInstance()->systemRequestedQuit();break;
  case 15:openFile({},true);break;
  case 16:if(safeMode)enablePlugins();
@@ -299,14 +299,33 @@ inline void Studio::clipMenu(){
  }
  if(i==9)erase();
 }
-inline void Studio::press(int key){
- if(!tr()||!tr()->midi()||key<0||key>127||held.count(key))return;
- liveDest=selected;
- lastRoot=key;
+inline vector<int> Studio::pitchesFor(int key){
  auto shape=voicings[voicing];
- auto pitches=shape.voices==1||tr()->sound==kit?vector<int>{key}:harmony(key,song.key,song.minor,shape.voices,inversion,inversions,shape.doubleRoot);
+ bool extend=buildChords&&voicing>=3;
+ auto pitches=shape.voices==1||tr()->sound==kit?vector<int>{key}:harmony(key,song.key,song.minor,shape.voices+int(extend),inversion,inversions,shape.doubleRoot||extend);
  for(auto& n:pitches)n+=engine.transpose.load();
  std::erase_if(pitches,[](int n){return n<0||n>127;});
+ return pitches;
+}
+inline void Studio::revoiceHeld(){
+ // Only physical typing / piano keys own notes. Revoice just the differences
+ // to keep shared tones and arpeggiator timing intact across cell boundaries.
+ if(held.empty()||!tr()||!tr()->midi())return;
+ std::array<bool,128> before{},after{};
+ for(auto& [key,notes]:held){
+  for(int n:notes)before[n]=true;
+  notes=pitchesFor(key);
+  for(int n:notes)after[n]=true;
+ }
+ for(bool on:{true,false})for(int n=0;n<128;++n)if(before[n]!=after[n]&&after[n]==on){
+  float v=on?engine.velocity(arp?.8f:.78f):0.f;
+  if(arp)engine.send({Action::arpNote,liveDest,n,v});else engine.note(liveDest,n,v);
+ }
+}
+inline void Studio::press(int key){
+ if(!tr()||!tr()->midi()||key<0||key>=128||held.count(key))return;
+ liveDest=selected;
+ auto pitches=pitchesFor(key);
  if(pitches.empty())return;
  for(int n:pitches){
   bool duplicate=false;for(auto& [k,old]:held)duplicate|=std::find(old.begin(),old.end(),n)!=old.end();
@@ -365,7 +384,7 @@ inline bool Studio::keyPressed(const KeyPress& k){
    trackSelection.clear();notes.clear();regions.clear();focused=0;engine.send({Action::panic});return;}
   if(code==KeyPress::spaceKey){playStop();return;}
   if(!typing&&dock==piano&&(code=='1'||code=='2')){setTool(code=='2');return;}
-  if(code==KeyPress::homeKey){engine.go(0);leftBeat=0;return;}
+  if(code==KeyPress::homeKey){seek(0);leftBeat=0;return;}
   auto idx=typingKeys().indexOfChar((juce_wchar)code);
   if(typing&&idx>=0){press((tr()&&tr()->sound==kit?36:(octave+1)*12)+idx);return;}
   if(code=='K'){releaseKeys();typing=!typing;if(typing)dock=instrument;}
@@ -378,7 +397,7 @@ inline bool Studio::keyPressed(const KeyPress& k){
 }
 inline bool Studio::keyStateChanged(bool){
  if(!typing)return false;auto map=typingKeys();
- for(int i=0;i<map.length();++i)if(!KeyPress::isKeyCurrentlyDown(map[i])&&padKey!=(octave+1)*12+i)release((tr()&&tr()->sound==kit?36:(octave+1)*12)+i);
+ for(int i=0;i<map.length();++i)if(!KeyPress::isKeyCurrentlyDown(map[i]))release((tr()&&tr()->sound==kit?36:(octave+1)*12)+i);
  return true;
 }
 inline void Studio::mouseWheelMove(const MouseEvent& e,const MouseWheelDetails& w){
