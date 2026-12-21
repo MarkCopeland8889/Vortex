@@ -1,4 +1,24 @@
-# Vortex 0.3.1
+# Vortex 0.3.2
+
+Personal Windows x64 preview, December 20, 2026. Application source 62a4743. [Launch Vortex](out/Vortex-0.3.2/Vortex.exe) · [Portable ZIP](out/Vortex-0.3.2-Windows-x64.zip) · [Guide](START-HERE.md) · [Limits](KNOWN_ISSUES.md)
+
+## What changed
+
+- Drag an arrangement region to the project edge or a track header to the first or last row. Playback follows moved MIDI and audio. Esc cancels a gesture and one undo restores a drop. Stopped edits defer timeline preparation to Play or Record.
+- In [Piano roll](out/Vortex-0.3.2/Previews/Edit.png) choose Select with 1 or Edit with 2 when typing mode is off. Both delete on right-click. Zoom out to sixteen times the fitted span. Low latency isolates the selected channel. Track FX keeps its inserts. Both modes bypass the master limiter.
+- In [Instrument](out/Vortex-0.3.2/Previews/Voicing.png) click once to follow the chord dot, click again to release or drag and let go. Fixed velocity and Key shift affect the notes you play and record. High voicings keep the bass on the key you played when inversions are off.
+- The sidebar and [mixer](out/Vortex-0.3.2/Previews/Mixer.png) share a nonlinear fader. Click a gain value to type dB. New tracks and masters start at 0 dB. Existing song gains remain unchanged.
+- Live insert controls update the current instance. An LSP test exposed a stale parameter on immediate save. The project now stores VST3 panel changes by parameter ID and reapplies them after restoring the preset. Use Save As when editing an older song.
+
+## Verification
+
+- [Debug](build/Debug-032.log) and [Release](build/Release-032.log) passed all four suites. [The packaged run](build/portable032-final/status.txt) covers 100 engine assertions, 81 simulated interface checks, [51 performance checks](build/portable032-final/performance.txt), 100 Airwindows probes, [23 native editor checks](build/portable032-final/live-editor.txt), 31 Library checks and 13 local browser checks. [Stock and sounds](build/portable032-final/catalog/status.txt) cover 200 VST3 classes and the 938-entry catalog.
+- [Repeated timing runs](docs/Verification.md#editing-time-on-this-pc) with 64 MIDI tracks and 65,536 notes measured 2.57 ms per stopped note edit, 2.66 ms per audio move and 2.76 ms per insert change after tuning validation. These are medians in generated projects. Drawing, physical input and audio output are measured separately or remain untested.
+- [Silent device run](build/portable032-final/device.txt) used the Windows Audio Realtek output. The device offered only 480 samples at 48 kHz. A Direct run divided callbacks into 32-sample processing blocks. No late callbacks were logged across 201 normal and 100 Direct callbacks. Physical round-trip latency and a human performance session remain unverified.
+- The [packaging check](build/Release/package-032.log) matched 7,340 files to the build inputs. The [ZIP check](build/Release/archive-032.log) verified 7,341 entries including the manifest. The ZIP is 1,750,739,156 bytes. SHA-256 is `877F06269ABB1A5B5578E60680CC5A495EB0A957D6A0B3AA13E6A864C0F2C0F7`.
+- The [fresh extraction](build/Portable%20check%200.3.2%20final/integrity.txt) matched the application, manifest, quick guide, sound catalog and two updated previews. [Testing the extracted executable](build/Portable%20check%200.3.2%20final/checks/status.txt) repeated the 51 performance checks and 23 live editor checks from a separate path.
+
+## Previous preview 0.3.1
 
 Personal Windows x64 preview, December 17, 2026. Application source 3038a2b. [Launch Vortex](out/Vortex-0.3.1/Vortex.exe) · [Portable ZIP](out/Vortex-0.3.1-Windows-x64.zip) · [Guide](START-HERE.md) · [Limits](KNOWN_ISSUES.md)
 

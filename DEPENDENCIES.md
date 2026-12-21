@@ -4,7 +4,7 @@ Check the locked artifact digests in scripts/build.ps1, scripts/setup.ps1, scrip
 
 | Component | Evidence | Work still needed |
 | --- | --- | --- |
-| Windows x64, MSVC 14.44, CMake 3.31.6, Ninja, C++20 | Debug and Release built and passed the three suites | Recheck on a clean machine |
+| Windows x64, MSVC 14.44, CMake 3.31.6, Ninja, C++20 | Debug and Release built and passed the four suites | Recheck on a clean machine |
 | [JUCE 9.0.7](https://github.com/juce-framework/JUCE/releases/tag/9.0.7) | Commit ae9ad0d7bc5f7a96d11c69b23c1560132aadb99a | Long sessions, disk streaming, device changes and broad plug-in coverage |
 | [FST](https://github.com/pierreguillot/FTS) | b16f9b7ce8ab9675747e413f2d1b51df8df142df for selected legacy x64 effects | Keep isolated from general plug-in registration. Review pointer layout, process lifetime and the pinned binary allowlist |
 | [Granite](https://github.com/epsilon-records/granite) | bed64f02b7464289755a189dcc4b78bce0d1471b. Master and track sidechain integrated. External key, 96-frame alignment at 48 kHz, sample ceiling and bypass tested | Independent true-peak measurement and live performance testing |

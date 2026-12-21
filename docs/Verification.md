@@ -1,27 +1,45 @@
 # Evidence matrix
 
-Local Windows x64 build 0.3.1, December 17, 2026, application source 3038a2b. The device and external plug-in rows retain dated evidence from 0.3.0. See [Progress](../PROGRESS.md) for measured results and direct evidence. Read [target workflows](../TESTING.md) separately from the short tests below.
+Local Windows x64 build 0.3.2, December 20, 2026, application source 62a4743. The external plug-in row retains dated evidence from 0.3.0. See [Progress](../PROGRESS.md) for measured results and direct evidence. Read [target workflows](../TESTING.md) separately from the short tests below.
 
 | Capability | Verified in this build | Still to verify or implement |
 | --- | --- | --- |
-| Files and AI | [31 Library checks](../build/portable031/library.txt) across sound selection, search, folder history, pins, preview replacement, cancellation, monitor isolation, AI placeholder, bookmarks and re-opening | Human listening, unavailable network shares, varied file encodings and large folders |
-| Browser | [13 local checks](../build/portable031/browser.txt) with the actual controller hosted in a hidden Library panel. [7 live checks](../build/portable031/splice.txt) including the public Splice homepage while simulated transport advanced. | Actual pointer and focus behavior, sign-in, subscriptions, downloads, permissions and missing runtime |
-| Native UI | 81 simulated input and layout checks. Dashboard and panels rendered offscreen. | Human interaction, focus, high-DPI displays, touch and window shutdown during operations |
-| Engine | 94 assertions including timing, file rejection, audio capture, routing, media integrity, pre-master stems and output decoding | Long arrangements, graph rebuild stress, crash recovery, multi-device operation |
+| Files and AI | [31 Library checks](../build/portable032-final/library.txt) across sound selection, search, folder history, pins, preview replacement, cancellation, monitor isolation, AI placeholder, bookmarks and re-opening | Human listening, unavailable network shares, varied file encodings and large folders |
+| Browser | [13 local checks](../build/portable032-final/browser.txt) with the actual controller hosted in a hidden Library panel. Live Splice navigation was last checked in 0.3.1. | Actual pointer and focus behavior, sign-in, subscriptions, downloads, permissions and missing runtime |
+| Performance controls | [51 gesture and signal checks](../build/portable032-final/performance.txt) cover track reordering, clip edge drops, reverse trim limits, live schedule changes, both note tools, fixed velocity, keyboard shift, the chord dot, gain taper, stock parameter changes and selected-channel isolation. | Live performances at high DPI, extreme tempos, long samples, touchpads, dense sessions and device changes |
+| Native UI | [81 simulated input and layout checks](../build/portable032-final/interface.txt). Dashboard and panels rendered offscreen. | Human interaction, focus, high-DPI displays, touch and window shutdown during operations |
+| Engine | [100 assertions](../build/portable032-final/results.txt) including ID boundaries, timing, file rejection, audio capture, routing, media integrity, pre-master stems and output decoding | Long arrangements, graph rebuild stress, crash recovery, multi-device operation |
+| Stopped editing | [Generated sessions](../build/measure032/summary.csv) at 1,024, 16,384 and 65,536 notes with separate times for committing edits, effect updates, redrawing the studio and starting playback. | Physical input-to-screen delay, very large plug-in states and live recording under load |
 | Piano roll | While the mouse is held, timing and rendering change at the same grid boundary. Esc cancels the gesture. Both edges, scroll, offset clips, meter changes, group offsets, save and MIDI export are covered. | Physical pinch, high-DPI drag feedback and large arrangements |
-| Live editor | 17 offscreen checks with Surge XT and LSP Compressor Stereo, typing key events, MIDI callback, simulated modal focus, recording, fader edit, bypass, live gain and saved state | Native preset search fields, keyboard focus on real hardware and concurrent third-party dialogs |
+| Live editor | [23 offscreen checks](../build/portable032-final/live-editor.txt) with Surge XT and LSP Compressor Stereo, typing key events, MIDI callback, simulated modal focus, recording, fader edit, bypass, live gain, panel recall after immediate save, deferred timing edits and processor retention | Native preset search fields, keyboard focus on real hardware and concurrent third-party dialogs |
 | Stock | 198 LSP classes re-scanned. All 200 VST3 classes loaded and processed short buffers. Two stock editors created. Compressor automation values 0.4 and 0.8 read back. | Per-effect correctness, CPU and long playback |
 | Plug-in bank | 100 distinct hashes and probes. Every exposed parameter compared after restore in independent song sessions. | Listening, complex chains, prolonged runtime and latency sweeps |
 | VST3 (0.3.0) | Installed Vital and ValhallaFreqEcho together. Child scan, editor creation, parameter state, song recall and bounce. Missing-class recovery tested separately. | Human interaction with native editors, relocated files, aux buses, CLAP and runtime isolation |
 | Granite | External key isolation and recovery, latency alignment, bypass, overloaded sample peak | Independent true-peak meter, extreme modulation, dense sessions |
 | Recording | Five count-in meters, rolling punch, generated notes, synthetic mono input, channel tap, sample reuse, simulated CC64 sustain | Physical keyboard and microphone recording, long takes, loop modes, interruption recovery |
-| Device (0.3.0) | Silent Realtek output run, 48 kHz and 480 frames per callback | Human listening, other devices and buffer settings |
+| Device | [Silent Realtek output](../build/portable032-final/device.txt) at 48 kHz with the only offered device size of 480 samples. Normal and 32-sample processing runs used the same device buffer. | Physical round trip, other devices, actual small device buffers, sustained stress and listening |
 | Library | 24 original patches, both GM banks, all 462 SFZ mappings parsed, representative violin, brass and drums rendered, live voice retention, separate offline voice | All velocity layers and articulations, streaming load, third-party content review and extended preview sessions |
 | Providers and generation | Pending | Codex, Antigravity, MCP and generation tests with authorized inputs |
 | Singularity and X1-X4 | Planned | Separate workstation acceptance, DSP, musical review and production use |
 
+## Editing time on this PC
+
+The [local benchmark](../build/Release/bench032.cpp) used the Release settings with generated instrument tracks, 16 notes per region, one short audio asset on an extra track and one PurestGain insert. The program repeated the same workload on the source before validation tuning (e17e467) and after (62a4743). The comparison isolates the validation change within 0.3.2. It does not measure older releases.
+
+| MIDI tracks | Notes | Note edit in ms | Audio move in ms | Insert value in ms |
+| ---: | ---: | ---: | ---: | ---: |
+| 8 | 1,024 | 0.306 → 0.043 | 0.290 → 0.024 | 0.316 → 0.026 |
+| 32 | 16,384 | 5.32 → 0.54 | 5.38 → 0.57 | 5.51 → 0.55 |
+| 64 | 65,536 | 24.17 → 2.57 | 23.62 → 2.66 | 23.01 → 2.76 |
+
+Each cell gives the median of three run medians in milliseconds. Run order was before, after, after, before, before, after. Each run timed 20 note commits, 20 audio commits and 16 insert commits while stopped. For an even number of measurements the benchmark uses the upper middle sample. Each commit includes validation and undo capture. Scroll, mouse input, autosave and audio callbacks are outside these figures. Disk activity from preparing the portable copy could affect elapsed time. See [all runs](../build/measure032/all.csv) and [summary](../build/measure032/summary.csv).
+
+The largest final session took 4.47 ms for a full offscreen redraw at 1450 × 900. The Play action took 0.46 ms to prepare the two edited timelines and queue playback. Rendering the first 256 frames took another 1.37 ms. These are separate measurements. They cannot predict physical input-to-speaker latency or guarantee smooth playback with heavier plug-ins.
+
 ## Manual test orders for current and later milestones
 
+- Test the free dot with a held chord and observe transitions on either side of a grid boundary. Compare a fixed-velocity MIDI take before and after Key shift. Test releasing a held note after changing transpose. Check click-to-follow and drag-to-set with a physical mouse. Confirm that Esc restores the previous parameter and that the cursor returns.
+- Drag a track past both ends of the list. Trim a reversed sample and try both tools in Piano roll. Check that the full mix returns on exiting Low latency. Listen for stale notes or tails. With a supporting interface compare round trip and dropouts at multiple device sizes.
 - Create a project from blank and from each template. Save while playing. Force a test failure, resume from journal in a copy, and fully close without a worker left behind.
 - Resize the left and right panels, grab track boundaries, collapse nested folders and move a folder. Try dropping on Master. Compare numbers, IDs, meters and clip bounds. Draw a marquee, duplicate across two compatible tracks, reject an incompatible target and recover the original selection.
 - While typing in a text or web field use S and Delete. In keyboard focus, hold a note, shift octave, change focus and release. In arrangement focus split, undo, copy between projects and reject unknown FX state.

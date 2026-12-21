@@ -2,8 +2,12 @@
 
 > The song is the source of truth. The audio callback consumes a prepared snapshot. The user can keep playing while a sample or AI response loads.
 
-## Implemented in 0.3.1
+## Implemented in 0.3.2
 
+- Editing keeps the song validation and undo transaction on the owner thread. Validation uses one bit per common identifier, with a 128 KiB ceiling on the table and a separate set for sparse high IDs. Duplicate checks include notes, regions, tracks and inserts. Literal error messages only allocate on failure.
+- Moves.hpp holds transient row order and clip lists on the owner thread. A region move, trim, note edit or timeline undo records affected IDs. While stopped, scheduling waits until Play or Record. While running, the same triple-buffer exchange carries event lists or audio-region references. The callback never deletes the old audio objects.
+- Performance.hpp manages free pointer movement, click-to-follow, cursor restoration, velocity, output transpose and the device menu. Transport stores original MIDI-to-output mappings until the matching release. Selected-channel monitoring can subdivide the device callback to 32 samples. Direct renders the source. Track FX includes the channel chain. Both use the selected fader and output gain with peak clamping.
+- SessionIO persists optional insert adjustments by parameter ID after a manual VST3 panel edit. Restore applies the preset first, then the saved adjustments. This protects a slider change when a plug-in serializes the previous block. VST3 controllers receive panel changes immediately. Legacy effects take coalesced parameter values at audio block boundaries. Compatible live processors are reused by slot, identity, rate, project and state. Offline graphs always own their processors.
 - LibraryPane.hpp and LibraryView.hpp handle the tabs, keyboard focus, browser sizing and preview controls. LibraryModel.hpp indexes one requested folder on a worker and discards superseded results. Pins, bookmarks and monitor level live in StudioData/Library.xml.
 - Audition.hpp decodes local audio, renders a separate MIDI score or creates a library voice on its own worker. A request ID cancels obsolete output. Transport reads a preallocated ring of 48 stereo blocks after mix capture. No audition state goes into the song or the export graph.
 - Browser.cpp creates a WebView2 child on demand in StudioData/WebProfile. The owner thread updates bounds and mutes hidden pages. Weak callbacks and explicit close let the controller shut down before its parent. Tests use a separate temporary profile.

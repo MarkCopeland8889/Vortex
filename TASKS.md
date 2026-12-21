@@ -1,6 +1,6 @@
 # Implementation queue
 
-The plan review is complete. Development is active. The current personal preview is Vortex 0.3.1. Read [the actual results](PROGRESS.md) and [remaining limits](KNOWN_ISSUES.md) before the broader [plan](ROADMAP.md). A checked item covers the stated work only.
+The plan review is complete. Development is active. The current personal preview is Vortex 0.3.2. Read [the actual results](PROGRESS.md) and [remaining limits](KNOWN_ISSUES.md) before the broader [plan](ROADMAP.md). A checked item covers the stated work only.
 
 ## D1 through D4
 
@@ -11,6 +11,11 @@ The plan review is complete. Development is active. The current personal preview
 - [x] Add the Master row, track automation menus, instrument and insert targets, parameter search, master tempo, precision gain controls and independent grids.
 - [x] Implement live note dragging, nondestructive overhangs, cursor feedback, multi-track ranges, marquee, note quantization, octave, zoom, transpose, expanded voicing and transport-synced arp.
 - [x] Keep the native window on the live instance. Test keyboard, MIDI, transport, state recall and browser focus changes offscreen.
+- [x] Preview region moves and both trims, reorder rows at either edge, separate Select and Edit, extend zoom, and share the nonlinear dB taper in both views.
+- [x] Follow the chord dot and sliders with click or drag, adjust velocity and transpose live MIDI. Isolate the selected channel for experimental monitoring with device-dependent buffer sizes.
+- [x] Defer stopped timeline preparation, exchange live note and audio schedules, reuse compatible processors and persist manual VST3 panel values.
+- [x] Time stopped editing and undo capture in generated projects through 65,536 notes. Check limits on dense and sparse IDs.
+- [ ] Measure large sessions with the actual audio interface. Exercise 32-sample device buffers on supporting hardware and compare Direct, Track FX and normal monitoring.
 - [ ] Test a full song with a musician, a physical microphone and MIDI keyboard. Record the input/output device, buffer, exact latency, peak and any lost notes. Rehearse interruption, reconnect and cancellation without using important recordings.
 - [ ] Move media save, decoding and graph preparation off the owner thread. Add a durable transaction journal and streaming capture with crash recovery. Exercise full disk, truncated journal, unplugged storage and failed save. Validate dirty flags and recovery after abnormal exit.
 - [ ] Test device changes and multiple rates throughout playback and recording, including loop wraps, pedal held during a device change, punch and restart. Add sample-offset MIDI input timing and multi-channel controls.
