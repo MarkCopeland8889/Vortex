@@ -7,6 +7,7 @@
 #include "../tests/Browser.hpp"
 #include "../tests/Library.hpp"
 #include "../tests/Performance.hpp"
+#include "../tests/Recovery.hpp"
 using namespace va;
 class MainWindow final:public DocumentWindow {
 public:
@@ -31,6 +32,7 @@ public:
   theme.setColour(PopupMenu::highlightedTextColourId,back);LookAndFeel::setDefaultLookAndFeel(&theme);
   auto a=getCommandLineParameterArray();
   try{
+   if(a.size()==3&&(a[0]=="--vital-test"||a[0]=="--vital-reopen")){setApplicationReturnValue(checkVital(File(a[1]),File(a[2]),a[0]=="--vital-reopen"));quit();return;}
    if(a[0]=="--performance-test"){setApplicationReturnValue(verifyPerformance(File(a[1])));quit();return;}
    if(a[0]=="--library-test"){setApplicationReturnValue(checkLibrary(File(a[1])));quit();return;}
    if(a[0]=="--browser-test"||a[0]=="--splice-test"){setApplicationReturnValue(checkBrowser(File(a[1]),a[0]=="--splice-test"));quit();return;}

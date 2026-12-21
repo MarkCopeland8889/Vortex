@@ -21,15 +21,21 @@ struct EditorLink {
   return nullptr;
  }
 };
+// Slot IDs and track IDs share a unique namespace. Only live sessions can
+// collect load failures. Offline rendering remains strict.
+using LoadFailures=std::map<int,String>;
 struct Chain {
  vector<shared_ptr<Processor>> fx;
  int latency=0;
  vector<vector<std::pair<String,float>>> controls;
  vector<Fx> loaded;
- void prepare(const vector<Fx>& chain,double rate,bool offline,const Catalog& trusted,const EditorLink* link=nullptr,const Chain* previous=nullptr){
+ int index(int slot)const{
+  for(int i=0;i<int(loaded.size());++i)if(loaded[i].id==slot)return i;
+  return -1;
+ }
+ void prepare(const vector<Fx>& chain,double rate,bool offline,const Catalog& trusted,const EditorLink* link=nullptr,const Chain* previous=nullptr,LoadFailures* missing=nullptr){
   for(auto& f:chain){
    if(f.bypass)continue;
-   loaded.push_back(f);
    // Keep unchanged processors and metadata across compatible graph swaps.
    int match=-1;
    if(previous)for(int i=0;i<int(previous->loaded.size());++i){
@@ -39,13 +45,19 @@ struct Chain {
    if(link&&link->slot==f.id)fx.push_back(link->processor);
    else if(match>=0)fx.push_back(previous->fx[match]);
    else{
-    auto p=create(f.name,f.state,rate,offline,trusted);
+    unique_ptr<Processor> p;
+    try{p=create(f.name,f.state,rate,offline,trusted);}
+    catch(const std::exception& ex){
+     if(!missing)throw;
+     (*missing)[f.id]=ex.what();continue;
+    }
     if(!f.settings.empty())for(int i=0;i<p->count();++i){
      auto it=f.settings.find(p->parameterKey(i));
      if(it!=f.settings.end()&&p->writable(i))p->write(i,it->second);
     }
     fx.push_back(std::move(p));
    }
+   loaded.push_back(f);
    latency+=fx.back()->latency();
    if(match>=0&&previous->fx[match]==fx.back()){controls.push_back(previous->controls[match]);continue;}
    auto& params=controls.emplace_back();
@@ -116,9 +128,9 @@ struct Modulation {
    }
   };
   if(instrument&&track)plugin(*instrument,track->instrument,"Synth / "+instrument->title());
-  size_t j=0;
-  for(int k=0;k<(int)chain.size();++k)if(!chain[k].bypass&&j<active.fx.size()){
-   auto& p=*active.fx[j++];plugin(p,"fx."+String(chain[k].id),"Insert "+String(k+1)+" / "+p.title());
+  for(int k=0;k<int(chain.size());++k){
+   auto j=active.index(chain[k].id);if(j<0)continue;
+   auto& p=*active.fx[j];plugin(p,"fx."+String(chain[k].id),"Insert "+String(k+1)+" / "+p.title());
   }
  }
  void run(double pos){
@@ -210,17 +222,18 @@ struct Strip {
  std::atomic<float> peak{0},reduction{0},db,pan;
  explicit Strip(Track& track):t(track),db(t.db),pan(t.pan){midi.ensureSize(65536);}
  void reset(){synth.voices={};before.clear();after.clear();if(duck)duck->reset();}
- void prepare(const Song& s,double rate,bool offline,const Catalog& trusted,bool suspended,Strip* previous,const EditorLink* link){
+ void prepare(const Song& s,double rate,bool offline,const Catalog& trusted,bool suspended,Strip* previous,const EditorLink* link,LoadFailures* missing){
   synth.bpm=s.bpm;parent=s.index(t.parent);sendIdx=s.index(t.sendBus);keyIndex=s.index(t.side);
   for(auto id=t.parent;id;id=s.tracks[s.index(id)].parent)++depth;
   if(!suspended&&t.sound==external){
    loadedVoice=t.voiceState;
    if(link&&link->track==t.id&&!link->slot)instrument=link->processor;
    else if(previous&&previous->t.instrument==t.instrument&&previous->loadedVoice==t.voiceState&&previous->instrument&&previous->t.lanes.lanes.empty())instrument=previous->instrument;
-   else instrument=create(t.instrument,t.voiceState,rate,offline,trusted);
+   else try{instrument=create(t.instrument,t.voiceState,rate,offline,trusted);}
+   catch(const std::exception& ex){if(!missing)throw;(*missing)[t.id]=ex.what();}
   }
 
-  if(!suspended)fx.prepare(t.inserts,rate,offline,trusted,link,previous&&previous->t.lanes.lanes.empty()?&previous->fx:nullptr);
+  if(!suspended)fx.prepare(t.inserts,rate,offline,trusted,link,previous&&previous->t.lanes.lanes.empty()?&previous->fx:nullptr,missing);
   if(instrument)fx.latency+=instrument->latency();
   require(t.sound!=group||fx.latency==0,"Choose a zero-latency processor for this group");
   if(t.side){
@@ -232,7 +245,8 @@ struct Strip {
   if(!suspended&&t.sound==bankSound){
    if(previous&&previous->t.sound==bankSound&&previous->t.soundFile==t.soundFile&&previous->t.program==t.program)
     instrument=previous->instrument;
-   if(!instrument)instrument=make_shared<LibraryVoice>(t,rate,offline);
+   if(!instrument)try{instrument=make_shared<LibraryVoice>(t,rate,offline);}
+   catch(const std::exception& ex){if(!missing)throw;(*missing)[t.id]=ex.what();}
   }
  }
  void chase(Frame start,double rate){
@@ -330,7 +344,9 @@ struct Renderer {
  ClockInfo clock;Chain master; MidiBuffer scratch;
  std::atomic<double> playLength,cycleEnd;
  std::atomic<float> volume,masterBalance,peakL{0},peakR{0},reduction{0};
- Renderer(const Song& s,double hz,const Catalog& catalog={},bool offline=false,bool suspended=false,Renderer* previous=nullptr,const EditorLink* link=nullptr):song(s),rate(hz),volume(s.master),masterBalance(s.masterPan){
+ LoadFailures unavailable;
+ Renderer(const Song& s,double hz,const Catalog& catalog={},bool offline=false,bool suspended=false,Renderer* previous=nullptr,const EditorLink* link=nullptr,bool recover=false):song(s),rate(hz),volume(s.master),masterBalance(s.masterPan){
+  auto* missing=recover&&!offline?&unavailable:nullptr;
   song.validate();require(finite(hz,8000,384000),"Invalid sample rate");
   if(previous&&(offline||previous->rate!=rate||previous->song.uid!=song.uid))previous=nullptr;
   playLength=s.length();cycleEnd=s.loopB;
@@ -348,7 +364,7 @@ struct Renderer {
   int maxInsert=0,maxDuck=0;
   for(auto& t:song.tracks){
    auto r=make_unique<Strip>(t);auto* prev=previous&&!offline&&previous->rate==rate&&previous->song.uid==song.uid?previous->strip(t.id):nullptr;
-   r->prepare(song,rate,offline,catalog,suspended,prev,link);
+   r->prepare(song,rate,offline,catalog,suspended,prev,link,missing);
    r->mod.prepare(t.lanes,t.db,t.pan,&t,t.inserts,r->fx,r->instrument.get());
    r->level=t.lanes.find("volume");r->balance=t.lanes.find("pan");
    maxInsert=std::max(maxInsert,r->fx.latency);if(r->duck)maxDuck=std::max(maxDuck,(int)r->duck->latency());
@@ -365,7 +381,7 @@ struct Renderer {
   }
   limiter.p[granite::kCeiling]=song.ceiling;limiter.p[granite::kGain]=song.drive;
   limiter.p[granite::kTruePeakLimit]=1;limiter.setSampleRate((float)rate);
-  if(!suspended)master.prepare(song.inserts,rate,offline,catalog,link,previous&&previous->song.lanes.lanes.empty()?&previous->master:nullptr);
+  if(!suspended)master.prepare(song.inserts,rate,offline,catalog,link,previous&&previous->song.lanes.lanes.empty()?&previous->master:nullptr,missing);
   mod.prepare(song.lanes,song.master,song.masterPan,nullptr,song.inserts,master);
   for(bool isDrive:{true,false}){
    auto& v=limiter.p[isDrive?granite::kGain:granite::kCeiling];
@@ -381,13 +397,9 @@ struct Renderer {
  shared_ptr<Processor> processorAt(int trackId,int slotId){
   auto* r=strip(trackId);if(trackId&&!r)return {};
   if(!slotId)return r?r->instrument:nullptr;
-  auto& plugins=r?r->fx.fx:master.fx;
-  int j=0;
-  for(auto& f:r?r->t.inserts:song.inserts)if(!f.bypass){
-   if(f.id==slotId&&j<(int)plugins.size())return plugins[j];
-   ++j;
-  }
-  return {};
+  auto& chain=r?r->fx:master;
+  auto i=chain.index(slotId);
+  return i<0?nullptr:chain.fx[i];
  }
  // No allocation or reclamation at the callback boundary. Only migrate matching voices.
  void carryVoices(const Renderer& old,Frame at){

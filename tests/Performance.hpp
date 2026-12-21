@@ -186,13 +186,14 @@ inline int verifyPerformance(File dir){
   ui.setMonitor(2);render();ui.press(64);check(render(256)>0&&engine.newest->strip(other)->peak==0,"Track FX mode keeps the selected instrument audible");
   ui.release(64);ui.setMonitor(0);check(render(1024)>.2f&&engine.quantum==0&&ui.selected==player&&!project.tracks[0].solo,"Leaving monitor restores the mix and buffer policy");
   ui.playStop();render();
-  Song sustaining;sustaining.limit=false;sustaining.bpm=120;
+  Song sustaining;sustaining.limit=false;sustaining.bpm=120;sustaining.loopB=8;engine.loop=true;
   for(int k=0;k<2;++k){
    auto& part=sustaining.add(keys);auto& longNote=sustaining.region(part,0,32,"Sustain");
    sustaining.note(longNote,60+k,0,28,.8f);
   }
   ui.activate(sustaining);render();draw();
   auto pin=find("Anchor /").getCentre();click(pin);click({ui.beatX(16),115});render();
+  check(!engine.loop,"Choosing a start beyond Cycle disables the conflicting loop");
   check(ui.anchor==16&&std::abs(engine.beat-16)<1.e-7&&!ui.doc.dirty,"Anchor follows ruler at bar five without editing the song");
   key(KeyPress::spaceKey);check(render(2048)>.001&&engine.running,"Playback starting inside a long chord is audible");
   ui.setMonitor(1);ui.setBuffer(32);check(render(2048)>.001&&engine.live->strips[1]->peak==0,"Direct retains selected sounding notes and isolates others");

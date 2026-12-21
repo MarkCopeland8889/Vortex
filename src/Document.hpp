@@ -77,6 +77,9 @@ struct SessionIO {
   FIELD(root,s,loopA);FIELD(root,s,loopB);FIELD(root,s,limit);FIELD(root,s,master);FIELD(root,s,drive);FIELD(root,s,ceiling);
   seq(root,"section",s.sections,[&](XmlElement& p,Section& v){FIELD(p,v,measure);FIELD(p,v,tempo);FIELD(p,v,num);FIELD(p,v,den);});
   if(loading)s.compileMap();
+  seq(root,"processor",s.plugins,[&](XmlElement& z,PluginIdentity& p){
+   FIELD(z,p,id);FIELD(z,p,name);FIELD(z,p,maker);FIELD(z,p,uid);FIELD(z,p,instrument);
+  });
   if(!loading||root.hasAttribute("masterPan"))FIELD(root,s,masterPan);envelopes(root,s.lanes);
   chain(root,s.inserts);
   seq(root,"strip",s.tracks,[&](XmlElement& z,Track& t){

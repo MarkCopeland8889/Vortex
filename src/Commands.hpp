@@ -16,7 +16,11 @@ inline void Studio::timerCallback(){
  }
  if(scanner){
   scanner->poll();
-  if(scanner->finished||scanner->stopped){say(scanner->stopped?"Scan cancelled":scanner->status);scanner.reset();}
+  if(scanner->finished||scanner->stopped){
+   bool retry=scanner->ok&&!scanner->stopped&&missingPlugins()&&!recordRequest&&!home&&!safeMode;
+   say(scanner->stopped?"Scan cancelled":scanner->status);scanner.reset();
+   if(retry)attempt([&]{enablePlugins();});
+  }
  }
  if(engine.lost.exchange(false)){armed=false;releaseKeys();say("Audio device changed");}
  if(engine.newest&&std::abs(engine.newest->rate-engine.hz.load())>.1&&!recordRequest)attempt([&]{rebuild();});
@@ -31,7 +35,7 @@ inline void Studio::timerCallback(){
  }
  if(job&&job->done){say(job->error.isEmpty()?"Exported "+job->dest.getFullPathName():job->error);job.reset();}
  if(autosaveCountdown>0&&!recordRequest&&!drag&&!home&&--autosaveCountdown==0&&doc.dirty){
-  attempt([&]{SessionIO::write(doc.recovery(),song,doc.revision);savedRev=doc.revision;});
+  attempt([&]{describePlugins(song,catalog);SessionIO::write(doc.recovery(),song,doc.revision);savedRev=doc.revision;});
  }
 
  if(!drag&&engine.running&&!home&&beatX(engine.beat)>=edgeX&&edgeX>split)leftBeat=song.startOf(song.atBeat(engine.beat).barAt(engine.beat));
@@ -41,15 +45,7 @@ inline void Studio::timerCallback(){
 }
 inline void Studio::loadCatalog(){
  stockCatalog(catalog);
- if(verify)return;
- auto directory=dataRoot().getChildFile("Plug-ins");
- if(!directory.isDirectory())return;
- for(auto file:directory.findChildFiles(File::findFiles,false,"v3-*.xml")){
-  auto id=file.getFileNameWithoutExtension();
-  if(!pluginKey(id)||file.getSize()>1048576)continue;
-  auto xml=file.loadFileAsString();
-  try{auto d=parseDesc(xml);if(d.fileOrIdentifier.endsWithIgnoreCase(".vst3")&&id==keyForClass(d))catalog.emplace(id,xml);}catch(...){}
- }
+ if(registrations!=File{})readRegistrations(catalog,registrations);
 }
 inline void Studio::scan(bool){
  if(scanner){scanner->stop();return;}
@@ -61,9 +57,19 @@ inline void Studio::scan(bool){
 inline void Studio::scans(){
  if(scanner){scanner->stop();return;}
  auto dir=dataRoot().getChildFile("Plug-ins");
- int action=menu({"Select VST3 files...","Select a VST3 bundle folder...","Rescan registered plug-ins","Retry failed files","List registered classes"});
+ int action=menu({"Select VST3 files...","Select a VST3 bundle folder...","Rescan registered plug-ins","Retry failed files","List registered classes","Import registrations from another Vortex build...","Repair plug-ins..."});
  if(action<0)return;if(!action){scan(false);return;}
  vector<File> paths;
+ if(action==6){repairMenu();return;}
+ if(action==5){
+  FileChooser fc("Select a trusted Vortex StudioData/Plug-ins folder",dataRoot());
+  if(!fc.browseForDirectory())return;
+  Catalog selected;readRegistrations(selected,fc.getResult());
+  for(auto& [id,xml]:selected)if(installed(selected,id))paths.emplace_back(parseDesc(xml).fileOrIdentifier);
+  require(!paths.empty(),"No installed VST3s found in that registration folder");
+  if(!AlertWindow::showOkCancelBox(MessageBoxIconType::QuestionIcon,"Rescan trusted plug-ins?",
+      "Vortex will scan the installed files for "+String(int(paths.size()))+" registered classes. Continue only with your own trusted folder.","Rescan","Cancel",this))return;
+ }
  if(action==1){
   FileChooser fc("Select a .vst3 bundle",File("C:/Program Files/Common Files/VST3"));
   if(!fc.browseForDirectory())return;
@@ -104,7 +110,7 @@ inline void Studio::insertFX(){
  dock=effects;scrollFX=0;
 }
 inline void Studio::fileMenu(){
- int i=menu({"Projects","New song     Ctrl+N","Open...     Ctrl+O","Save     Ctrl+S","Save as...     Ctrl+Shift+S","Rename song","-","Import audio or MIDI","Bounce or export...","-","Audio & MIDI","Reset workspace","About Vortex","Exit","-","Open a safe copy...",safeMode?"Enable plug-ins":"Suspend plug-ins"});
+ int i=menu({"Projects","New song     Ctrl+N","Open...     Ctrl+O","Save     Ctrl+S","Save as...     Ctrl+Shift+S","Rename song","-","Import audio or MIDI","Bounce or export...","-","Audio & MIDI","Reset workspace","About Vortex","Exit","-","Open a safe copy...",safeMode?"Enable plug-ins":"Suspend plug-ins","Repair plug-ins...","Reload audio engine"});
  switch(i){
  case 0:if(discard()){if(engine.monitor.load())setMonitor(0);closeNative(false);doc.dirty=false;engine.send({Action::stop});refreshFiles();showLibrary(false);home=true;}break;
  case 1:make(3);break;
@@ -118,6 +124,8 @@ inline void Studio::fileMenu(){
  case 12:AlertWindow::showMessageBox(MessageBoxIconType::InfoIcon,"Vortex","Version 0.3.3  /  Windows preview\n\nSpace    Play or stop\nX    Mixer     R    Record     S    Split\nCtrl+D    Duplicate selection\nDouble-click an empty lane to draw a region.\nRight-click a track or clip for more actions.\n\nAudio tools by JUCE, Granite and Airwindows.","Done",this);break;
  case 13:JUCEApplication::getInstance()->systemRequestedQuit();break;
  case 15:openFile({},true);break;
+ case 17:repairMenu();break;
+ case 18:if(safeMode)enablePlugins();else enablePlugins(true);break;
  case 16:if(safeMode)enablePlugins();
   else{
    require(!recordRequest,"Finish recording first");

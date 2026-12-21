@@ -97,6 +97,46 @@ inline int checkLiveEditor(File dir){
   check(ui.unscheduled.empty()&&graph==ui.engine.live&&ui.engine.running,"Restart publishes the updated timeline");
   ui.edit("Add track without reloading processors",[](Song& s){s.add(keys);});render(256);
   check(ui.engine.newest->processorAt(id,slot)==effectLive&&ui.engine.newest->processorAt(id,0)==instrumentLive,"Unrelated track creation retains live Surge XT and LSP processors");
+  // The first insert is missing and a second instrument is unavailable.
+  // Every available processor must retain its own slot and keep playing.
+  Song partial=song;auto synth=partial.tracks[0].instrument;
+  auto offlineId="v3-"+Uuid().toString();int lost=partial.next++;
+  auto& rack=partial.tracks[0].inserts;
+  rack.insert(rack.begin(),Fx{offlineId,"keep",false,lost});
+  auto& bad=partial.add(external,"Unregistered");bad.instrument="v3-"+Uuid().toString();int silent=bad.id;
+  describePlugins(partial,ui.catalog);
+  auto repair=dir.getChildFile("repair.vtxsong");SessionIO::write(repair,partial);
+  ui.doc.dirty=false;ui.openFile(repair);render(512);
+  auto* mixed=ui.engine.live;
+  check(ui.unavailable(lost)&&ui.unavailable(silent)&&!ui.unavailable(id)&&!ui.safeMode&&ui.doc.file==File{}&&ui.protectedSource==repair,
+    "Missing plug-ins isolate their own slots in a protected repair copy");
+  check(!mixed->processorAt(id,lost)&&mixed->processorAt(id,slot)&&mixed->processorAt(id,0)&&!mixed->processorAt(silent,0),
+    "Missing insert does not offset the next LSP processor");
+  ui.playStop();check(render(12000)>.0001,"Working Surge channel plays through the remaining LSP insert");
+  ui.enablePlugins();render(512);
+  check(ui.missingPlugins()&&ui.song.track(id)->inserts[0].state=="keep"&&render(8000)>.0001,"Retry retains offline state and healthy audio");
+  ui.playStop();render(512);
+  bool blocked=false;
+  try{auto strict=make_unique<Renderer>(partial,48000,ui.catalog,true,false,nullptr,nullptr,true);}
+  catch(const std::exception&){blocked=true;}
+  check(blocked,"Offline render rejects an incomplete session");
+  Song relocated=song;describePlugins(relocated,ui.catalog);
+  auto prior="v3-"+Uuid().toString();
+  replaceClass(relocated,synth,prior);
+  for(auto& p:relocated.plugins)if(p.id==synth)p.id=prior;
+  auto oldFile=dir.getChildFile("relocated.vtxsong");SessionIO::write(oldFile,relocated);
+  auto ambiguous=ui.catalog;ambiguous["v3-"+Uuid().toString()]=ui.catalog.at(synth);
+  check(!reconnect(relocated,ambiguous)&&relocated.tracks[0].instrument==prior,"Ambiguous install never auto-selects a VST3");
+  auto mismatch=relocated;for(auto& p:mismatch.plugins)if(p.id==prior)p.instrument=false;
+  check(!reconnect(mismatch,ui.catalog),"A mismatched processor role cannot relink");
+  ui.doc.dirty=false;ui.openFile(oldFile);render(512);
+  check(ui.song.tracks[0].instrument==synth&&ui.doc.dirty&&!ui.missingPlugins()&&ui.engine.live->processorAt(id,0),
+    "Unique registered manufacturer, name, role and class restore a relocated VST3");
+  ui.activate(relocated,{},false,true);render(512);
+  bool refused=false;try{ui.relink(prior,effect,true);}catch(const std::exception&){refused=true;}
+  check(refused&&ui.missingPlugins(),"Repair refuses a different class");
+  ui.relink(prior,synth,true);render(512);check(!ui.missingPlugins(),"Explicit repair restores the saved instrument");
+  ui.undo(false);render(512);check(ui.missingPlugins()&&ui.song.track(id)->instrument==prior,"Undo restores earlier unresolved state");
   log.appendText(String(checks)+" live editor checks passed\n");return 0;
  }catch(const std::exception& e){log.appendText("FAIL "+String(e.what())+"\n");return 1;}
 }

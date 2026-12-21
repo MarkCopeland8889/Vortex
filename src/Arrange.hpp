@@ -98,9 +98,11 @@ inline void Studio::paint(Graphics& g){
  if(scanner)msg=scanner->status;
  else if(job)msg="Exporting  "+String(roundToInt(100*job->progress.load()))+"%   /   Click Export to cancel";
  else if(!engine.connected&&!verify&&Time::getMillisecondCounterHiRes()-messageAt>5000)msg="No output device. Open Audio & MIDI settings to connect.";
+ else if(missingPlugins()&&Time::getMillisecondCounterHiRes()-messageAt>6500)msg="Offline plug-ins   /   Click here to repair. Working channels remain active.";
  else if(safeMode&&Time::getMillisecondCounterHiRes()-messageAt>6500)msg="Plug-ins suspended   /   Project menu to enable   /   MIDI export available";
  else if(Time::getMillisecondCounterHiRes()-messageAt>6500)msg=typing?"Typing keyboard on   /   A W S E D F T G Y H U J   /   Esc to exit":"Space   Play / stop       R   Record       X   Mixer       S   Split       Ctrl + wheel   Zoom";
- label(g,{16,height-26,width-400,26},msg,13,quiet);
+ label(g,{16,height-26,width-400,26},msg,13,missingPlugins()?sun:quiet);
+ if(missingPlugins())bind({0,height-26,width-400,26},"Repair plug-ins",[this]{repairMenu();},MouseCursor::PointingHandCursor);
  double rate=engine.hz.load();
  label(g,{width-390,height-26,373,26},(doc.dirty?(savedRev==doc.revision?"Recovery saved":"Unsaved"):"Ready")+String("      /      ")+number(rate/1000.,1)+" kHz     "+String(engine.lastSize.load())+" samples    "+String(engine.misses.load())+" late",13,dim,false,Justification::centredRight);
 }

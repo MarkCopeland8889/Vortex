@@ -198,7 +198,11 @@ struct Section {
  int barAt(double beat)const{return measure+std::max(0,(int)std::floor((beat-at+.0000001)/bar()));}
  double startOf(int i)const{return at+(i-measure)*bar();}
 };
+struct PluginIdentity {
+ String id,name,maker;int uid=0;bool instrument=false;
+};
 struct Song {
+ vector<PluginIdentity> plugins; // descriptive identity only, never a module path
  String uid=Uuid().toString(),name="Untitled";
  int next=1,num=4,den=4,key=0;bool minor=false;
  double bpm=96,loopA=0,loopB=32;
@@ -304,6 +308,10 @@ inline void Song::validate()const{
  // table per edit. Sparse IDs in an imported or long-lived song stay legal.
  constexpr int denseLimit=1<<20;
  vector<uint64_t> used((std::min(next,denseLimit)+63)/64,0);
+ require(plugins.size()<=1024,"Too many plug-in references");
+ std::set<String> pluginIds;
+ for(auto& p:plugins)require(pluginKey(p.id)&&p.name.isNotEmpty()&&p.name.length()<=256&&p.maker.length()<=256
+   &&pluginIds.insert(p.id).second,"Invalid plug-in reference");
  std::set<int> sparse;
  size_t totalIds=0;
  auto checkId=[&](int x){

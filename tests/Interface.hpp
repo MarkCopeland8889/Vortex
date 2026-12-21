@@ -71,13 +71,13 @@ inline int verifyInterface(File dir){
   missing.inserts.push_back({"PurestGain","",false,missing.next++});
   auto orphan=dir.getChildFile("missing_plugin.vtxsong");SessionIO::write(orphan,missing);
   ui.openFile(orphan);pump();ui.dock=Studio::instrument;redraw();
-  check(ui.safeMode&&ui.doc.file==File{}&&ui.doc.dirty&&ui.song.uid!=missing.uid&&ui.protectedSource==orphan,"Unknown VST3 opens a separate safe working copy");
+  check(!ui.safeMode&&ui.missingPlugins()&&ui.doc.file==File{}&&ui.doc.dirty&&ui.song.uid!=missing.uid&&ui.protectedSource==orphan,"Unknown VST3 opens a separate repair copy");
   ui.dock=Studio::effects;redraw();key(KeyPress::spaceKey);pump(1024);
-  check(ui.engine.newest->master.fx.empty()&&ui.engine.newest->peakL==0,"Suspended inserts and absent instruments do not load or emit substitute audio");
+  check(ui.engine.newest->master.fx.size()==1&&ui.engine.newest->peakL==0,"Absent instrument stays silent while a healthy master effect remains loaded");
   ui.edit("Edit offline",[](Song& s){s.tracks.front().clips.front().notes.front().pitch=68;});pump();
   auto saved=dir.getChildFile("safe_edit.vtxsong");ui.doc.save(saved);auto recovered=SessionIO::read(saved);
   check(recovered.tracks[0].voiceState=="opaque-state"&&recovered.tracks[0].inserts[0].state=="saved-settings"&&recovered.tracks[0].clips[0].notes[0].pitch==68&&SessionIO::read(orphan).tracks[0].clips[0].notes[0].pitch==60,"Editing a safe copy retains native state and original MIDI");
-  ui.attempt([&]{ui.enablePlugins();});check(ui.safeMode,"Unsuccessful restore keeps the safe graph");
+  ui.attempt([&]{ui.enablePlugins();});check(!ui.safeMode&&ui.missingPlugins(),"Unsuccessful restore keeps the repair graph");
   ui.openFile(path,true);pump();check(ui.safeMode&&ui.tr()!=nullptr,"Explicit safe open of saved sampler session");
   ui.enablePlugins();pump();check(!ui.safeMode,"Restore the graph after safe open");
   ui.doc.dirty=false;ui.make(0);ui.setSize(1450,960);ui.showLibrary(false);ui.bottom=295;redraw();pump();

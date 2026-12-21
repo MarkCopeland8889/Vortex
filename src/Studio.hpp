@@ -97,7 +97,7 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
   ~Export(){cancel=true;if(thread.joinable())thread.join();}
  };
  Document doc;Song& song=doc.song;
- Catalog catalog; Transport engine; AudioDeviceManager devices;
+ Catalog catalog;File registrations; Transport engine; AudioDeviceManager devices;
  unique_ptr<Export> job;
  unique_ptr<ScanQueue> scanner;
  unique_ptr<TooltipWindow> tips;
@@ -232,7 +232,7 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
  
  int savedRev=-1,autosaveCountdown=0,tap=0;bool pre=false;
  const bool verify;
- explicit Studio(bool test=false):shelf(engine,test?File{}:dataRoot()),verify(test){
+ explicit Studio(bool test=false,File registry={}):shelf(engine,test?File{}:dataRoot()),verify(test){
   addChildComponent(shelf);
   shelf.onClose=[this]{showLibrary(false);};
   shelf.onLayout=[this]{placeShelf();repaint();};
@@ -241,6 +241,7 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
   shelf.onSong=[this](File path){openFile(path);};
   shelf.onPatch=[this](SoundChoice patch,bool add){applySound(patch,add);};
   setWantsKeyboardFocus(true);setMouseClickGrabsKeyboardFocus(true);setOpaque(true);
+  registrations=test?registry:dataRoot().getChildFile("Plug-ins");
   doc.load(example());selectFirst();loadCatalog();
   if(!test){
    tips=make_unique<TooltipWindow>(this,600);
@@ -290,12 +291,12 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
  }
  void rebuild(){
   syncNative(true);
-  auto r=make_unique<Renderer>(song,engine.hz.load(),catalog,false,safeMode);publish(std::move(r));
+  auto r=make_unique<Renderer>(song,engine.hz.load(),catalog,false,safeMode,nullptr,nullptr,true);publish(std::move(r));
  }
  template<class F>void edit(String name,F f){
   require(!recordRequest,"Finish the current take first");syncNative(true);
   unique_ptr<Renderer> built;
-  doc.edit(name,[&](Song& s){f(s);built=make_unique<Renderer>(s,engine.hz.load(),catalog,false,safeMode,engine.newest,nativePanel?&nativeLink:nullptr);});
+  doc.edit(name,[&](Song& s){f(s);built=make_unique<Renderer>(s,engine.hz.load(),catalog,false,safeMode,engine.newest,nativePanel?&nativeLink:nullptr,true);});
   publish(std::move(built));reconcile();autosaveCountdown=35;say(name);
  }
  void undo(bool redo){
@@ -304,7 +305,7 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
   if(!stack.back().timeline.empty()){
    auto ids=stack.back().timeline;say(doc.history(redo));refreshTimelines(ids);reconcile();autosaveCountdown=35;return;
   }
-  auto built=make_unique<Renderer>(stack.back().before,engine.hz.load(),catalog,false,safeMode,engine.newest,nativePanel?&nativeLink:nullptr);
+  auto built=make_unique<Renderer>(stack.back().before,engine.hz.load(),catalog,false,safeMode,engine.newest,nativePanel?&nativeLink:nullptr,true);
   say(doc.history(redo));publish(std::move(built));reconcile();autosaveCountdown=35;
  }
  // The anchor is a session navigation choice. Traversing a song never dirties it.
@@ -312,13 +313,18 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
  void seek(double beat){
   if(recordRequest)return;
   beat=std::clamp(beat,0.,100000.);
-  if(anchor>=0)anchor=beat;
+  if(anchor>=0){anchor=beat;checkAnchorCycle();}
   engine.go(beat);
+ }
+ void checkAnchorCycle(){
+  if(anchor>=0&&engine.loop.load()&&(anchor<song.loopA||anchor>=song.loopB)){
+   engine.loop=false;say("Cycle off   /   The anchor is outside the loop");
+  }
  }
  void setAnchor(double beat){
   if(recordRequest){say("Finish recording first");return;}
   anchor=beat<0?-1:std::clamp(beat,0.,100000.);
-  say(anchor<0?String("Anchor off   /   Space pauses in place"):String("Anchor on   /   Space returns here. Click the ruler to move it."));
+  say(anchor<0?String("Anchor off   /   Space pauses in place"):String("Anchor on   /   Space returns here. Click the ruler to move it."));checkAnchorCycle();
  }
  void playStop(){
   if(engine.running||recordRequest||starting){
@@ -329,7 +335,10 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
    }
    return;
   }
-  require(engine.connected||verify,"Open Audio settings and select an output");scheduleDirty();starting=true;engine.send({Action::play});
+  require(engine.connected||verify,"Open Audio settings and select an output");
+  scheduleDirty();checkAnchorCycle();starting=true;
+  if(anchor>=0)engine.go(anchor);
+  engine.send({Action::play});
  }
  void record(){
   if(recordRequest){engine.send({Action::stop});return;}
@@ -352,20 +361,40 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
  }
  String pluginName(String id)const{
   auto it=catalog.find(id);
-  return it==catalog.end()?String("Unavailable ")+id.substring(3,11):parseDesc(it->second).name;
+  if(it!=catalog.end())return parseDesc(it->second).name;
+  for(auto& p:song.plugins)if(p.id==id)return p.name;
+  return String("Unavailable ")+id.substring(3,11);
  }
- void enablePlugins(){
+ bool missingPlugins()const{return engine.newest&&!engine.newest->unavailable.empty();}
+ bool unavailable(int id)const{return engine.newest&&engine.newest->unavailable.contains(id);}
+ void repairMenu();
+ void relink(String from,String to,bool instrument);
+ void enablePlugins(bool reset=false){
   require(!recordRequest,"Finish recording first");
-  auto ready=make_unique<Renderer>(song,engine.hz.load(),catalog);
-  publish(std::move(ready));safeMode=false;say("Plug-ins restored from saved settings");
+  syncNative(true);loadCatalog();
+  Song next=song;
+  int moved=reconnect(next,catalog);
+  auto ready=make_unique<Renderer>(next,engine.hz.load(),catalog,false,false,
+       reset?nullptr:engine.newest,reset||!nativePanel?nullptr:&nativeLink,true);
+  if(moved){doc.edit("Reconnected plug-ins",[&](Song& s){s=next;});autosaveCountdown=35;}
+  if(reset){releaseKeys();if(engine.monitor.load())setMonitor(0);engine.send({Action::panic});}
+  publish(std::move(ready));safeMode=false;
+  if(missingPlugins())say(String(int(engine.newest->unavailable.size()))+" offline   /   Project menu > Repair plug-ins");
+  else say(reset?"Audio engine reloaded   /   Full mix":"Plug-ins restored from saved settings");
  }
- void activate(Song s,File path={},bool suspended=false){
-  shelf.stop();auto r=make_unique<Renderer>(s,engine.hz.load(),catalog,false,suspended);
-  safeMode=suspended;protectedSource=File{};tap=0;pre=false;masterSelected=false;
+ void activate(Song s,File path={},bool suspended=false,bool recover=false){
+  shelf.stop();
+  auto r=make_unique<Renderer>(s,engine.hz.load(),catalog,false,suspended,nullptr,nullptr,recover);
+  bool partial=!r->unavailable.empty();
+  if(partial){
+   s.uid=Uuid().toString();s.name=s.name.substring(0,136)+" (repair copy)";
+   r->song.uid=s.uid;r->song.name=s.name;
+  }
+  safeMode=suspended;protectedSource=partial?path:File{};if(partial)path=File{};tap=0;pre=false;masterSelected=false;
   if(drag)cancelDrag();
   if(engine.monitor.load())setMonitor(0);
   anchor=-1;starting=false;releaseKeys();engine.send({Action::stop});engine.go(0);doc.load(std::move(s),path);publish(std::move(r));
-  leftBeat=0;zoom=1;scrollY=mixX=0;heights.clear();selectFirst();home=false;keyTop=71;dock=piano;armed=typing=automation=false;autosaveCountdown=0;say("Opened "+song.name);
+  leftBeat=0;zoom=1;scrollY=mixX=0;heights.clear();selectFirst();home=false;keyTop=71;dock=piano;armed=typing=automation=false;autosaveCountdown=0;if(partial)doc.dirty=true;say("Opened "+song.name);
  }
  String input(String title,String value){
   AlertWindow a(title,"",MessageBoxIconType::NoIcon,this);
@@ -377,7 +406,7 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
   releaseKeys();PopupMenu m;for(int i=0;i<items.size();++i)if(items[i]=="-")m.addSeparator();else m.addItem(i+1,items[i],true,i==checked);
   return m.show()-1;
  }
- String title(){return (safeMode?String("Safe   "):String{})+song.name+(doc.dirty?" *":"");}
+ String title(){return (safeMode?String("Safe   "):missingPlugins()?String("Repair   "):String{})+song.name+(doc.dirty?" *":"");}
  static File projects(){return dataRoot().getChildFile("Projects");}
  void refreshFiles(){
   recent.clear();
@@ -414,7 +443,7 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
    auto backup=f.getSiblingFile("Backups");backup.createDirectory();
    require(f.copyFileTo(backup.getChildFile(f.getFileNameWithoutExtension()+"-"+String(Time::currentTimeMillis())+".vtxbackup")),"Cannot create backup");
   }
-  doc.save(f);autosaveCountdown=0;remember(f);say("Saved "+f.getFullPathName());
+  describePlugins(song,catalog);doc.save(f);autosaveCountdown=0;remember(f);say("Saved "+f.getFullPathName());
  }
  void openFile(File f={},bool suspended=false){
   if(f==File()){
@@ -423,24 +452,19 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
   if(!discard())return;
   bool backup=f.hasFileExtension("vtxbackup");
   auto s=SessionIO::read(f);bool recovery=f.getFileName()=="Autosave.vtxsong"||backup;
-  // A song never supplies a load path. Unknown classes reopen silently as an editable copy.
-  auto absent=[&](const String& id){
-   if(!pluginKey(id)||suspended)return false;
-   auto it=catalog.find(id);
-   if(it==catalog.end())return true;
-   return !File(parseDesc(it->second).fileOrIdentifier).exists();
-  };
-  auto inspect=[&](auto& chain){for(auto& fx:chain)if(!fx.bypass&&absent(fx.name))suspended=true;};
-  inspect(s.inserts);for(auto& t:s.tracks){inspect(t.inserts);if(t.sound==external&&absent(t.instrument))suspended=true;
-   if(t.sound==bankSound){try{libraryFile(t.soundFile);}catch(...){suspended=true;}}}
+  loadCatalog();
+  int moved=suspended?0:reconnect(s,catalog);
   const bool copy=recovery||suspended;
   if(copy)s.uid=Uuid().toString();
   if(suspended)s.name=s.name.substring(0,136)+" (safe copy)";
-  activate(std::move(s),copy?File{}:f,suspended);
-  if(copy){
+  activate(std::move(s),copy?File{}:f,suspended,true);
+  if(missingPlugins()){
+   protectedSource=f;doc.dirty=true;
+   say("Repair copy   /   "+String(int(engine.newest->unavailable.size()))+" offline. Use Repair plug-ins to reconnect.");
+  }else if(copy){
    protectedSource=f;doc.dirty=true;
    say(suspended?"Plug-ins offline. Scan missing files and use Enable plug-ins in the project menu.":"Recovered a copy. Save to a new project.");
-  }else remember(f);
+  }else{if(!verify)remember(f);if(moved){doc.dirty=true;say("Reconnected moved plug-ins   /   Save to remember the new locations");}}
  }
  void make(int kind){
   if(!discard())return;
@@ -454,6 +478,7 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
   if(job){job->cancel=true;return;}
   auto i=menu({"WAV     24-bit stereo","WAV     16-bit stereo","WAV     32-bit float","FLAC   24-bit stereo","MIDI    All instruments","Stems   32-bit WAV before master"});
   if(i<0)return;
+  require(!missingPlugins()||i==4,"Repair or bypass offline plug-ins before exporting audio");
   require(!safeMode||i==4,"Enable plug-ins in the project menu before exporting audio. MIDI is available.");
   auto dir=dataRoot().getChildFile("Exports");dir.createDirectory();
   String ext=i==3?"flac":i==4?"mid":"wav";String name=File::createLegalFileName(song.name);
@@ -584,6 +609,7 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
 #include "Performance.hpp"
 #include "Moves.hpp"
 #include "Interaction.hpp"
+#include "Recovery.hpp"
 #include "Commands.hpp"
 #include "Arrange.hpp"
 #include "Editors.hpp"

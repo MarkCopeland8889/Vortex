@@ -354,7 +354,13 @@ inline void Studio::drawSynth(Graphics& g,Box b){
  if(t.sound==bankSound){
   button(g,{17,y,177,30},"Browse sounds",[this]{pickBank(false);},true,color);
   label(g,{207,y,edgeX-510,30},t.soundFile,14,quiet);
- }else if(t.sound==external)button(g,{17,y,176,30},safeMode?"Enable plug-ins":"Open native editor",[this]{pluginWindow();});
+ }else if(t.sound==external){
+  bool missing=unavailable(t.id);
+  button(g,{17,y,176,30},safeMode?"Enable plug-ins":missing?"Repair plug-ins...":"Open native editor",[this]{pluginWindow();},missing,sun);
+  int room=edgeX-510;
+  if(missing)label(g,{207,y,room,30},"Offline   /   Saved patch retained",14,sun);
+  else if(!safeMode&&room>128)button(g,{207,y,128,30},"Reload audio",[this]{enablePlugins(true);},false,violet,"Recreate processors and restore the full mix");
+ }
  else{
   auto param=[&](int i,String n,float Track::*key,float low,float high){
    int row=i/3;int ty=y+row*42;if(ty+33>ky)return;
@@ -544,15 +550,14 @@ inline void Studio::drawFX(Graphics& g,Box b){
  label(g,{x,y,room-188,26},title,18,white,true);
  button(g,{edgeX-190,y,83,26},"Bypass",[this]{edit("Effect bypass",[&](Song& s){auto& fx=(masterSelected?s.inserts:s.track(selected)->inserts)[fxIndex];fx.bypass=!fx.bypass;});},fx.bypass,sun);
  button(g,{edgeX-99,y,82,26},"Remove",[this]{edit("Removed insert",[&](Song& s){auto& v=masterSelected?s.inserts:s.track(selected)->inserts;v.erase(v.begin()+fxIndex);});});
- if(safeMode){
-  button(g,{x,y+34,170,28},"Enable plug-ins",[this]{enablePlugins();},true,sun);
+ if(safeMode||unavailable(fx.id)){
+  button(g,{x,y+34,170,28},safeMode?"Enable plug-ins":"Repair plug-ins...",[this]{if(safeMode)enablePlugins();else repairMenu();},true,sun);
   label(g,{x+186,y+34,room-190,28},"Saved settings retained",14,quiet);
   return;
  }
  if(fx.bypass)return;
- int liveIndex=0;for(int i=0;i<fxIndex;++i)if(!chain[i].bypass)++liveIndex;
  auto& active=masterSelected?engine.newest->master:engine.newest->strip(selected)->fx;
- if(liveIndex>=active.fx.size())return;
+ int liveIndex=active.index(fx.id);if(liveIndex<0)return;
  auto& params = active.controls[liveIndex];int countParams=(int)params.size();y+=35;
  if(pluginKey(fx.name)){button(g,{x,y,176,28},safeMode?"Enable plug-ins":"Open native editor",[this]{pluginWindow();});label(g,{x+190,y,room-190,26},String(countParams)+" exposed parameters    /    scroll for more",13,quiet);y+=36;}
  if(!countParams){label(g,{x,y,room,24},"Fixed processor  /  No exposed controls",14,quiet);return;}

@@ -185,6 +185,7 @@ inline void Studio::pluginWindow(){
  auto& chain=track?tr()->inserts:song.inserts;
  require(instr||(fxIndex>=0&&fxIndex<(int)chain.size()&&!chain[fxIndex].bypass),"Choose an active insert");
  int slot=instr?0:chain[fxIndex].id;
+ if(unavailable(slot?slot:track)){repairMenu();return;}
  if(nativePanel&&nativeLink.track==track&&nativeLink.slot==slot){if(!verify)nativePanel->toFront(true);return;}
  closeNative();auto processor=engine.newest->processorAt(track,slot);
  auto* p=dynamic_cast<Native*>(processor.get());require(p,"Choose a native VST3 plug-in");
