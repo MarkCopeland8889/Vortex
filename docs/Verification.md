@@ -1,5 +1,23 @@
 # Evidence matrix
 
+## Vortex 0.3.3, December 21, 2026
+
+Application source f9fb23a. Tests use synthetic songs and generated input events. Neither a listening session nor the user's affected song was used. The executable has SHA-256 `35A4600F77FA1573775EB2DCB4A8D8C2B5CF4B51B653641F1C62E6E9DE143393`.
+
+| Area | Evidence | Limits |
+| --- | --- | --- |
+| Build and playback | [Debug](../build/Debug-033.log) and [Release](../build/Release-033.log) passed 4/4. Portable runs passed [100 engine assertions](../build/portable033/results.txt), [81 interface checks](../build/portable033/interface.txt) and [100 Airwindows checks](../build/portable033/bank.txt). | Automated checks on this Windows host |
+| Anchor and voicing | [68 performance checks](../build/portable033/performance.txt) include the bar-five position across Space presses, the Cycle conflict, silent dot gestures, held key transitions and growth across all 12 Build rows. | Computer-key simulation. Check performance with a musician. |
+| Restoring audio | [Before](../build/Release/baseline-033.txt) the same three transitions returned zero in two passes. [Vital](../build/portable033/vital/vital.txt) and [new process](../build/portable033/vital/vital-reopen.txt) produced audio during both passes after changing monitor mode, resuming, seeking, reloading the engine and pressing a live key. | Vital 1.5.5 on a generated note. Other intermittent problems and device transitions remain possible. |
+| Plug-in lookup | [Legacy data with empty registry](../build/Release/cold-033.txt) reproduced the unavailable Vital ID. A real child scan reconnected audio at peak 0.358786. The source and patch stayed unchanged. A new loader found the saved registration. | This demonstrates a possible failure path. It cannot identify which launch directory or file state the original session used. |
+| Repair | [34 live editor checks](../build/portable033/live-editor.txt) include Surge XT and LSP behind a missing effect, missing instrument, retained state, blocked incomplete audio export, ambiguous and wrong-role refusal, class relocation and undo. | Native crashes require separate isolation. |
+| Inventory | [200 VST3 classes](../build/portable033/catalog/stock.txt), [938 sound choices](../build/portable033/catalog/sounds.txt), [31 Library](../build/portable033/library.txt) and [13 local browser checks](../build/portable033/browser.txt). | Selected renders. No online service validation. |
+| Device | [Windows Audio](../build/portable033/device.txt) at 48 kHz, device buffer 480, 201 normal and 101 Direct callbacks, zero late. The Direct pass used 32-sample internal blocks. | Short output-only test with silence sent to the device. No hardware round-trip measurement. |
+| Portable | [Staging](../build/Release/package-033.log) checked 7,340 files against source inputs. [Archive](../build/Release/archive-033.log) verified 7,341 entries. A clean extraction omitted StudioData and matched the executable, guide, manifest and Edit preview. Both the [performance](../build/Portable%20check%200.3.3/checks/performance.txt) and [native editor](../build/Portable%20check%200.3.3/checks/live-editor.txt) suites passed from that extraction. | Same machine, writable folder. |
+
+## Previous preview
+
+
 Local Windows x64 build 0.3.2, December 20, 2026, application source 62a4743. The external plug-in row retains dated evidence from 0.3.0. See [Progress](../PROGRESS.md) for measured results and direct evidence. Read [target workflows](../TESTING.md) separately from the short tests below.
 
 | Capability | Verified in this build | Still to verify or implement |

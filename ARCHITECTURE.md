@@ -2,6 +2,13 @@
 
 > The song is the source of truth. The audio callback consumes a prepared snapshot. The user can keep playing while a sample or AI response loads.
 
+## Implemented in 0.3.3
+
+- Anchor is transient navigation state in Studio. A ruler seek moves the pin. Space queues stop and seek, with an explicit seek on the next play. A conflicting Cycle is disabled. The pad updates the union of held key pitches. Only changes emit note messages, through the same arpeggiator or live path as typed notes.
+- Each immutable score or preview timeline carries per-pitch start indices prepared by the owner. A seek, pause or return from isolated monitoring marks reset channels for a bounded lookup of sustained notes. The callback checks the most recent onset per pitch, skips attacks on the boundary, expired events and existing voices, and restarts eligible notes at their attack. Switching modes with the same focus keeps that instrument running. No saved session or processor lookup occurs on the audio thread.
+- Renderer construction on the owner thread records exceptions by unique strip or insert ID when live recovery is enabled. Affected instruments remain silent and effects are skipped. Loaded slots are addressed by ID even after a skipped effect. Strict offline rendering and explicit suspension remain separate. Automatically recovered songs have a fresh ID, an empty save destination and a protected source.
+- Scanner checks registration identity and stores changes via a temporary file. Songs store optional descriptive VST3 identities. Only the trusted local catalog supplies module paths. A unique installed match requires the same numeric class, name, manufacturer and role. Relinking also updates instrument automation targets. Recovery.hpp exposes per-slot errors, rescan, retry, manual selection of a matching class and full engine reload.
+
 ## Implemented in 0.3.2
 
 - Editing keeps the song validation and undo transaction on the owner thread. Validation uses one bit per common identifier, with a 128 KiB ceiling on the table and a separate set for sparse high IDs. Duplicate checks include notes, regions, tracks and inserts. Literal error messages only allocate on failure.

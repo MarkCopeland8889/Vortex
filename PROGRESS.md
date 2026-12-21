@@ -1,3 +1,22 @@
+# Vortex 0.3.3
+
+Personal Windows x64 preview, December 21, 2026. Application source f9fb23a. [Launch Vortex](out/Vortex-0.3.3/Vortex.exe) · [Portable ZIP](out/Vortex-0.3.3-Windows-x64.zip) · [Guide](START-HERE.md) · [Evidence](docs/Verification.md) · [Limits](KNOWN_ISSUES.md)
+
+## Playback and chord controls
+
+- Select [Anchor](out/Vortex-0.3.3/Previews/Edit.png) beside Import and choose a ruler position. Stopping with Space returns to that spot. Cycle turns off for a position outside its range.
+- Use K to enable typing in [Instrument](out/Vortex-0.3.3/Previews/Voicing.png). The dot stays silent by itself. Moving it under a held key changes only the tones that differ. Build keeps the upper root when adding seventh, ninth and higher extensions.
+- During a change of monitor mode, the selected instrument keeps playing. On a seek, resume or return from isolation, eligible notes in progress restart. Retriggering can repeat the attack of the sound.
+- The project menu can reload the audio engine and restore the full mix. A plug-in load failure opens a protected repair copy. Working channels continue to play. Use Repair plug-ins to review failures or retry, and Scan plug-ins to import or rescan registrations. Audio export blocks incomplete mixes. Manually opening a safe copy still disables external instruments and insert chains.
+
+## Reproduction and verification
+
+A generated song with Vital 1.5.5 in the previous engine produced zero peak twice when switching to Direct during a long note, returning to the full mix and resuming that note. After the fix the registered Vital patch played through those same transitions and after a fresh process reopened the song. Starting with an empty registration directory also reproduced the reported unavailable ID on a test song saved without descriptive identity. Scanning the original Vital module reconnected it with the stored patch intact. The user's specific project and the trigger for its missing registration remain unverified.
+
+Both Debug and Release passed all four CTest suites. The portable app passed the four suites, the real editor and catalog checks, the local browser and Library checks, the silent device test and the two-process Vital fixture. The local folder includes the 29 verified VST3 registrations copied from the previous personal preview. The ZIP excludes StudioData. No personal sessions, recordings or browser profiles were migrated.
+
+[7,340 verified files](out/Vortex-0.3.3/Files.csv) plus the manifest. The ZIP contains 7,341 verified entries and occupies 1,750,781,524 bytes. ZIP SHA-256 `BC63B7AF9A9ED4391DEB5F60688D302946D52EBD57B28B5CB0BF08284747C134`.
+
 # Vortex 0.3.2
 
 Personal Windows x64 preview, December 20, 2026. Application source 62a4743. [Launch Vortex](out/Vortex-0.3.2/Vortex.exe) · [Portable ZIP](out/Vortex-0.3.2-Windows-x64.zip) · [Guide](START-HERE.md) · [Limits](KNOWN_ISSUES.md)

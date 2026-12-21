@@ -1,6 +1,6 @@
 # Implementation queue
 
-The plan review is complete. Development is active. The current personal preview is Vortex 0.3.2. Read [the actual results](PROGRESS.md) and [remaining limits](KNOWN_ISSUES.md) before the broader [plan](ROADMAP.md). A checked item covers the stated work only.
+The plan review is complete. Development is active. The current personal preview is Vortex 0.3.3. Read [the actual results](PROGRESS.md) and [remaining limits](KNOWN_ISSUES.md) before the broader [plan](ROADMAP.md). A checked item covers the stated work only.
 
 ## D1 through D4
 
@@ -15,6 +15,10 @@ The plan review is complete. Development is active. The current personal preview
 - [x] Follow the chord dot and sliders with click or drag, adjust velocity and transpose live MIDI. Isolate the selected channel for experimental monitoring with device-dependent buffer sizes.
 - [x] Defer stopped timeline preparation, exchange live note and audio schedules, reuse compatible processors and persist manual VST3 panel values.
 - [x] Time stopped editing and undo capture in generated projects through 65,536 notes. Check limits on dense and sparse IDs.
+- [x] Anchor the playhead, keep pad gestures silent without a played key and offer cumulative voicings through all twelve rows.
+- [x] Restore held score notes after a seek or monitor change. Check audio with Vital before and after a process restart.
+- [x] Preserve working processors when one fails, protect the original song, rescan trusted registrations and reconnect a uniquely matching class.
+- [ ] Recheck intermittent channel loss in an affected session with the owner's exact route, selected track, patch and driver. Exercise several listening sessions with hardware and log any unexplained silence.
 - [ ] Measure large sessions with the actual audio interface. Exercise 32-sample device buffers on supporting hardware and compare Direct, Track FX and normal monitoring.
 - [ ] Test a full song with a musician, a physical microphone and MIDI keyboard. Record the input/output device, buffer, exact latency, peak and any lost notes. Rehearse interruption, reconnect and cancellation without using important recordings.
 - [ ] Move media save, decoding and graph preparation off the owner thread. Add a durable transaction journal and streaming capture with crash recovery. Exercise full disk, truncated journal, unplugged storage and failed save. Validate dirty flags and recovery after abnormal exit.
@@ -28,7 +32,7 @@ The plan review is complete. Development is active. The current personal preview
 - [x] Open Files on Sounds with search, folder navigation, pins, and a preview that stays out of the recorded mix. Keep AI at Coming soon.
 - [x] Embed WebView2 with independent storage, bookmarks, navigation, expansion and an external browser option. Load Splice's public page while transport advances.
 - [ ] Extend sampler mapping, library indexing, metadata, asset relinking and licensed content. Check the remaining articulations and CLAP support.
-- [ ] Expand safe VST3 scanning, explicit path relinking, crash isolation, native editor interactions, auxiliary buses and parameter automation. Test other installed processors individually.
+- [ ] Expand safe VST3 scanning, legacy class recovery after relocation, crash isolation, native editor interactions, auxiliary buses and parameter automation. Test other installed processors individually.
 - [ ] Share validated reversible operations with a local MCP adapter. Add consent, review, authorization boundaries and the two provider sessions. Run real account checks only when appropriate.
 - [ ] Test hands-on browser focus and media, download cancellation, profile clearing and runtime recovery. Add opt-in generation with provenance. Complete long-session and clean-machine testing. Check every applicable W, F and U requirement before workstation acceptance.
 
