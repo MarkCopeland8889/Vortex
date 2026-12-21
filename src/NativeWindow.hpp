@@ -110,9 +110,9 @@ struct EditorHost final:Component,private AudioProcessorListener {
   auto* t=app.tr();label(g,{221,y+5,getWidth()-413,25},t&&t->midi()?t->name:"Select an instrument",13,t&&t->midi()?mint:quiet,true);
   auto map=typingKeys();
   eachKey([&](int key,Box rect,bool dark){
-   box(g,rect,app.engine.lit[key]?mint:dark?back:RGB(0xffdce0ec),3);
+   box(g,rect,app.engine.keyLit(key)?mint:dark?back:RGB(0xffdce0ec),3);
    int index=key-baseKey();
-   if(app.typing&&index<map.length())center(g,rect.withTrimmedTop(rect.getHeight()-18),String::charToString(map[index]),12,dark&&!app.engine.lit[key]?white:back,true);
+   if(app.typing&&index<map.length())center(g,rect.withTrimmedTop(rect.getHeight()-18),String::charToString(map[index]),12,dark&&!app.engine.keyLit(key)?white:back,true);
   });
  }
  void mouseDown(const MouseEvent& e)override{if(isShowing())grabKeyboardFocus();mouseDrag(e);}
@@ -144,14 +144,22 @@ inline void Studio::syncNative(bool force){
  auto* field=link.storedState(song);if(!field)return;
  auto next=link.processor->state();
  if(next==link.baseline)return;
- doc.edit("Edited "+link.processor->title(),[&](Song& copy){*link.storedState(copy)=next;});
+ doc.edit("Edited "+link.processor->title(),[&](Song& copy){
+  *link.storedState(copy)=next;
+  if(link.slot)for(auto& f:link.track?copy.track(link.track)->inserts:copy.inserts)if(f.id==link.slot&&!f.settings.empty()){
+   for(int i=0;i<link.processor->count();++i){
+    auto it=f.settings.find(link.processor->parameterKey(i));if(it!=f.settings.end())it->second=link.processor->read(i);
+   }
+  }
+ });
  link.baseline=link.stored=next;autosaveCountdown=35;
  if(link.slot){
   auto& active=link.track?engine.newest->strip(link.track)->fx:engine.newest->master;
   for(size_t k=0;k<active.fx.size();++k)if(active.fx[k]==link.processor){
+   for(auto& f:link.track?song.track(link.track)->inserts:song.inserts)if(f.id==link.slot)active.loaded[k]=f;
    for(int i=0;i<(int)active.controls[k].size()&&i<link.processor->count();++i)active.controls[k][i].second=link.processor->read(i);
   }
- }
+ }else if(auto* strip=engine.newest->strip(link.track))strip->loadedVoice=next;
  repaint();
 }
 inline void Studio::closeNative(bool capture){
@@ -168,7 +176,7 @@ inline void Studio::serviceNative(){
  wasFront=front;
  if(front)host.pollKeys();host.refresh();
  if(nativeDirty.exchange(false))nativeDebounce=12;
- if(nativeDebounce>0&&!--nativeDebounce&&!recordRequest)syncNative(true);
+ if(!rideable&&nativeDebounce>0&&!--nativeDebounce&&!recordRequest)syncNative(true);
 }
 inline void Studio::pluginWindow(){
  if(safeMode){enablePlugins();return;}

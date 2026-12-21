@@ -74,6 +74,29 @@ inline int checkLiveEditor(File dir){
   playMidi(72,true);render(512);ui.focusLost(Component::focusChangedDirectly);render(4096);
   check(ui.engine.running&&ui.engine.lit[72],"Host browser focus without an editor leaves the MIDI stream running");
   playMidi(72,false);render(512);
+  // Exercise live slider adjustment with the third-party window closed.
+  ui.edit("Restore channel insert",[&](Song& edit){edit.track(id)->inserts[0].bypass=false;});render(256);
+  auto* graph=ui.engine.newest;auto effectLive=graph->processorAt(id,slot);
+  auto instrumentLive=graph->processorAt(id,0);
+  ui.writeFX(id,slot,gain,.30f,false);render(512);
+  check(std::abs(effectLive->read(gain)-.30f)<.005f&&graph==ui.engine.live,"Panel motion updates the running VST3 instance before release");
+  ui.writeFX(id,slot,gain,.41f,true);render(512);
+  auto& settings=ui.tr()->inserts.front().settings;
+  check(settings.at(effectLive->parameterKey(gain))==.41f&&graph==ui.engine.live,"Released VST3 value stored without cloning or graph rebuild");
+  auto checkpoint=dir.getChildFile("panel.vtxsong");ui.doc.save(checkpoint);
+  auto restoredPanel=make_unique<Renderer>(SessionIO::read(checkpoint),48000,ui.catalog,true);
+  log.appendText("Recalled normalized value   "+number(restoredPanel->processorAt(id,slot)->read(gain),6)+"\n");
+  check(std::abs(restoredPanel->processorAt(id,slot)->read(gain)-.41f)<.005f,"Panel change survives offline session reload");
+  ui.playStop();render(256);
+  auto started=Time::getMillisecondCounterHiRes();
+  for(int i=0;i<64;++i)ui.timingEdit("Timing stress",[&](Song& s){s.track(id)->clips.front().notes[0].at=i/64.;});
+  double elapsed=Time::getMillisecondCounterHiRes()-started;
+  log.appendText("64 stopped note edits with Surge and LSP   "+number(elapsed,3)+" ms total, excluding paint and audio callbacks\n");
+  check(graph==ui.engine.newest&&ui.unscheduled.size()==1,"Stopped note edits queue one timeline and retain the graph");
+  ui.playStop();render(256);
+  check(ui.unscheduled.empty()&&graph==ui.engine.live&&ui.engine.running,"Restart publishes the updated timeline");
+  ui.edit("Add track without reloading processors",[](Song& s){s.add(keys);});render(256);
+  check(ui.engine.newest->processorAt(id,slot)==effectLive&&ui.engine.newest->processorAt(id,0)==instrumentLive,"Unrelated track creation retains live Surge XT and LSP processors");
   log.appendText(String(checks)+" live editor checks passed\n");return 0;
  }catch(const std::exception& e){log.appendText("FAIL "+String(e.what())+"\n");return 1;}
 }

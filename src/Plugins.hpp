@@ -35,6 +35,7 @@ struct Processor {
  virtual void automate(int i,float v){write(i,v);}
  virtual float read(int)const=0;
  virtual void write(int,float)=0;
+ virtual void fromPanel(int i,float v){write(i,v);}
  virtual String state()const=0;
  virtual int latency()const=0;
  virtual void reset(){}
@@ -47,6 +48,13 @@ struct Legacy final:Processor {
  fst::VstTimeInfo vt{};
  Buffer tmp{2,block};
  String name;
+ // Legacy effects expose raw floats. Only their audio thread calls setParameter
+ // while live. The UI coalesces rapid motion in fixed slots.
+ unique_ptr<std::atomic<float>[]> pendingValues;
+ std::atomic<bool> hasPending{false};
+ void fromPanel(int i,float v)override{
+  if(i>=0&&i<count()&&finite(v,0,1)){pendingValues[i]=v;hasPending=true;}
+ }
  bool instrument=false;
  std::array<fst::VstMidiEvent,512> notes{};
  struct Packet{int n=0;intptr_t spare=0;fst::VstEvent* events[512]{};} packet;
@@ -92,6 +100,8 @@ struct Legacy final:Processor {
     auto vs=StringArray::fromTokens(saved.substring(2),",","");
     for(int i=0;i<std::min(vs.size(),count());++i)write(i,vs[i].getFloatValue());
    }
+   pendingValues=make_unique<std::atomic<float>[]>(count());
+   for(int i=0;i<count();++i)pendingValues[i]=-1;
    send(effMainsChanged,0,1);send(effStartProcess);
   }catch(...){send(effClose);fx=nullptr;throw;}
  }
@@ -110,6 +120,9 @@ struct Legacy final:Processor {
   StringArray v;for(int i=0;i<count();++i)v.add(number(read(i),9));return "p:"+v.joinIntoString(",");
  }
  void process(Buffer& a,MidiBuffer& events,int n,const ClockInfo& c) override{
+  if(hasPending.exchange(false))for(int i=0;i<count();++i){
+   float v=pendingValues[i].exchange(-1.f);if(v>=0)write(i,v);
+  }
   vt.samplePos=(double)*c.pos.getTimeInSamples();vt.ppqPos=*c.pos.getPpqPosition();vt.tempo=*c.pos.getBpm();
   vt.barStartPos=*c.pos.getPpqPositionOfLastBarStart();
   vt.timeSigNumerator=c.pos.getTimeSignature()->numerator;vt.timeSigDenominator=c.pos.getTimeSignature()->denominator;

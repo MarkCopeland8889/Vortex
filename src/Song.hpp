@@ -116,7 +116,12 @@ struct Region {
   return {left,right};
  }
 };
-struct Fx {String name;String state;bool bypass=false; Id id=0;};
+struct Fx {
+ String name;String state;bool bypass=false;Id id=0;
+ // The VST3 component may serialize one block behind its controller.
+ // Remember manual panel values by stable parameter ID over the opaque preset.
+ std::map<String,float> settings;
+};
 enum Sound {keys,bass,pad,pluck,lead,kick,snare,hats,wave,sampler,kit,external,group,bankSound};
 inline const StringArray sounds{"Velvet keys","Sub bass","Halo pad","Glass pluck","Saw lead","Kick","Snare","Hi-hat","Audio","Sampler","Drum kit","VST3","Group","Sound library..."};
 inline const uint32 palette[]={0xffad96ff,0xff52ccba,0xff669ff0,0xfff6ae65,0xffec859b,0xff75bcf6,0xff9ed57c,0xffd88bdf,0xff7891ef,0xffc49cff};
@@ -155,7 +160,7 @@ inline constexpr Patch patches[]{
 inline const StringArray padLabels{"Kick","Rim","Snare","Clap","Snare 2","Low tom","Closed hat","Mid tom","Pedal","High tom","Open hat","Conga","Clave","Crash","Shaker","Ride"};
 struct Track {
  Id id=0;String name;int colour=0,sound=keys,parent=0;
- float db=-5,pan=0,tone=.65f,attack=.008f,release=.32f,detune=.09f,blend=.25f,sub=.15f;
+ float db=0,pan=0,tone=.65f,attack=.008f,release=.32f,detune=.09f,blend=.25f,sub=.15f;
  bool mute=false,solo=false,ghost=false,polarity=false,postKey=false,preSend=false;
  float trim=0,sendDb=-12,sendPan=0;int sendBus=0;
  int oscA=0,oscB=0,interval=0,mode=0;
@@ -198,7 +203,7 @@ struct Song {
  int next=1,num=4,den=4,key=0;bool minor=false;
  double bpm=96,loopA=0,loopB=32;
  Automation lanes;float masterPan=0;
- float master=-2,ceiling=-1,drive=0; bool limit=true;
+ float master=0,ceiling=-1,drive=0; bool limit=true;
  vector<Track> tracks;vector<Fx> inserts;
  vector<Section> sections;
  Section origin()const{return {0,bpm,num,den};}
@@ -298,6 +303,8 @@ inline void Song::validate()const{
  std::set<int> ids;auto checkId=[&](int x){require(x>0&&x<next&&ids.insert(x).second,"Duplicate or invalid ID");};
  auto checkFX=[&](auto& chain){require(chain.size()<=12,"Maximum 12 effects per strip");for(auto& fx:chain){
   checkId(fx.id);require((knownFX(fx.name)||pluginKey(fx.name))&&fx.state.length()<=8000000,"Invalid insert");
+  require(fx.settings.empty()||(pluginKey(fx.name)&&fx.settings.size()<=8192),"Invalid parameter collection");
+  for(auto& [key,value]:fx.settings)require(key.isNotEmpty()&&key.length()<256&&finite(value,0,1),"Invalid insert adjustment");
   if(knownFX(fx.name))require(fx.state.isEmpty()||(fx.state.startsWith("p:")&&fx.state.length()<8192&&fx.state.substring(2).containsOnly("0123456789.,-")),"Unsupported effect state");
  }};
  lanes.check();require(finite(masterPan,-1,1),"Invalid master pan");checkFX(inserts);
@@ -325,7 +332,7 @@ inline void Song::validate()const{
  require(ids.size()<250000,"Session too large");
 }
 inline Song example(){
- Song s;s.name="Violet Hours";s.bpm=104;s.minor=true;s.key=9;
+ Song s;s.master=-2;s.name="Violet Hours";s.bpm=104;s.minor=true;s.key=9;
  const int chords[][4]={{57,60,64,67},{53,57,60,64},{48,55,59,64},{55,59,62,69}};
  const int types[]={keys,bass,pluck,pad,kick,snare,hats};
  const char* labels[]={"Velvet keys","Sub bass","Glass pluck","Slow strings","Kick","Rim & snare","Closed hats"};

@@ -1,0 +1,170 @@
+#pragma once
+#include "../src/Studio.hpp"
+namespace va {
+inline int verifyPerformance(File dir){
+ dir.createDirectory();auto log=dir.getChildFile("performance.txt");log.replaceWithText("Vortex 0.3.2 / generated gestures, MIDI and monitor signals\n");
+ int count=0;
+ try{
+  auto app=make_unique<Studio>(true);auto& ui=*app;auto& engine=ui.engine;
+  auto check=[&](bool ok,String label){require(ok,label+" / "+ui.message);++count;log.appendText("PASS "+label+"\n");};
+  auto draw=[&]{auto img=ui.createComponentSnapshot(ui.getLocalBounds());require(img.isValid(),"Missing view");};
+  auto find=[&](String name){
+   for(auto& h:ui.hits)if(h.tip.startsWith(name))return h.area;
+   throw std::runtime_error(("Missing "+name).toStdString());
+  };
+  using Pos=juce::Point<int>;
+  Pos start;
+  auto event=[&](Pos pos,bool down,bool right=false){
+   auto when=Time::getCurrentTime();
+   return MouseEvent(Desktop::getInstance().getMainMouseSource(),pos.toFloat(),ModifierKeys(down?(right?ModifierKeys::rightButtonModifier:ModifierKeys::leftButtonModifier):0),1,0,0,0,0,&ui,&ui,when,start.toFloat(),when,1,pos!=start);
+  };
+  auto down=[&](Pos p,bool right=false){start=p;ui.mouseDown(event(p,true,right));};
+  auto move=[&](Pos p){ui.mouseDrag(event(p,true));};
+  auto hover=[&](Pos p){ui.mouseMove(event(p,false));};
+  auto up=[&](Pos p){ui.mouseUp(event(p,false));};
+  auto click=[&](Pos p){down(p);up(p);};
+  auto key=[&](int code){ui.keyPressed(KeyPress(code,{},0));};
+  auto escape=[&]{key(KeyPress::escapeKey);};
+  auto render=[&](int n=128){
+   Buffer output(2,n);engine.process(nullptr,0,output.getArrayOfWritePointers(),2,n);engine.collect();
+   if(engine.running)ui.starting=false;
+   return output.getMagnitude(0,n);
+  };
+  auto& project=ui.song;ui.setSize(1450,900);
+  Song song;song.bpm=120;song.limit=false;
+  auto& part=song.add(keys);int first=part.id;
+  auto& phrase=song.region(part,4,4,"Chords");int cid=phrase.id;
+  song.note(phrase,60,0,2);song.note(phrase,64,1,1);
+  int second=song.add(keys).id,third=song.add(bass).id;
+  check(song.master==0&&std::all_of(song.tracks.begin(),song.tracks.end(),[](auto& t){return t.db==0;}),"New channels and master start at unity");
+  bool law=true;float last=-73;
+  for(auto [p,v]:std::array<std::pair<float,float>,7>{{{0.f,-72.f},{.0625f,-60.f},{.125f,-30.f},{.25f,-15.f},{.5f,-5.f},{.75f,0.f},{1.f,12.f}}})
+   law&=std::abs(Studio::faderDb(p)-v)<.0001&&std::abs(Studio::faderPos(v)-p)<.00001;
+  for(int i=0;i<=1000;++i){float p=i/1000.f,v=Studio::faderDb(p);law&=v>last&&std::abs(Studio::faderPos(v)-p)<.00001;last=v;}
+  check(law,"Fader taper hits all seven anchors and inverts monotonically");
+  ui.activate(song);render();draw();auto* graph=engine.newest;
+  auto rev=ui.doc.revision;
+  auto head=Pos(92,ui.rowTop(1)+15);
+  down(head);move({92,130});draw();
+  check(ui.visualOrder==vector<int>{1,0,2}&&project.tracks[0].id==first&&ui.doc.revision==rev,"Header previews first position above all lanes without a commit");
+  escape();check(!ui.drag&&ui.visualOrder.empty()&&project.tracks[0].id==first,"Cancel restores row order");
+  draw();down(head);move({92,ui.rowsBottom+20});up({92,ui.rowsBottom+20});
+  check(project.tracks.back().id==second&&ui.doc.revision==rev+1&&engine.newest==graph,"Drop below last lane reaches bottom without rebuilding audio");
+  ui.undo(false);render();ui.select(first,cid);draw();graph=engine.newest;
+  auto from=Pos(ui.beatX(5),ui.rowTop(0)+14),to=Pos(ui.split-64,ui.rowTop(0)+14);
+  ui.playStop();render();
+  down(from);move(to);render();draw();
+  check(ui.clipDraft.at(first).clip(cid)->at==0&&graph->strip(first)->playingEvents().front().time==0&&ui.region()->at==4,"Live MIDI region clamps to beat zero and updates the playing schedule");
+  escape();render();check(graph->strip(first)->playingEvents().front().time==96000&&ui.region()->at==4,"Escape restores live MIDI region");
+  draw();down(from);move(to);up(to);render();
+  check(ui.region()->at==0&&graph==engine.newest,"Release at left edge commits without replacing renderer");
+  ui.playStop();render();ui.undo(false);render();draw();
+  check(ui.region()->at==4&&ui.unscheduled.contains(first)&&graph==engine.newest,"Stopped timeline undo defers scheduling and retains mixer");
+  ui.playStop();render();
+  check(ui.unscheduled.empty()&&graph->strip(first)->playingEvents().front().time==96000,"Play flushes deferred timelines before sound");
+  ui.playStop();render();draw();
+  auto p=Pos(ui.beatX(4)+3,ui.rowTop(0)+16),q=p.translated(roundToInt(ui.px),0);
+  down(p);move(q);up(q);render();
+  check(ui.region()->at==5&&ui.region()->notes[0].at==-1&&ui.region()->end()==8,"Leading trim keeps hidden MIDI and the right boundary");
+  ui.undo(false);render();draw();
+  down(from);auto to2=from.translated(roundToInt(ui.px),ui.trackH);move(to2);up(from.translated(roundToInt(2*ui.px),ui.trackH));
+  check(ui.selected==second&&ui.region()&&ui.region()->at==6&&ui.region()->id==cid,"Last mouse position and destination win on release");
+  ui.activate(song);render();ui.keyTop=66;draw();
+  click(find("Zoom out piano roll").getCentre());check(ui.rollZoom<1,"Minus zooms out beyond Fit");
+  ui.fitRoll();draw();click(find("Select /").getCentre());draw();
+  auto empty=Pos(120,ui.rowsBottom+80);
+  click(empty);check(ui.region()->notes.size()==2&&ui.notes.empty(),"Select on blank roll creates nothing");
+  ui.erase();check(ui.region()&&ui.region()->notes.size()==2,"Delete on an empty piano selection leaves the region intact");
+  auto note=Pos(125,ui.rowsBottom+72+6*14+6);
+  down({78,note.y});move({78,note.y-14});up({78,note.y-14});
+  check(ui.region()->notes[0].pitch==61&&ui.region()->notes[0].len==2,"Select moves even at a note edge");
+  ui.undo(false);render();draw();click(find("Edit /").getCentre());draw();
+  down(note);move(note.translated(85,-12));up(note.translated(85,-12));
+  check(ui.region()->notes[0].at==0&&ui.region()->notes[0].pitch==60&&ui.region()->notes[0].vel>.85f,"Edit changes velocity without moving the note");
+  draw();click(empty);check(ui.region()->notes.size()==3,"Edit creates notes");
+  draw();auto created=ui.region()->notes.back();
+  auto hitCreated=Pos(74+roundToInt((created.at+created.len*.5)*(ui.edgeX-74)/ui.region()->len),empty.y);
+  down(hitCreated,true);up(hitCreated);check(ui.region()->notes.size()==2,"Edit right-click deletes");
+  key('1');draw();down(note,true);up(note);check(ui.region()->notes.size()==1,"Select right-click deletes");
+  ui.activate(song);render();ui.dock=Studio::instrument;ui.gridSize=10;ui.voicing=1;ui.press(62);ui.release(62);render();draw();
+  auto pad=find("Voicing /");auto dot=Pos(pad.getX()+9,pad.getY()+8);
+  click(dot);render();
+  check(ui.riding&&ui.dragShape==MouseCursor::NoCursor&&ui.held.contains(62)&&ui.held.at(62).front()==62,"Chord dot follows without holding and uses the last played root");
+  float before=ui.padX;auto cell=ui.inversion;hover(dot.translated(3,0));
+  check(ui.padX>before&&ui.inversion==cell,"Continuous dot movement within a cell keeps its voicing");
+  hover(dot.translated(30,0));check(ui.inversion>cell&&ui.held.at(62).front()==62,"Cell transition keeps the bass for high voicings");
+  click(dot.translated(30,0));render();check(!ui.riding&&ui.held.empty()&&!engine.lit[62],"Second click releases chord and pointer");
+  bool roots=true;
+  for(int k=0;k<12;++k)for(int pitch=36;pitch<97;++pitch)for(int row=1;row<=Studio::maxRows;++row){
+   auto shape=Studio::voicings[row];auto notes=harmony(pitch,k,k%2,shape.voices,11,false,shape.doubleRoot);
+   roots&=notes.front()==pitch&&notes.back()<128&&std::is_sorted(notes.begin(),notes.end());
+  }
+  check(roots,"All rows and keys retain the played bass with inversions off");
+  draw();auto rail=find("Velocity /");auto a=rail.getCentre();down(a);move(a.translated(0,5));up(a.translated(0,5));
+  int fixed=engine.fixedVelocity.load();check(!ui.riding&&fixed>0&&fixed<64,"Drag and release fixes the velocity");
+  draw();click(a);hover({a.x,rail.getY()});check(ui.riding&&engine.fixedVelocity==127,"Velocity can follow the pointer");
+  escape();check(engine.fixedVelocity==fixed&&!ui.riding,"Escape cancels pointer mode and restores velocity");
+  ui.voicing=2;ui.inversion=0;ui.setTranspose(6);ui.press(60);render();
+  check(ui.held.at(60)==vector<int>{66,70,73,78}&&engine.keyLit(60)&&ui.voicing==2&&engine.fixedVelocity==fixed,"Output shifts after chord generation while the keyboard stays put");
+  ui.release(60);ui.setTranspose(-6);ui.playStop();render();ui.record();render();
+  ui.press(60);render(512);ui.release(60);render();ui.playStop();render();ui.timerCallback();render();
+  check(ui.region()->notes.size()==4&&ui.region()->notes.front().pitch==54&&std::all_of(ui.region()->notes.begin(),ui.region()->notes.end(),[&](auto& n){return roundToInt(n.vel*127)==fixed;}),"Recorded chords use fixed velocity and negative output transpose");
+  engine.handleIncomingMidiMessage(nullptr,MidiMessage::noteOn(1,65,.75f));render();ui.setTranspose(3);
+  check(engine.lit[59],"Physical MIDI callback uses the keyboard output shift");
+  engine.handleIncomingMidiMessage(nullptr,MidiMessage::noteOff(1,65));render();check(!engine.lit[59],"Note-off remembers the original sounding pitch");
+  ui.setTranspose(0);ui.arp=8;ui.voicing=1;ui.playStop();render();ui.record();render();ui.press(60);render(18000);
+  check(!engine.take.events.empty()&&roundToInt(engine.take.events[0].vel*127)==fixed,"Arpeggiated capture respects fixed velocity");
+  ui.release(60);ui.playStop();render();ui.timerCallback();ui.arp=0;ui.setVelocity(fixed,false);
+  check(std::abs(engine.velocity(.49f)-.49f)<.001,"Switching off restores incoming velocity");
+  ui.activate(song);render();graph=engine.newest;ui.dock=Studio::instrument;draw();
+  auto tone=find("Tone   /");auto t=Pos(tone.getX()+10,tone.getBottom()-8);
+  auto original=ui.tr()->tone;click(t);hover({tone.getRight()-8,t.y});render();
+  check(ui.riding&&graph->strip(first)->t.tone>.9f&&ui.tr()->tone==original,"Synth slider changes live DSP without committing pointer movement");
+  click({tone.getRight()-8,t.y});render();check(!ui.riding&&ui.tr()->tone>.9f&&graph==engine.newest,"Slider commits once without replacing DSP");
+  draw();int typed=0;for(auto& h:ui.hits)if(h.tip=="Type gain in dB")++typed;
+  check(typed==4,"Each sidebar gain value is independently clickable");
+  ui.dock=Studio::mixer;draw();typed=0;for(auto& h:ui.hits)if(h.tip=="Type gain in dB")++typed;
+  check(typed==8,"Each mixer value also offers typed dB");
+  ui.gainEdit(first,-5.25f);check(ui.tr()->db==-5.25f&&graph->strip(first)->db==-5.25f,"Typed gain is shared at hundredth-decibel precision");
+  ui.dock=Studio::piano;draw();down({ui.beatX(5),ui.rowTop(0)+12});move({ui.edgeX+5,ui.rowTop(0)+12});auto scroll=ui.leftBeat;ui.timerCallback();
+  check(ui.leftBeat>scroll,"Dragging at the right edge scrolls the arrangement");escape();
+  auto sample=make_shared<Audio>();sample->b.setSize(2,48000);
+  for(int c=0;c<2;++c)for(int i=0;i<48000;++i)sample->b.setSample(c,i,.25f);
+  sample->index();Song waves;waves.limit=false;waves.bpm=120;
+  int wav=waves.add(wave).id;waves.region(waves.tracks.front(),2,2,"Audio").audio=sample;
+  int dst=waves.add(wave).id;
+  ui.activate(waves);render();draw();ui.playStop();render();graph=engine.newest;
+  from={ui.beatX(3),ui.rowTop(0)+14};to={ui.split-20,ui.rowTop(1)+14};
+  down(from);move(to);float level=render();
+  check(graph->strip(wav)->playingAudio().empty()&&graph->strip(dst)->playingAudio().size()==1&&level>.24f,"Audio file playback moves between tracks on drag");
+  up(to);render();check(ui.tr()->id==dst&&ui.region()->at==0&&ui.region()->audio==sample&&engine.newest==graph,"Audio edge commit shares sample storage");
+  ui.playStop();render();
+  auto& reverse=waves.tracks.front().clips.front();reverse.reverse=true;reverse.at=2;reverse.len=1;reverse.offset=.25;
+  ui.activate(waves);render();draw();
+  auto trimLeft=find("Trim region start").getCentre();auto earlier=trimLeft.translated(-roundToInt(ui.px),0);
+  down(trimLeft);move(earlier);up(earlier);render();draw();
+  check(ui.region()&&ui.region()->at==1.5&&ui.region()->end()==3&&ui.region()->offset==.25,"Reversed start trim stops at the final source sample");
+  auto trimRight=find("Trim region end").getCentre();auto later=trimRight.translated(roundToInt(ui.px),0);
+  down(trimRight);move(later);up(later);render();
+  check(ui.region()->end()==3.5&&ui.region()->offset==0,"Reversed end trim uses remaining source offset");
+  int slot=waves.next++;waves.tracks.front().inserts.push_back({"PurestGain","",false,slot});
+  ui.activate(waves);render();graph=engine.newest;auto proc=graph->processorAt(wav,slot);
+  ui.writeFX(wav,slot,0,.25f,true);render(256);
+  check(proc&&engine.newest==graph&&std::abs(proc->read(0)-.25f)<.001f&&ui.tr()->inserts.front().state.startsWith("p:"),"Stock effect parameter updates and commits on the existing graph");
+  ui.setMonitor(1);ui.tap=dst;bool prevented=false;
+  try{ui.record();}catch(const std::exception&){prevented=true;}
+  check(prevented&&!ui.recordRequest,"Isolated channel mode prevents recording a muted routing source");
+  ui.setMonitor(0);
+  Song performance;performance.bpm=120;
+  int player=performance.add(keys).id;performance.region(performance.tracks.front(),0,4,"Playable");
+  int other=performance.add(wave).id;performance.region(performance.tracks.back(),0,2,"Always audible").audio=sample;
+  ui.activate(performance);render();ui.playStop();check(render(512)>.2f,"Full mix has reference channel");
+  ui.setMonitor(1);ui.setBuffer(32);check(render(256)==0&&engine.newest->strip(other)->peak==0&&engine.quantum==32,"32-sample Direct mode silences other channels");
+  ui.voicing=0;ui.press(60);check(render(128)>0&&engine.lit[60],"Direct plays before normal master lookahead");ui.release(60);
+  ui.setMonitor(2);render();ui.press(64);check(render(256)>0&&engine.newest->strip(other)->peak==0,"Track FX mode keeps the selected instrument audible");
+  ui.release(64);ui.setMonitor(0);check(render(1024)>.2f&&engine.quantum==0&&ui.selected==player&&!project.tracks[0].solo,"Leaving monitor restores the mix and buffer policy");
+  ui.playStop();render();
+  log.appendText(String(count)+" performance checks passed\n");return 0;
+ }catch(const std::exception& e){log.appendText("FAIL "+String(e.what())+"\n");return 1;}
+}
+}

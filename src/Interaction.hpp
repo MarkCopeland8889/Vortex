@@ -95,26 +95,73 @@ inline void Studio::chooseGrid(double& value){
  }
  int i=pop.show();if(i==100)value=-1;else if(i)value=list[i-1];
 }
+// Same taper and inverse for the channel header and both mixers.
+inline float Studio::faderDb(float p){
+ p=std::clamp(p,0.f,1.f);
+ if(p<.0625f)return -72.f+192.f*p;
+ if(p<=.25f)return -3.75f/p;
+ if(p<=.75f)return 5.f-20.f*std::exp2(-4.f*(p-.25f));
+ return 2.f*(std::pow(7.f,4.f*(p-.75f))-1.f);
+}
+inline float Studio::faderPos(float db){
+ db=std::clamp(db,-72.f,12.f);
+ if(db<-60)return (db+72.f)/192.f;
+ if(db<=-15)return -3.75f/db;
+ if(db<=0)return .25f-.25f*std::log2((5.f-db)/20.f);
+ return .75f+.25f*std::log1p(.5f*db)/std::log(7.f);
+}
+inline void Studio::gainEdit(int id,float value){
+ require(!recordRequest,"Finish the current take first");
+ require(finite(value,-72,12),"Enter a value from -72 to +12 dB");
+ if((id?song.track(id)->db:song.master)!=value){
+  doc.edit("Gain",[&](Song& s){(id?s.track(id)->db:s.master)=value;});
+  autosaveCountdown=35;
+ }
+ auto* graph=engine.newest;
+ if(id)graph->strip(id)->db=value;else graph->volume=value;
+ (id?graph->strip(id)->mod:graph->mod).targets.front().value=value;
+ say((id?song.track(id)->name:String("Master"))+"   "+number(value,2)+" dB");
+}
+inline void Studio::levelControl(Box area,Box value,int id,float db,bool vertical){
+ auto type=[=,this]{
+  auto text=input("Gain in dB  (-72 to +12)",number(db,2)).trim().toLowerCase();
+  if(text.isEmpty())return;
+  if(text.endsWith("db"))text=text.dropLastCharacters(2).trim();
+  if(text=="-inf"){gainEdit(id,-72);return;}
+  auto chars=text.toStdString();char* end=nullptr;
+  float v=std::strtof(chars.c_str(),&end);
+  require(end!=chars.c_str()&&!*end,"Enter a number in dB");gainEdit(id,v);
+ };
+ bind(area,"Gain / Click to follow, drag to set, Shift for 0.01 dB, double-click for unity",[=,this]{
+  if(right){type();return;}
+  if(twice){gainEdit(id,0);return;}
+  require(!recordRequest,"Finish the current take first");
+  auto monitor=[=,this](float v){if(id)engine.newest->strip(id)->db=v;else engine.newest->volume=v;};
+  follow([=]{monitor(db);});
+  drag=[=,this](int dx,int dy,bool end){
+   float p=vertical?float(area.getBottom()-6-mouse.y)/std::max(1,area.getHeight()-12):
+                     float(mouse.x-area.getX()-2)/std::max(1,area.getWidth()-4);
+   int pixels=vertical?-dy:dx-dy;
+   float v=shift?std::clamp(db+pixels*.01f,-72.f,12.f):faderDb(p);
+   if(!shift&&std::abs(v)<.12f)v=0;
+   if(end)gainEdit(id,v);else monitor(v);
+  };
+ },MouseCursor::PointingHandCursor);
+ bind(value,"Type gain in dB",type,MouseCursor::IBeamCursor);
+}
 inline void Studio::gainBar(Graphics& g,Box area,int id,RGB tint){
  auto* graph=engine.newest;
  float db=id?graph->strip(id)->db.load():graph->volume.load();
  int a=area.getX(),w=area.getWidth(),cy=area.getCentreY();
  rule(g,a,cy-2,w,4,back);
- int pos=roundToInt((w-4)*std::sqrt(std::clamp((db+72)/84.f,0.f,1.f)));
- rule(g,a,cy-1,pos,2,tint);box(g,{a+pos,cy-6,4,12},white,2);
+ int pos=roundToInt((w-4)*faderPos(db));
+ rule(g,a,cy-1,pos,2,tint);
+ rule(g,a+roundToInt((w-4)*.75f)+1,cy-4,1,8,quiet);
+ box(g,{a+pos,cy-6,4,12},white,2);
  auto val=area.translated(0,-21);
  center(g,val,db<=-72?String("-inf"):number(db,2),11.5,quiet,true);
- bind(area.getUnion(val).getIntersection({0,131,split,rowsBottom-131}),"Volume / Shift-drag for 0.01 dB steps, right-click to type, double-click for unity",[=,this]{
-  auto apply=[=,this](float v){edit("Track gain",[&](Song& s){(id?s.track(id)->db:s.master)=std::clamp(v,-72.f,12.f);});};
-  if(right){auto v=input("Volume in dB",number(db,2));if(v.isNotEmpty())apply(v.getFloatValue());return;}
-  if(twice){apply(0);return;}
-  drag=[=,this](int dx,int dy,bool end){
-   if(!moved)return;
-   float frac=std::clamp(std::sqrt((db+72.f)/84.f)+float(dx-dy)/w,0.f,1.f);
-   float v=shift?std::clamp(db+(dx-dy)*.01f,-72.f,12.f):84*frac*frac-72;
-   if(end)apply(v);else if(id)engine.newest->strip(id)->db=v;else engine.newest->volume=v;
-  };
- });
+ Box bounds{0,131,split,rowsBottom-131};
+ levelControl(area.getIntersection(bounds),val.getIntersection(bounds),id,db,false);
 }
 inline void Studio::pickTarget(int id){
  auto& targets=targetsFor(id);PopupMenu picker;std::map<String,vector<int>> sections;
@@ -245,7 +292,7 @@ inline void Studio::selectBox(std::set<int> seed){
  say(String(regions.size())+" regions selected");
 }
 inline void Studio::changeOctave(int n){
- releaseKeys();octave=std::clamp(n,0,8);
+ releaseKeys();lastRoot=-1;octave=std::clamp(n,0,8);
  keyTop=std::min(127,(octave+1)*12+std::max(3,(bottom-72)/28));
 }
 inline void Studio::fitRoll(){
@@ -264,7 +311,7 @@ inline void Studio::zoomRoll(int x,double factor){
  auto fraction=std::clamp(double(x-74)/(edgeX-74),0.,1.);
  auto at=rollLeft+len/rollZoom*fraction;
  auto [begin,end]=region()->noteExtent();
- rollZoom=std::clamp(rollZoom*factor,len/(end-begin),std::max(1.,std::min(65536.,len*8)));
+ rollZoom=std::clamp(rollZoom*factor,len/(end-begin)/16.,std::max(1.,std::min(65536.,len*8)));
  panRoll(at-len/rollZoom*fraction);
  repaint();
 }
@@ -289,7 +336,7 @@ inline void Studio::quantize(){
   for(auto x:{pair+quantGrid*(1+quantSwing),pair+2*quantGrid})if(std::abs(x-v)<=std::abs(target-v))target=x;
   return v+(target-v)*quantStrength;
  };
- edit("Quantized "+gridName(quantGrid)+" at "+number(quantStrength*100,0)+"%",[&](Song& s){
+ timingEdit("Quantized "+gridName(quantGrid)+" at "+number(quantStrength*100,0)+"%",[&](Song& s){
   auto& c=*s.track(selected)->clip(focused);
   for(auto& n:c.notes)if(quantAll||notes.empty()||notes.count(n.id)){
    double end=n.at+n.len;
@@ -302,7 +349,7 @@ inline void Studio::quantize(){
 inline void Studio::transpose(int steps,bool all){
  if(!steps)return;
  require(region()&&!region()->audio&&steps>=-127&&steps<=127,"Choose a MIDI region and a semitone change between -127 and 127");
- edit("Transposed "+String(steps)+" semitones",[&](Song& s){
+ timingEdit("Transposed "+String(steps)+" semitones",[&](Song& s){
   for(auto& n:s.track(selected)->clip(focused)->notes)if(all||notes.empty()||notes.count(n.id)){
    n.pitch+=steps;require(n.pitch>=0&&n.pitch<128,"Transposition would exceed the MIDI range");
   }

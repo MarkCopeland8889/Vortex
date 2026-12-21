@@ -1,10 +1,14 @@
 #pragma once
 namespace va {
 inline void Studio::timerCallback(){
- engine.collect();
+ engine.collect();if(engine.running)starting=false;
  if(shelf.isVisible())shelf.tick();
  if(nativePanel)attempt([&]{serviceNative();});
- if(drag&&(rangeDrag||marquee)&&moved&&(mouse.y<143||mouse.y>rowsBottom-14)){
+ if(drag&&clipGesture()&&moved&&(mouse.x>edgeX-15||mouse.x<split+15)){
+  auto before=leftBeat;leftBeat=std::clamp(leftBeat+(mouse.x<split+15?-12:12)/px,0.,100000.);
+  if(leftBeat!=before)updateDrag();
+ }
+ if(drag&&(rangeDrag||marquee||clipGesture()||gesture==reorderTracks)&&moved&&(mouse.y<143||mouse.y>rowsBottom-14)){
   int prev=scrollY;
   scrollY=std::clamp(prev+(mouse.y<143?-10:10),0,std::max(0,rowTop((int)song.tracks.size())+prev-rowsBottom+28));
   if(marquee)downAt.y+=prev-scrollY;
@@ -20,7 +24,7 @@ inline void Studio::timerCallback(){
   releaseKeys();
   recordRequest=false;armed=false;
   attempt([&]{
-   edit("Recorded take",[&](Song& s){engine.take.put(s);s.loopB=std::max(s.loopB,s.length());});
+   timingEdit("Recorded take",[&](Song& s){engine.take.put(s);s.loopB=std::max(s.loopB,s.length());});
    if(auto* t=song.track(engine.take.dest))select(t->id,t->clips.back().id);
    if(engine.take.full)say("Capture limit reached. The completed portion was saved.");
   });
@@ -102,7 +106,7 @@ inline void Studio::insertFX(){
 inline void Studio::fileMenu(){
  int i=menu({"Projects","New song     Ctrl+N","Open...     Ctrl+O","Save     Ctrl+S","Save as...     Ctrl+Shift+S","Rename song","-","Import audio or MIDI","Bounce or export...","-","Audio & MIDI","Reset workspace","About Vortex","Exit","-","Open a safe copy...",safeMode?"Enable plug-ins":"Suspend plug-ins"});
  switch(i){
- case 0:if(discard()){closeNative(false);doc.dirty=false;engine.send({Action::stop});refreshFiles();showLibrary(false);home=true;}break;
+ case 0:if(discard()){if(engine.monitor.load())setMonitor(0);closeNative(false);doc.dirty=false;engine.send({Action::stop});refreshFiles();showLibrary(false);home=true;}break;
  case 1:make(3);break;
  case 2:openFile();break;
  case 3:case 4:save(i==4);break;
@@ -111,7 +115,7 @@ inline void Studio::fileMenu(){
  case 8:bounceMenu();break;
  case 10:audioSettings();break;
  case 11:split=255;bottom=292;heights.clear();zoom=1;scrollY=0;leftBeat=0;showLibrary(false);dock=piano;break;
- case 12:AlertWindow::showMessageBox(MessageBoxIconType::InfoIcon,"Vortex","Version 0.3.1  /  Windows preview\n\nSpace    Play or stop\nX    Mixer     R    Record     S    Split\nCtrl+D    Duplicate selection\nDouble-click an empty lane to draw a region.\nRight-click a track or clip for more actions.\n\nAudio tools by JUCE, Granite and Airwindows.","Done",this);break;
+ case 12:AlertWindow::showMessageBox(MessageBoxIconType::InfoIcon,"Vortex","Version 0.3.2  /  Windows preview\n\nSpace    Play or stop\nX    Mixer     R    Record     S    Split\nCtrl+D    Duplicate selection\nDouble-click an empty lane to draw a region.\nRight-click a track or clip for more actions.\n\nAudio tools by JUCE, Granite and Airwindows.","Done",this);break;
  case 13:JUCEApplication::getInstance()->systemRequestedQuit();break;
  case 15:openFile({},true);break;
  case 16:if(safeMode)enablePlugins();
@@ -212,7 +216,7 @@ inline void Studio::trackMenu(){
 }
 inline void Studio::blankRegion(double at){
  require(tr()&&tr()->midi(),"Add an instrument track to draw notes");
- int id=0;edit("New MIDI region",[&](Song& s){auto& c=s.region(*s.track(selected),snap(at),s.atBeat(snap(at)).bar(),tr()->name);id=c.id;s.loopB=std::max(s.loopB,c.end());});
+ int id=0;timingEdit("New MIDI region",[&](Song& s){auto& c=s.region(*s.track(selected),snap(at),s.atBeat(snap(at)).bar(),tr()->name);id=c.id;s.loopB=std::max(s.loopB,c.end());});
  select(selected,id);dock=piano;
 }
 inline void Studio::changeKey(){
@@ -228,12 +232,15 @@ inline void Studio::changeKey(){
  });
 }
 inline void Studio::splitClip(){
- require(region(),"Select a clip");edit("Split region",[&](Song& s){s.split(*s.track(selected),focused,engine.beat);});
+ require(region(),"Select a clip");timingEdit("Split region",[&](Song& s){s.split(*s.track(selected),focused,engine.beat);});
 }
 inline void Studio::erase(){
- if(noteFocus&&!notes.empty()&&region()){edit("Removed notes",[&](Song& s){std::erase_if(s.track(selected)->clip(focused)->notes,[&](Note n){return notes.count(n.id)>0;});});notes.clear();return;}
+ if(noteFocus&&region()&&!region()->audio&&notes.empty())return;
+ if(noteFocus&&!notes.empty()&&region()){timingEdit("Removed notes",[&](Song& s){std::erase_if(s.track(selected)->clip(focused)->notes,[&](Note n){return notes.count(n.id)>0;});});notes.clear();return;}
  if(regions.empty())return;
- edit("Removed regions",[&](Song& s){for(auto& t:s.tracks)std::erase_if(t.clips,[&](auto& c){return regions.count(c.id)>0;});});notes.clear();regions.clear();focused=0;
+ std::set<int> affected;
+ for(auto& t:song.tracks)for(auto& c:t.clips)if(regions.count(c.id))affected.insert(t.id);
+ timingEdit("Removed regions",[&](Song& s){for(auto& t:s.tracks)std::erase_if(t.clips,[&](auto& c){return regions.count(c.id)>0;});},affected);notes.clear();regions.clear();focused=0;
 }
 inline void Studio::copy(bool cut){
  require(region()||!regions.empty(),"Select a region first");copiedNotes.clear();copied.reset();copiedBatch.clear();
@@ -252,14 +259,15 @@ inline void Studio::paste(bool duplicate){
  if(!copiedNotes.empty()&&region()&&!region()->audio){
   double first=1.e12,last=0;for(auto n:copiedNotes){first=std::min(n.at,first);last=std::max(last,n.at+n.len);}
   double offset=duplicate?last-first:noteSnap(engine.beat-region()->at)-first;std::set<int> next;
-  edit("Pasted notes",[&](Song& s){auto& c=*s.track(selected)->clip(focused);
+  timingEdit("Pasted notes",[&](Song& s){auto& c=*s.track(selected)->clip(focused);
    for(auto n:copiedNotes){n.at+=offset;n.id=s.next++;next.insert(n.id);c.notes.push_back(n);c.len=std::max(c.len,n.at+n.len);}
   });notes=next;noteFocus=true;return;
  }
  if(!copiedBatch.empty()){
   double first=1.e12,last=0;for(auto& p:copiedBatch){first=std::min(first,p.clip.at);last=std::max(last,p.clip.end());}
   double delta=(duplicate?last:snap(engine.beat))-first;std::set<int> ids;int focus=0,track=selected;
-  edit("Pasted regions",[&](Song& s){
+  std::set<int> affected;for(auto& p:copiedBatch){int i=song.index(selected)+p.offset;if(i>=0&&i<int(song.tracks.size()))affected.insert(song.tracks[i].id);}
+  timingEdit("Pasted regions",[&](Song& s){
    for(auto& p:copiedBatch){
     auto dest=s.index(selected)+p.offset;auto c=p.clip;require(dest>=0&&dest<(int)s.tracks.size(),"More destination tracks needed");
     auto& t=s.tracks[dest];require(t.sound!=group&&t.midi()!=bool(c.audio),"Choose compatible destination tracks");
@@ -267,27 +275,12 @@ inline void Studio::paste(bool duplicate){
     if(!focus||t.id==selected){focus=c.id;track=t.id;}
     t.clips.push_back(c);s.loopB=std::max(s.loopB,c.end());
    }
-  });
+  },affected);
   select(track,focus);regions=std::move(ids);return;
  }
  require(copied&&tr()->sound!=group&&tr()->midi()!=bool(copied->audio),"Choose a compatible track or region");
- int id=0;edit("Pasted region",[&](Song& s){auto c=*copied;s.ids(c);id=c.id;auto duration=c.audio?(copiedSeconds>0?copiedSeconds:s.duration(c)):0;c.at=duplicate?copied->end():snap(engine.beat);if(c.audio)c.len=s.audioBeats(c.at,duration);
+ int id=0;timingEdit("Pasted region",[&](Song& s){auto c=*copied;s.ids(c);id=c.id;auto duration=c.audio?(copiedSeconds>0?copiedSeconds:s.duration(c)):0;c.at=duplicate?copied->end():snap(engine.beat);if(c.audio)c.len=s.audioBeats(c.at,duration);
   s.track(selected)->clips.push_back(c);s.loopB=std::max(s.loopB,c.end());});select(selected,id);
-}
-inline void Studio::moveSelected(double delta,int offset){
- if(regions.empty())return;int newId=selected,clip=focused;
- edit("Moved regions",[&](Song& s){
-  vector<std::pair<int,Region>> moving;
-  for(int i=0;i<(int)s.tracks.size();++i){
-   auto& t=s.tracks[i];for(auto c:t.clips)if(regions.count(c.id)){
-    auto k=i+offset;require(k>=0&&k<(int)s.tracks.size()&&s.tracks[k].midi()==t.midi()&&s.tracks[k].sound!=group&&c.at+delta>=0,"Invalid destination");
-    auto duration=s.duration(c);c.at=snap(c.at+delta);if(c.audio)c.len=s.audioBeats(c.at,duration);moving.emplace_back(k,c);if(c.id==clip)newId=s.tracks[k].id;
-   }
-   std::erase_if(t.clips,[&](auto& c){return regions.count(c.id)>0;});
-  }
-  for(auto& [k,c]:moving){s.tracks[k].clips.push_back(c);s.loopB=std::max(s.loopB,c.end());}
- });
- selected=newId;focused=clip;engine.selected=newId;
 }
 inline void Studio::clipMenu(){
  if(!region())return;
@@ -309,13 +302,17 @@ inline void Studio::clipMenu(){
 inline void Studio::press(int key){
  if(!tr()||!tr()->midi()||key<0||key>127||held.count(key))return;
  liveDest=selected;
+ lastRoot=key;
  auto shape=voicings[voicing];
  auto pitches=shape.voices==1||tr()->sound==kit?vector<int>{key}:harmony(key,song.key,song.minor,shape.voices,inversion,inversions,shape.doubleRoot);
+ for(auto& n:pitches)n+=engine.transpose.load();
+ std::erase_if(pitches,[](int n){return n<0||n>127;});
+ if(pitches.empty())return;
  for(int n:pitches){
   bool duplicate=false;for(auto& [k,old]:held)duplicate|=std::find(old.begin(),old.end(),n)!=old.end();
   if(!duplicate){
-   if(arp){engine.division=arp;engine.send({Action::arpNote,liveDest,n,.8f});}
-   else engine.note(liveDest,n,.78f);
+   if(arp){engine.division=arp;engine.send({Action::arpNote,liveDest,n,engine.velocity(.8f)});}
+   else engine.note(liveDest,n,engine.velocity(.78f));
   }
  }
  held[key]=pitches;
@@ -349,7 +346,10 @@ inline String typingKeys(){return "AWSEDFTGYHUJKOLP;'";}
 inline bool Studio::keyPressed(const KeyPress& k){
  auto mods=k.getModifiers();int code=k.getKeyCode();bool cmd=mods.isCommandDown(),sh=mods.isShiftDown();
  if(shelf.isVisible()&&shelf.textFocus())return true;
- if(noteGesture()&&code!=KeyPress::escapeKey)return true;
+ if(drag&&code==KeyPress::escapeKey){cancelDrag();repaint();return true;}
+ if((noteGesture()||clipGesture()||gesture==reorderTracks||gesture==velocityEdit)&&code!=KeyPress::escapeKey)return true;
+ if(rideable&&code==KeyPress::returnKey&&riding){completeDrag();return true;}
+ if(rideable&&(cmd||(!typing&&code!='K'&&code!=KeyPress::spaceKey&&code!='R')))completeDrag();
  if(home&&!cmd){if(code==KeyPress::returnKey)attempt([&]{make(0);});else return false;return true;}
  attempt([&]{
   if(cmd){
@@ -364,6 +364,7 @@ inline bool Studio::keyPressed(const KeyPress& k){
    if(drag){cancelDrag();repaint();return;}
    trackSelection.clear();notes.clear();regions.clear();focused=0;engine.send({Action::panic});return;}
   if(code==KeyPress::spaceKey){playStop();return;}
+  if(!typing&&dock==piano&&(code=='1'||code=='2')){setTool(code=='2');return;}
   if(code==KeyPress::homeKey){engine.go(0);leftBeat=0;return;}
   auto idx=typingKeys().indexOfChar((juce_wchar)code);
   if(typing&&idx>=0){press((tr()&&tr()->sound==kit?36:(octave+1)*12)+idx);return;}
@@ -377,7 +378,7 @@ inline bool Studio::keyPressed(const KeyPress& k){
 }
 inline bool Studio::keyStateChanged(bool){
  if(!typing)return false;auto map=typingKeys();
- for(int i=0;i<map.length();++i)if(!KeyPress::isKeyCurrentlyDown(map[i]))release((tr()&&tr()->sound==kit?36:(octave+1)*12)+i);
+ for(int i=0;i<map.length();++i)if(!KeyPress::isKeyCurrentlyDown(map[i])&&padKey!=(octave+1)*12+i)release((tr()&&tr()->sound==kit?36:(octave+1)*12)+i);
  return true;
 }
 inline void Studio::mouseWheelMove(const MouseEvent& e,const MouseWheelDetails& w){

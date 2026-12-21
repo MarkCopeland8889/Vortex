@@ -66,7 +66,13 @@ struct Transport final:AudioIODeviceCallback,MidiInputCallback {
  std::atomic<int> lastSize{0};
  std::atomic<bool> connected{false};
  std::array<std::atomic<bool>,128> lit{};
- std::array<int,128> midiDest{};
+ // Live transforms are applied once at note-on. Remember the sounding pitch
+ // for sustain and note-off even if the player changes transpose mid-note.
+ std::atomic<int> transpose{0},fixedVelocity{0},monitor{0},quantum{0};
+ int lastMonitor=0,lastFocus=0;
+ std::array<int,128> midiDest{},midiPitch{};
+ float velocity(float fallback)const{int v=fixedVelocity.load();return v?v/127.f:fallback;}
+ bool keyLit(int input)const{int n=input+transpose.load();return n>=0&&n<128&&lit[n];}
  std::array<bool,128> sustained{};bool pedalDown=false;
  Take take;
  struct Pattern {
@@ -96,8 +102,8 @@ struct Transport final:AudioIODeviceCallback,MidiInputCallback {
    p.next=p.cursor+std::max<Frame>(0,next-now);p.aligned=true;
   }
   if(p.cursor<p.next)return;
-  std::array<int,384> ordered{};int size=0;
-  for(int oct=0;oct<octaves.load();++oct)for(int i=0;i+12*oct<128;++i)if(p.inputs[i]>0)ordered[size++]=i+12*oct;
+  std::array<int,384> ordered{},sourceKey{};int size=0;
+  for(int oct=0;oct<octaves.load();++oct)for(int i=0;i+12*oct<128;++i)if(p.inputs[i]>0){sourceKey[size]=i;ordered[size++]=i+12*oct;}
   if(!size){p={};return;}
   int k=p.index%size;
   if(order==1)k=size-k-1;
@@ -115,7 +121,7 @@ struct Transport final:AudioIODeviceCallback,MidiInputCallback {
   p.next=std::llround(p.boundary);
   p.end=std::min(p.next,p.cursor+std::max<Frame>(1,std::llround(duration*gate.load())));
   ++p.index;
-  action({Action::on,p.track,p.current,.8f});
+  action({Action::on,p.track,p.current,velocity(p.inputs[sourceKey[k]])});
  }
  void patternNote(int track,int key,float velocity){
   auto& p=pattern;
@@ -167,8 +173,8 @@ struct Transport final:AudioIODeviceCallback,MidiInputCallback {
    now=s.frame(std::max(0.,a.beat),live->rate);live->reset();clearNotes();
   }
   if(a.kind==Action::play&&!capturing){
-   if(loop&&(now>=s.frame(s.loopB,live->rate)||now<s.frame(s.loopA,live->rate)))now=s.frame(s.loopA,live->rate);
-   if(!loop&&now>=s.frame(s.length(),live->rate))now=0;
+   if(loop&&(now>=s.frame(live->cycleEnd.load(),live->rate)||now<s.frame(s.loopA,live->rate)))now=s.frame(s.loopA,live->rate);
+   if(!loop&&now>=s.frame(live->playLength.load(),live->rate))now=0;
    moving=true;
   }
   if(a.kind==Action::record&&!capturing){
@@ -186,10 +192,14 @@ struct Transport final:AudioIODeviceCallback,MidiInputCallback {
    int dest=a.track;
    if(!dest){
     if(a.vel<=0&&pedalDown&&midiDest[a.key]){sustained[a.key]=true;return;}
-    if(a.vel>0&&midiDest[a.key])action({Action::on,midiDest[a.key],a.key,0});
-    sustained[a.key]=false;
-    dest=a.vel>0?selected.load():midiDest[a.key];
-    midiDest[a.key]=a.vel>0?dest:0;
+    const int raw=a.key;
+    if(a.vel>0&&midiDest[raw])action({Action::on,midiDest[raw],midiPitch[raw],0});
+    sustained[raw]=false;
+    if(a.vel>0){
+     a.key+=transpose.load();
+     if(a.key<0||a.key>=128){midiDest[raw]=0;return;}
+     a.vel=velocity(a.vel);midiPitch[raw]=a.key;dest=midiDest[raw]=selected.load();
+    }else{dest=std::exchange(midiDest[raw],0);a.key=midiPitch[raw];if(!dest)return;}
    }
    if(capturing&&!take.audio)dest=take.dest;
    if(!dest)return;
@@ -210,15 +220,21 @@ struct Transport final:AudioIODeviceCallback,MidiInputCallback {
    live=r;retired.store(old);
   }
   if(!live||std::abs(live->rate-hz.load())>.01)return;
+  int mode=monitor.load(),focus=selected.load();
+  if(mode!=lastMonitor||(mode&&focus!=lastFocus)){
+   clearNotes();live->reset();lastMonitor=mode;lastFocus=focus;
+   for(auto& channel:live->strips){channel->peak=0;channel->reduction=0;}
+  }
+  int limit=mode&&quantum.load()?std::clamp(quantum.load(),32,block):block;
   Action a;for(int i=0;i<2048&&gui.pop(a);++i)action(a);
   for(int i=0;i<2048&&hardware.pop(a);++i)action(a);
   if(overflow.exchange(false)){halt();++misses;}
   auto& s=live->song;double rate=live->rate;
-  const auto end=s.frame(s.loopB,rate),begin=s.frame(s.loopA,rate);
+  const auto end=s.frame(live->cycleEnd.load(),rate),begin=s.frame(s.loopA,rate);
   const bool cycle=loop.load();
   float high=0;
   for(int base=0;base<total;){
-   int n=std::min(block,total-base);
+   int n=std::min(limit,total-base);
    if(lead)n=(int)std::min<Frame>(n,lead);
    else if(moving&&!capturing&&cycle){
     if(now>=end){now=begin;live->panic();pattern.aligned=false;pattern.end=pattern.cursor;}
@@ -234,7 +250,7 @@ struct Transport final:AudioIODeviceCallback,MidiInputCallback {
    }
    if(capturing&&!lead&&take.audio)n=std::min(n,take.sound.getNumSamples()-(int)take.used);
    if(n<=0){take.full=true;halt();continue;}
-   live->render(now,n,moving&&!lead);
+   live->render(now,n,moving&&!lead,mode,focus);
    if(capturing&&!lead){
     if(take.audio){
      const Buffer* tap=nullptr;
@@ -266,7 +282,7 @@ struct Transport final:AudioIODeviceCallback,MidiInputCallback {
    else if(moving){
     now+=n;
     if(capturing&&take.audio&&take.used>=take.sound.getNumSamples()){take.full=true;halt();}
-    if(!capturing&&!cycle&&now>=s.frame(s.length(),rate)+2*rate)halt();
+    if(!capturing&&!cycle&&now>=s.frame(live->playLength.load(),rate)+2*rate)halt();
    }
    if(pattern.count)pattern.cursor+=n;
    base+=n;

@@ -54,7 +54,16 @@ struct SessionIO {
   }
  }
  void chain(XmlElement& root,vector<Fx>& z){
-  seq(root,"insert",z,[&](XmlElement& f,Fx& a){attr(f,"id",a.id);attr(f,"name",a.name);attr(f,"bypass",a.bypass);attr(f,"state",a.state);});
+  seq(root,"insert",z,[&](XmlElement& f,Fx& a){attr(f,"id",a.id);attr(f,"name",a.name);attr(f,"bypass",a.bypass);attr(f,"state",a.state);
+   if(loading){
+    for(auto* n:f.getChildIterator())if(n->hasTagName("adjust")){
+     String key;float value=0;attr(*n,"parameter",key);attr(*n,"value",value);
+     require(a.settings.size()<8192&&a.settings.emplace(key,value).second,"Duplicate or excessive insert parameters");
+    }
+   }else for(auto& [key,value]:a.settings){
+    auto* n=f.createNewChildElement("adjust");n->setAttribute("parameter",key);attr(*n,"value",value);
+   }
+  });
  }
  void envelopes(XmlElement& owner,Automation& lanes){
   seq(owner,"lane",lanes.lanes,[&](XmlElement& v,Envelope& a){
@@ -123,7 +132,7 @@ struct SessionIO {
 };
 struct Document {
  Song song;
- struct Change{Song before;String label;};
+ struct Change{Song before;String label;std::set<int> timeline;};
  std::deque<Change> past,future;
  int revision=1; bool dirty=false;
  File file;
@@ -136,7 +145,7 @@ struct Document {
  String history(bool redo){
   auto& from=redo?future:past;auto& to=redo?past:future;
   require(!from.empty(),redo?"Nothing to redo":"Nothing to undo");
-  auto label=from.back().label;to.push_back({std::move(song),label});song=std::move(from.back().before);from.pop_back();++revision;dirty=true;
+  auto label=from.back().label;to.push_back({std::move(song),label,std::move(from.back().timeline)});song=std::move(from.back().before);from.pop_back();++revision;dirty=true;
   return (redo?"Redid ":"Undid ")+label;
  }
  File recovery()const{return dataRoot().getChildFile("Recovery").getChildFile(song.uid).getChildFile("Autosave.vtxsong");}

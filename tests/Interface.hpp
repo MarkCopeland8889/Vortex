@@ -21,12 +21,12 @@ inline int verifyInterface(File dir){
   mouse(345,29);pump(1000);check(ui.engine.running&&ui.engine.beat>0&&ui.engine.newest->peakL>0,"Transport button produces stereo audio");
   key(KeyPress::spaceKey);pump();check(!ui.engine.running,"Space stops playback");
   mouse(302,32);pump();check(ui.engine.beat==0,"Return to zero");
-  int c0=(int)ui.region()->notes.size();
+  key('2');int c0=(int)ui.region()->notes.size();
   mouse(124,ui.rowsBottom+73+2*14+5,81);pump();
   check((int)ui.region()->notes.size()==c0+1,"Draw a note on the roll");
   key('Z',true);pump();check((int)ui.region()->notes.size()==c0,"Undo the note edit");key('Y',true);pump();
   check((int)ui.region()->notes.size()==c0+1,"Redo the note edit");
-  mouse(370,164+Studio::masterH,0,58);pump();check(ui.selected==ui.song.tracks[1].id&&ui.tr()->clips.size()==5,"Cross-track region move");
+  key('1');mouse(370,164+Studio::masterH,0,58);pump();check(ui.selected==ui.song.tracks[1].id&&ui.tr()->clips.size()==5,"Cross-track region move");
   key('Z',true);pump();
   mouse(380,154+Studio::masterH);key('D',true);pump();check(ui.tr()->clips.size()==5,"Duplicate through Ctrl+D");
   key(KeyPress::deleteKey);pump();check(ui.tr()->clips.size()==4,"Delete region through keyboard");
@@ -119,7 +119,7 @@ inline int verifyInterface(File dir){
   Box pad;for(auto& hit:ui.hits)if(hit.tip.startsWith("Voicing /"))pad=hit.area;
   require(!pad.isEmpty(),"Missing voicing pad");
   auto playRow=[&](int row){
-   mouse(pad.getX()+3,pad.getBottom()-1-(2*row+1)*pad.getHeight()/(2*ui.gridSize));pump();
+   mouse(pad.getX()+3,pad.getBottom()-1-(2*row+1)*pad.getHeight()/(2*ui.gridSize),1);pump();
    ui.press(60);auto result=ui.held.at(60);ui.release(60);pump();return result;
   };
   ui.song.key=0;ui.song.minor=false;
@@ -127,7 +127,7 @@ inline int verifyInterface(File dir){
   check(playRow(1)==vector<int>{60,64,67,72},"Second row doubles the root one octave up");
   check(playRow(2)==vector<int>{60,64,67,71},"Third row plays the seventh");
   check(playRow(3)==vector<int>{60,64,67,71,74},"Ninth follows seventh");
-  mouse(pad.getRight()-3,pad.getY()+1);pump();check(ui.inversion==9&&ui.voicing==10&&ui.held.empty(),"Ten-column voicing and release");
+  mouse(pad.getRight()-3,pad.getY()+1,1);pump();check(ui.inversion==9&&ui.voicing==10&&ui.held.empty(),"Ten-column voicing and release");
   ui.gridSize=Studio::maxRows;redraw();
   check(playRow(11).size()==13,"Expanded pad retains the 13-voice chord");
   Song dragSong;dragSong.bpm=120;dragSong.setSection({1,120,3,4});
@@ -137,15 +137,15 @@ inline int verifyInterface(File dir){
   auto noteX=[&](double rel){return 74+roundToInt((rel-ui.rollLeft)*(ui.edgeX-74)*ui.rollZoom/ui.region()->len);};
   int noteY=ui.rowsBottom+72+14*(ui.keyTop-60)+6;
   auto over=[&](int x,int y){ui.mouse={x,y};return ui.hoverCursor();};
-  check(over(noteX(2.2)+2,noteY)==MouseCursor::LeftRightResizeCursor&&over(noteX(2.95)-4,noteY)==MouseCursor::LeftRightResizeCursor,"Horizontal resize cursors on both real MIDI edges");
-  check(over(noteX(2.45),noteY)==MouseCursor::DraggingHandCursor&&over(220,ui.rowsBottom)==MouseCursor::UpDownResizeCursor,"Move and vertical panel resize cursors");
+  key('2');redraw();check(over(noteX(2.2)+2,noteY)==MouseCursor::LeftRightResizeCursor&&over(noteX(2.95)-4,noteY)==MouseCursor::LeftRightResizeCursor,"Horizontal resize cursors on both real MIDI edges");
+  key('1');redraw();check(over(noteX(2.45),noteY)==MouseCursor::DraggingHandCursor&&over(220,ui.rowsBottom)==MouseCursor::UpDownResizeCursor,"Move and vertical panel resize cursors");
   mouse(noteX(2.74),noteY,roundToInt(.29*(ui.edgeX-74)/4),-14);pump();
   auto dragged=ui.region()->notes[0];check(dragged.at==2.375&&dragged.pitch==61&&dragged.len==.75&&ui.region()->notes[1].at==2.282,"Zoomed offset clip snaps the note start to the closest project line regardless of grab point");
-  noteY-=14;mouse(noteX(dragged.at+dragged.len)-3,noteY,100,0);pump();
+  key('2');noteY-=14;mouse(noteX(dragged.at+dragged.len)-3,noteY,100,0);pump();
   check(ui.region()->notes[0].at==2.375&&ui.region()->notes[0].len==1.,"Right trim preserves onset and snaps end");
   mouse(noteX(dragged.at)+2,noteY,135,0);pump();dragged=ui.region()->notes[0];
   check(dragged.at==2.875&&dragged.len==.5,"Left trim keeps the end fixed");
-  ui.rollLeft=3.1;redraw();check(over(75,noteY)==MouseCursor::DraggingHandCursor,"Viewport clipping cannot create false resize handles");
+  key('1');ui.rollLeft=3.1;redraw();check(over(75,noteY)==MouseCursor::DraggingHandCursor,"Viewport clipping cannot create false resize handles");
   ui.rollGrid=-1;ui.rollLeft=1.5;mouse(noteX(3.1),noteY,110,0);pump();dragged=ui.region()->notes.front();
   check(dragged.at==3.875&&ui.noteSnap(5.8)==6.875&&ui.noteSnap(5.1)==3.875,"Bar snapping follows the 4/4 to 3/4 change");
   ui.rollSnap=false;mouse(noteX(dragged.at+.2),noteY,31,0);pump();
@@ -199,14 +199,21 @@ inline int verifyDevice(File dir){
  auto error=devices.initialiseWithDefaultDevices(0,2);
  auto* d=devices.getCurrentAudioDevice();if(!d||error.isNotEmpty()){log.appendText("Unavailable  "+error+"\n");return 2;}
  log.appendText(devices.getCurrentAudioDeviceType()+"  "+d->getName()+"  "+String(d->getCurrentSampleRate())+" Hz   buffer "+String(d->getCurrentBufferSizeSamples())+"   output latency "+String(d->getOutputLatencyInSamples())+"\n");
+ auto sizes=d->getAvailableBufferSizes();StringArray options;for(int size:sizes)options.add(String(size));
+ log.appendText("Device buffers   "+options.joinIntoString(", ")+"\n");
  auto& t=check->host;
  t.publish(make_unique<Renderer>(example(),d->getCurrentSampleRate()));
  t.send({Action::play});devices.addAudioCallback(check.get());
  for(int i=0;i<40;++i)MessageManager::getInstance()->runDispatchLoopUntil(50);
  auto peak=t.newest->peakL.load();auto cursor=t.beat.load();
  log.appendText("callbacks "+String(t.callbacks.load())+"   cursor "+number(cursor,4)+" beats   peak before silent output "+number(peak,6)+"   worst ms "+number(t.worstMs,4)+"   late "+String(t.misses.load())+"\n");
+ auto selected=t.newest->song.tracks.front().id;
+ t.selected=selected;t.monitor=1;t.quantum=32;t.go(0);
+ auto previous=t.callbacks.load();int late=t.misses.load();float high=0;
+ for(int i=0;i<20;++i){MessageManager::getInstance()->runDispatchLoopUntil(50);high=std::max(high,t.newest->peakL.load());}
+ log.appendText("Direct monitor   32-sample render blocks   device buffer "+String(d->getCurrentBufferSizeSamples())+"   callbacks "+String(t.callbacks.load()-previous)+"   peak "+number(high,6)+"   late "+String(t.misses.load()-late)+"\n");
  devices.removeAudioCallback(check.get());devices.closeAudioDevice();
- bool ok=t.callbacks>1&&cursor>0&&peak>0;
+ bool ok=t.callbacks>previous+1&&cursor>0&&peak>0&&high>0;
  log.appendText(ok?"PASS start, render silently, stop and close\n":"Incomplete device check\n");return ok?0:1;
 }
 }

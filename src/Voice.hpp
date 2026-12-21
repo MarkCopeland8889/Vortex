@@ -118,7 +118,9 @@ inline vector<int> harmony(int root,int key,bool minor,int size,int inversion,bo
  auto* scale=minor?minorScale:majorScale;
  int base=root-(root-key+120)%12;int d=0;
  while(d<6&&base+scale[d]<root)++d;
- if(base+scale[d]!=root)return {root};
+ // Chromatic roots borrow the adjacent lower degree's intervals. Never
+ // substitute a scale degree for the key that actually started the chord.
+ if(base+scale[d]!=root){if(base+scale[d]>root&&d>0)--d;base=root-scale[d];}
  vector<int> notes;
  for(int i=0;i<size;++i){
   if(doubleRoot&&size==4&&i==3){notes.push_back(root+12);continue;}
@@ -127,13 +129,16 @@ inline vector<int> harmony(int root,int key,bool minor,int size,int inversion,bo
  // Each rightward step either raises the lowest voice, or opens the upper voices above a held bass.
  if(rotate){
   for(int k=0;k<inversion&&notes.size()>1;++k){
-   auto next=notes.front()+12;notes.erase(notes.begin());
+   int lowest=notes.front();auto next=lowest+12;notes.erase(notes.begin());
    while(std::find(notes.begin(),notes.end(),next)!=notes.end())next+=12;
+   if(next>127){notes.insert(notes.begin(),lowest);break;}
    notes.insert(std::lower_bound(notes.begin(),notes.end(),next),next);
   }
  }else if(size>1){
   for(int k=0;k<inversion;++k){
-   int i=size-1-k%(size-1);if(notes[i]+12<128)notes[i]+=12;
+   int i=size-1-k%(size-1),up=notes[i]+12;
+   while(std::find(notes.begin(),notes.end(),up)!=notes.end())up+=12;
+   if(up<128)notes[i]=up;
   }
  }
  std::erase_if(notes,[](int k){return k<0||k>127;});std::sort(notes.begin(),notes.end());

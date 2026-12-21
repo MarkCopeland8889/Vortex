@@ -25,12 +25,29 @@ struct Chain {
  vector<shared_ptr<Processor>> fx;
  int latency=0;
  vector<vector<std::pair<String,float>>> controls;
- void prepare(const vector<Fx>& chain,double rate,bool offline,const Catalog& trusted,const EditorLink* link=nullptr){
+ vector<Fx> loaded;
+ void prepare(const vector<Fx>& chain,double rate,bool offline,const Catalog& trusted,const EditorLink* link=nullptr,const Chain* previous=nullptr){
   for(auto& f:chain){
    if(f.bypass)continue;
+   loaded.push_back(f);
+   // Keep unchanged processors and metadata across compatible graph swaps.
+   int match=-1;
+   if(previous)for(int i=0;i<int(previous->loaded.size());++i){
+    auto& old=previous->loaded[i];
+    if(old.id==f.id&&old.name==f.name&&old.state==f.state&&old.settings==f.settings){match=i;break;}
+   }
    if(link&&link->slot==f.id)fx.push_back(link->processor);
-   else fx.push_back(create(f.name,f.state,rate,offline,trusted));
+   else if(match>=0)fx.push_back(previous->fx[match]);
+   else{
+    auto p=create(f.name,f.state,rate,offline,trusted);
+    if(!f.settings.empty())for(int i=0;i<p->count();++i){
+     auto it=f.settings.find(p->parameterKey(i));
+     if(it!=f.settings.end()&&p->writable(i))p->write(i,it->second);
+    }
+    fx.push_back(std::move(p));
+   }
    latency+=fx.back()->latency();
+   if(match>=0&&previous->fx[match]==fx.back()){controls.push_back(previous->controls[match]);continue;}
    auto& params=controls.emplace_back();
    for(int i=0;i<fx.back()->count();++i)params.emplace_back(fx.back()->label(i),fx.back()->read(i));
   }
@@ -51,6 +68,16 @@ struct Modulation {
   float* scalar=nullptr;int* discrete=nullptr;Processor* fx=nullptr;int param=0;float last=-10000;
  };
  vector<Target> targets;vector<Write> writes;
+ // The owner posts scalars into a bounded queue. The renderer applies them
+ // before automation. A read-enabled lane retains priority over the panel.
+ struct Change{float* where=nullptr;float value=0;};
+ std::array<Change,128> updates{};
+ std::atomic<int> first{0},next{0};
+ void adjust(float& field,float value){
+  int i=next.load(),j=(i+1)%int(updates.size());
+  if(j==first.load())return;
+  updates[i]={&field,value};next=j;
+ }
  void prepare(Automation& lanes,float gain,float balance,Track* track,const vector<Fx>& chain,Chain& active,Processor* instrument=nullptr){
   targets.push_back({"volume","Volume","",gain,-72,12});targets.push_back({"pan","Pan","",balance,-1,1});
   if(!track)targets.push_back({"tempo","Tempo","",120,30,300});
@@ -95,6 +122,12 @@ struct Modulation {
   }
  }
  void run(double pos){
+  int i=first.load(),end=next.load();
+  for(;i!=end;i=(i+1)%int(updates.size())){
+   auto& change=updates[i];*change.where=change.value;
+   for(auto& w:writes)if(w.scalar==change.where)w.last=-10000;
+  }
+  first=i;
   for(auto& w:writes){
    float v=w.target.map(w.curve->at(pos));if(w.last==v)continue;w.last=v;
    if(w.scalar)*w.scalar=v;else if(w.discrete)*w.discrete=int(std::round(v));else w.fx->automate(w.param,v);
@@ -112,11 +145,12 @@ struct Strip {
  const Envelope *level=nullptr,*balance=nullptr;
  float gainAt(double at)const{return toGain(automatedGain(level,at,db.load())+automationAt(t.curve,at));}
  float panAt(double at)const{return automatedPan(balance,at,pan.load());}
- const Track& t;
+ Track& t;
  Buffer bus{2,block},post{2,block},pre{2,block};
  MidiBuffer midi;Synth synth;
  Chain fx;
  shared_ptr<Processor> instrument;
+ String loadedVoice;
  unique_ptr<granite::Engine> duck;
  Align before,after;
  vector<Event> events;
@@ -132,16 +166,18 @@ struct Strip {
  }
  // The UI writes a spare timeline. The audio thread only exchanges indices
  // at a block boundary. A mouse move never rebuilds plug-ins or waits for DSP.
- struct Timeline {vector<Event> events;bool active=false;};
+ struct Timeline {vector<Event> events;vector<Region> waves;bool active=false;};
  std::array<Timeline,3> timelines;
  std::atomic<int> middle{1};
  int writing=2,reading=0;
  std::array<Event,128> sounding{};
  void preview(const Song& s,const Track* track,double rate){
   auto& dst=timelines[writing];dst.active=track!=nullptr;
-  if(track)dst.events=scoreFor(s,*track,rate);
+  if(track&&track->sound==wave)dst.waves=track->clips;
+  else if(track)dst.events=scoreFor(s,*track,rate);
   writing=middle.exchange(writing|4)&3;
  }
+ const vector<Region>& playingAudio()const{return timelines[reading].active?timelines[reading].waves:t.clips;}
  const vector<Event>& playingEvents()const{return timelines[reading].active?timelines[reading].events:events;}
  void releaseMoved(const vector<Event>& next,Frame at,double rate){
   auto stays=[&](Frame time,int uid,int key){
@@ -161,17 +197,19 @@ struct Strip {
  int depth=0,keyIndex=-1,parent=-1,sendIdx=-1;
  bool audible=true,direct=true;
  std::atomic<float> peak{0},reduction{0},db,pan;
- explicit Strip(const Track& track):t(track),db(t.db),pan(t.pan){midi.ensureSize(65536);}
+ explicit Strip(Track& track):t(track),db(t.db),pan(t.pan){midi.ensureSize(65536);}
  void reset(){synth.voices={};before.clear();after.clear();if(duck)duck->reset();}
  void prepare(const Song& s,double rate,bool offline,const Catalog& trusted,bool suspended,Strip* previous,const EditorLink* link){
   synth.bpm=s.bpm;parent=s.index(t.parent);sendIdx=s.index(t.sendBus);keyIndex=s.index(t.side);
   for(auto id=t.parent;id;id=s.tracks[s.index(id)].parent)++depth;
   if(!suspended&&t.sound==external){
+   loadedVoice=t.voiceState;
    if(link&&link->track==t.id&&!link->slot)instrument=link->processor;
+   else if(previous&&previous->t.instrument==t.instrument&&previous->loadedVoice==t.voiceState&&previous->instrument&&previous->t.lanes.lanes.empty())instrument=previous->instrument;
    else instrument=create(t.instrument,t.voiceState,rate,offline,trusted);
   }
 
-  if(!suspended)fx.prepare(t.inserts,rate,offline,trusted,link);
+  if(!suspended)fx.prepare(t.inserts,rate,offline,trusted,link,previous&&previous->t.lanes.lanes.empty()?&previous->fx:nullptr);
   if(instrument)fx.latency+=instrument->latency();
   require(t.sound!=group||fx.latency==0,"Choose a zero-latency processor for this group");
   if(t.side){
@@ -186,7 +224,7 @@ struct Strip {
    if(!instrument)instrument=make_shared<LibraryVoice>(t,rate,offline);
   }
  }
- void source(const Song& s,double rate,Frame start,int n,bool running,const ClockInfo& clock){
+ void source(const Song& s,double rate,Frame start,int n,bool running,const ClockInfo& clock,int monitor=0){
   bus.clear();int offset=0;
   if(middle.load()&4){
    reading=middle.exchange(reading)&3;
@@ -194,7 +232,7 @@ struct Strip {
   }
   if((t.sound==external||t.sound==bankSound)&&!instrument){midi.clear();before.run(bus,n);return;}
   if(running){
-   if(t.sound==wave)for(auto& clip:t.clips){
+   if(t.sound==wave)for(auto& clip:playingAudio()){
     Frame at=s.frame(clip.at,rate),end=s.frame(clip.end(),rate);
     if(at>=start+n||end<=start)continue;
     const auto& audio=*clip.audio;
@@ -221,9 +259,10 @@ struct Strip {
   }
   if(instrument)instrument->process(bus,midi,n,clock);else synth.render(t,bus,rate,offset,n);
   midi.clear();bus.applyGain(0,n,toGain(t.trim)*(t.polarity?-1.f:1.f));
-  fx.run(bus,midi,n,clock);before.run(bus,n);
+  if(monitor!=1)fx.run(bus,midi,n,clock);
+  if(!monitor)before.run(bus,n);
  }
- void finish(const Strip* key,double ppq,double spb,int n){
+ void finish(const Strip* key,double ppq,double spb,int n,bool directPath=false){
   if(key&&duck){
    duck->p[granite::kRelease]=t.relMs;
    float gain=toGain(t.keyGain);
@@ -238,7 +277,7 @@ struct Strip {
    duck->process(bus.getReadPointer(0),bus.getReadPointer(1),post.getWritePointer(0),post.getWritePointer(1),n,post.getReadPointer(0),post.getReadPointer(1));
    reduction.store(duck->meterGr());
   }else for(int ch=0;ch<2;++ch)post.copyFrom(ch,0,bus,ch,0,n);
-  after.run(post,n);
+  if(!directPath)after.run(post,n);
   for(int ch=0;ch<2;++ch)pre.copyFrom(ch,0,post,ch,0,n);
   float p=panAt(ppq);
   float a=gainAt(ppq),b=gainAt(ppq+n/spb);
@@ -256,12 +295,21 @@ struct Renderer {
  Buffer mix{2,block},sum{2,block};
  granite::Engine limiter;
  ClockInfo clock;Chain master; MidiBuffer scratch;
- std::atomic<float> volume,peakL{0},peakR{0},reduction{0};
- Renderer(const Song& s,double hz,const Catalog& catalog={},bool offline=false,bool suspended=false,Renderer* previous=nullptr,const EditorLink* link=nullptr):song(s),rate(hz),volume(s.master){
+ std::atomic<double> playLength,cycleEnd;
+ std::atomic<float> volume,masterBalance,peakL{0},peakR{0},reduction{0};
+ Renderer(const Song& s,double hz,const Catalog& catalog={},bool offline=false,bool suspended=false,Renderer* previous=nullptr,const EditorLink* link=nullptr):song(s),rate(hz),volume(s.master),masterBalance(s.masterPan){
   song.validate();require(finite(hz,8000,384000),"Invalid sample rate");
+  if(previous&&(offline||previous->rate!=rate||previous->song.uid!=song.uid))previous=nullptr;
+  playLength=s.length();cycleEnd=s.loopB;
   if(link){
    auto* saved=link->storedState(song);
    if(offline||suspended||!previous||previous->rate!=rate||previous->song.uid!=song.uid||!saved||*saved!=link->stored)link=nullptr;
+   if(link&&link->slot){
+    auto& before=link->track?previous->strip(link->track)->fx:previous->master;
+    auto& after=link->track?song.track(link->track)->inserts:song.inserts;
+    for(auto& f:after)if(link&&f.id==link->slot)
+     for(auto& old:before.loaded)if(f.id==old.id&&f.settings!=old.settings)link=nullptr;
+   }
   }
   bool anySolo=std::any_of(s.tracks.begin(),s.tracks.end(),[](auto& t){return t.solo;});
   int maxInsert=0,maxDuck=0;
@@ -284,7 +332,7 @@ struct Renderer {
   }
   limiter.p[granite::kCeiling]=song.ceiling;limiter.p[granite::kGain]=song.drive;
   limiter.p[granite::kTruePeakLimit]=1;limiter.setSampleRate((float)rate);
-  if(!suspended)master.prepare(song.inserts,rate,offline,catalog,link);
+  if(!suspended)master.prepare(song.inserts,rate,offline,catalog,link,previous&&previous->song.lanes.lanes.empty()?&previous->master:nullptr);
   mod.prepare(song.lanes,song.master,song.masterPan,nullptr,song.inserts,master);
   for(bool isDrive:{true,false}){
    auto& v=limiter.p[isDrive?granite::kGain:granite::kCeiling];
@@ -341,12 +389,26 @@ struct Renderer {
   }
  }
  void reset(){panic();limiter.reset();for(auto& r:strips)r->reset();}
- void render(Frame start,int n,bool playing){
+ void render(Frame start,int n,bool playing,int monitor=0,int focus=0){
   ScopedNoDenormals noDenormals;
   auto section=song.atFrame(start,rate);
   const double spb=rate*60./section.tempo,ppq=song.beatAt(start,rate);
   clock.set(rate,start,ppq,section.tempo,section.num,section.den,playing);
   clock.pos.setPpqPositionOfLastBarStart(section.startOf(section.barAt(ppq)));sum.clear();
+  if(monitor){
+   // Direct skips inserts. Both monitor paths skip all other channels,
+   // latency compensation, returns and master effects. Exports use the full mix.
+   auto* one=strip(focus);
+   if(one&&one->t.sound!=group){
+    one->mod.run(ppq);one->synth.bpm=section.tempo;
+    one->source(song,rate,start,n,playing,clock,monitor);one->finish(nullptr,ppq,spb,n,true);
+    float main=toGain(volume.load());
+    for(int ch=0;ch<2;++ch)for(int i=0;i<n;++i){
+     float v=one->post.getSample(ch,i)*main;mix.setSample(ch,i,std::isfinite(v)?std::clamp(v,-1.f,1.f):0.f);
+    }
+   }else mix.clear();
+   reduction=0;peakL=mix.getMagnitude(0,0,n);peakR=mix.getMagnitude(1,0,n);return;
+  }
   int deepest=0;
   for(auto& r:strips){
    r->mod.run(ppq);r->synth.bpm=section.tempo;
@@ -373,7 +435,7 @@ struct Renderer {
    r->fx.run(r->bus,r->midi,n,clock);r->finish(nullptr,ppq,spb,n);route(*r);
   }
   mod.run(ppq);master.run(sum,scratch,n,clock);
-  float pan=automatedPan(balance,ppq,song.masterPan),masterDb=volume.load();
+  float pan=automatedPan(balance,ppq,masterBalance.load()),masterDb=volume.load();
   for(int ch=0;ch<2;++ch){
    float p=std::sqrt(1-std::max(0.f,ch?-pan:pan));
    sum.applyGainRamp(ch,0,n,p*toGain(automatedGain(level,ppq,masterDb)),p*toGain(automatedGain(level,ppq+n/spb,masterDb)));
