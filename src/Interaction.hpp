@@ -74,7 +74,7 @@ inline void Studio::updateMotion(const Note& anchor,double beats,int semitones,b
 }
 inline String Studio::gridName(double value){
  if(value<0)return "Bar";
- for(int i=1;i<=128;i*=2){
+ for(int i=1;i<=256;i*=2){
   if(std::abs(4./i-value)<1e-6)return "1/"+String(i);
   if(std::abs(8./(3*i)-value)<1e-6)return "1/"+String(i)+"T";
   if(std::abs(6./i-value)<1e-6)return "1/"+String(i)+".";
@@ -132,7 +132,7 @@ inline void Studio::levelControl(Box area,Box value,int id,float db,bool vertica
   float v=std::strtof(chars.c_str(),&end);
   require(end!=chars.c_str()&&!*end,"Enter a number in dB");gainEdit(id,v);
  };
- bind(area,"Gain / Click to follow, drag to set, Shift for 0.01 dB, double-click for unity",[=,this]{
+ bind(area,"Gain / Drag to set, Shift for 0.01 dB, double-click for unity",[=,this]{
   if(right){type();return;}
   if(twice){gainEdit(id,0);return;}
   require(!recordRequest,"Finish the current take first");

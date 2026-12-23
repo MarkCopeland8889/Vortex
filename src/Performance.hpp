@@ -79,15 +79,15 @@ inline void Studio::drawPlayTools(Graphics& g,Box b){
   button(g,{x,y,w,h},name,fn,on,color,tip);x+=w+4;
  };
  if(dock==piano){
-  control(full?68:28,full?"Select":"S",[this]{setTool(false);},!editTool,violet,"Select / Move and delete   1");
-  control(full?54:28,full?"Edit":"E",[this]{setTool(true);},editTool,violet,"Edit / Draw, trim, change velocity and delete   2");
+  control(full?68:28,full?"Select":"S",[this]{setTool(false);},!editTool,violet,"Select / Move and delete   1   or toggle with F2");
+  control(full?54:28,full?"Edit":"E",[this]{setTool(true);},editTool,violet,"Edit / Draw, trim, change velocity and delete   2   or toggle with F2");
  }
  int amount=engine.transpose.load();
  auto value=(amount>0?String("+"):String{})+String(amount);
  control(full?119:41,full?"Key shift  "+value+" st":value+" st",[this]{
   StringArray options;for(int i=-6;i<=6;++i)options.add((i>0?String("+"):String{})+String(i)+(i?" semitones":"   Original"));
   int i=menu(options,engine.transpose.load()+6);if(i>=0)setTranspose(i-6);
- },amount!=0,mint,"Transpose keyboard output   /   -6 to +6 semitones");
+ },amount!=0,mint,"Project transpose for pitched MIDI   /   -6 to +6 semitones");
  bool active=engine.monitor.load()!=0;
  control(full?113:33,full?"Low latency":"LL",[this]{if(right)monitorMenu();else setMonitor(engine.monitor?0:monitorQuality);},active,mint,"Low latency   /   Experimental selected channel monitor");
  control(full?34:24,"...",[this]{monitorMenu();},false,violet,"Monitor quality and buffer size");

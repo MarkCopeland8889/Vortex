@@ -2,7 +2,7 @@
 #include "../src/Studio.hpp"
 namespace va {
 inline int verifyPerformance(File dir){
- dir.createDirectory();auto log=dir.getChildFile("performance.txt");log.replaceWithText("Vortex 0.3.3 / generated gestures, MIDI and monitor signals\n");
+ dir.createDirectory();auto log=dir.getChildFile("performance.txt");log.replaceWithText("Vortex 0.4.0 / generated gestures, MIDI and monitor signals\n");
  int count=0;
  try{
   auto app=make_unique<Studio>(true);auto& ui=*app;auto& engine=ui.engine;
@@ -72,10 +72,10 @@ inline int verifyPerformance(File dir){
   ui.activate(song);render();ui.keyTop=66;draw();
   click(find("Zoom out piano roll").getCentre());check(ui.rollZoom<1,"Minus zooms out beyond Fit");
   ui.fitRoll();draw();click(find("Select /").getCentre());draw();
-  auto empty=Pos(120,ui.rowsBottom+80);
+  auto empty=Pos(120,ui.rowsBottom+130);
   click(empty);check(ui.region()->notes.size()==2&&ui.notes.empty(),"Select on blank roll creates nothing");
   ui.erase();check(ui.region()&&ui.region()->notes.size()==2,"Delete on an empty piano selection leaves the region intact");
-  auto note=Pos(125,ui.rowsBottom+72+6*14+6);
+  auto note=Pos(125,ui.rowsBottom+122+6*14+6);
   down({78,note.y});move({78,note.y-14});up({78,note.y-14});
   check(ui.region()->notes[0].pitch==61&&ui.region()->notes[0].len==2,"Select moves even at a note edge");
   ui.undo(false);render();draw();click(find("Edit /").getCentre());draw();

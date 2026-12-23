@@ -124,7 +124,7 @@ struct Fx {
  std::map<String,float> settings;
 };
 enum Sound {keys,bass,pad,pluck,lead,kick,snare,hats,wave,sampler,kit,external,group,bankSound};
-inline const StringArray sounds{"Velvet keys","Sub bass","Halo pad","Glass pluck","Saw lead","Kick","Snare","Hi-hat","Audio","Sampler","Drum kit","VST3","Group","Sound library..."};
+inline const StringArray sounds{"Velvet keys","Sub bass","Halo pad","Glass pluck","Saw lead","Kick","Snare","Hi-hat","Audio","Sampler","Sampler Pad","VST3","Group","Sound library..."};
 inline const uint32 palette[]={0xffad96ff,0xff52ccba,0xff669ff0,0xfff6ae65,0xffec859b,0xff75bcf6,0xff9ed57c,0xffd88bdf,0xff7891ef,0xffc49cff};
 struct Patch {
  const char* name;
@@ -184,7 +184,7 @@ struct Track {
  Region* clip(int idToFind){for(auto& c:clips)if(c.id==idToFind)return &c;return nullptr;}
  void preset(int type){
   oscA=oscB=interval=mode=0;patchName={};noise=resonance=env=wobble=drive=0;width=.32f;decay=.4f;sustain=1;
-  sound=type;attack=.006f;release=.22f;tone=.68f;blend=.24f;sub=.1f;detune=.06f;
+  unpitched=false;sound=type;attack=.006f;release=.22f;tone=.68f;blend=.24f;sub=.1f;detune=.06f;
   if(type==pad){attack=.16f;release=.6f;tone=.43f;blend=.52f;detune=.12f;}
   if(type==bass){attack=.004f;release=.08f;tone=.36f;sub=.52f;detune=0;}
   if(type==pluck){attack=.002f;release=.12f;tone=.78f;blend=.46f;}

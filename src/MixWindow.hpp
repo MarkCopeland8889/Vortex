@@ -5,9 +5,9 @@ class FloatingConsole final:public Component {
  Studio& app;
  vector<Studio::Hit> controls;
  juce::Point<int> here{-1,-1};
- int scroll=0;
+ int scroll=0,view=0;
 public:
- explicit FloatingConsole(Studio& s):app(s){setWantsKeyboardFocus(true);setSize(1080,440);}
+ explicit FloatingConsole(Studio& s,int type=0):app(s),view(type){setWantsKeyboardFocus(true);setSize(1080,440);}
  void paint(Graphics& g) override{
   g.fillAll(back);if(app.home)return;
   auto mainHits=std::move(app.hits);
@@ -15,7 +15,7 @@ public:
   const ScopedValueSetter<int> w(app.edgeX,getWidth());
   const ScopedValueSetter<juce::Point<int>> cursor(app.mouse,here);
   std::swap(app.mixX,scroll);
-  app.drawMixer(g,getLocalBounds());
+  if(view)app.drawGenerator(g,getLocalBounds(),view);else app.drawMixer(g,getLocalBounds());
   controls=std::move(app.hits);
   app.hits=std::move(mainHits);
   std::swap(app.mixX,scroll);

@@ -6,6 +6,10 @@ inline void Studio::timerCallback(){
   shiftSustain(mods.isShiftDown()&&!mods.isCommandDown()&&!mods.isAnyMouseButtonDown()&&Process::isForegroundProcess());
  }
  if(int p=engine.lastPad.exchange(-1);p>=0&&tr()&&tr()->padActive(p))padIndex=p;
+ if(int last=engine.lastInput.exchange(-1);last>=0&&last<128&&generators[1]&&generators[1]->isVisible()){
+  editKey=last;passView[1]=engine.lastChord[last];
+ }
+ for(auto& window:generators)if(window&&window->isVisible()){if(home)window->setVisible(false);else window->getContentComponent()->repaint();}
  engine.collect();if(engine.running||engine.lost.load())starting=false;
  if(shelf.isVisible())shelf.tick();
  if(nativePanel)attempt([&]{serviceNative();});
@@ -44,7 +48,7 @@ inline void Studio::timerCallback(){
  }
 
  if(!drag&&engine.running&&!home&&beatX(engine.beat)>=edgeX&&edgeX>split)leftBeat=song.startOf(song.atBeat(engine.beat).barAt(engine.beat));
- if(!drag&&engine.running&&engine.loop&&engine.beat<leftBeat-.02)leftBeat=0;
+ if(!drag&&engine.running&&engine.loop&&engine.beat<leftBeat-.02)leftBeat=std::min(maxLeft(),song.loopA);
  if(!home)repaint();
  if(detached&&detached->isVisible()){if(home)detached->setVisible(false);else detached->getContentComponent()->repaint();}
 }
@@ -158,8 +162,8 @@ inline void Studio::addTrack(int type){
   instrumentId=ids[k];title=items[k];
  }
  int id=0;
- edit("Added "+sounds[type],[&](Song& s){auto& t=s.add(type,title);t.instrument=instrumentId;id=t.id;});
- select(id);ensureTrack();dock=type==group?effects:type==wave?detail:instrument;
+ edit("Added "+sounds[type],[&](Song& s){auto& t=s.add(type,title);if(type==kit)t.factory=false;t.instrument=instrumentId;id=t.id;});
+ select(id);ensureTrack();dock=type==wave?detail:instrument;
 }
 inline void Studio::routing(int id){
  auto* t=song.track(id);if(!t)return;
@@ -192,7 +196,7 @@ inline void Studio::routing(int id){
 }
 inline void Studio::trackMenu(){
  if(!tr())return;
- int choice=menu({"Rename","Track color","Duplicate track","Move up","Move down","Route to group...","-","Insert effect","Choose automation...","Clear automation","-","Delete track","-","Channel routing and sends..."});
+ int choice=menu({"Rename","Track color","Duplicate track","Move up","Move down","Route to group...","-","Insert effect","Choose automation...","Clear automation","-","Delete track","-","Channel routing and sends...",tr()->unpitched?"Include in project transpose":"Fixed pitch (drums / triggers)"});
  if(choice<0)return;
  if(choice==13){routing(selected);return;}
  if(choice==7){insertFX();return;}if(choice==8){automation=true;pickTarget(selected);return;}
@@ -206,6 +210,7 @@ inline void Studio::trackMenu(){
  int nextId=0;
  edit("Edited track",[&](Song& s){
   auto* t=s.track(selected);auto i=s.index(selected);
+  if(choice==14)t->unpitched=!t->unpitched;
   if(choice==0)t->name=label;
   if(choice==1)t->colour=choice2;
   if(choice==2){
@@ -218,7 +223,7 @@ inline void Studio::trackMenu(){
   }
   if(choice==3&&i>0)std::swap(s.tracks[i],s.tracks[i-1]);
   if(choice==4&&i+1<(int)s.tracks.size())std::swap(s.tracks[i],s.tracks[i+1]);
-  if(choice==5)t->parent=choice2;
+  if(choice==5)regroup(s,{selected},choice2,int(s.tracks.size()));
   if(choice==9){t->curve.clear();t->lanes.lanes.clear();}
   if(choice==11){
    for(auto& child:s.tracks){if(child.side==selected)child.side=0;if(child.sendBus==selected)child.sendBus=0;if(child.parent==selected)child.parent=t->parent;}
@@ -398,6 +403,7 @@ inline bool Studio::keyPressed(const KeyPress& k){
   bool del=code==KeyPress::deleteKey||code==KeyPress::backspaceKey;
   int op=del?4:!cmd?-1:code=='X'?1:code=='C'?2:code=='D'?3:code=='V'?5:-1;
   if(op>0&&activeCurve.track>=0){pointAction(op);return;}
+  if(op>0&&padMode()){padCommand(op);return;}
   if(op>0&&dock==effects){insertAction(op);return;}
   if(cmd){
    if(code=='S')save(sh);else if(code=='O')openFile({},sh);else if(code=='N')make(3);
@@ -435,16 +441,19 @@ inline void Studio::mouseWheelMove(const MouseEvent& e,const MouseWheelDetails& 
  if(home||drag)return;float delta=w.deltaY;
  if(e.y>rowsBottom){
   if(dock==piano&&e.x<edgeX){
-   if(e.x<74)keyTop=std::clamp(keyTop+roundToInt(delta*15),8,127);
+   if(e.mods.isCommandDown())zoomRoll(e.x,std::pow(1.4,delta*3));
    else if(region()&&(e.mods.isShiftDown()||std::abs(w.deltaX)>std::abs(delta)))panRoll(rollLeft-(w.deltaX?w.deltaX:delta)*region()->len/rollZoom);
-   else zoomRoll(e.x,std::pow(1.4,delta*3));
+   else {scrollFraction+=std::clamp(delta*12.f,-8.f,8.f);int amount=int(scrollFraction);scrollFraction-=amount;keyTop=std::clamp(keyTop+amount,8,127);}
   }
   if(dock==mixer)mixX=std::max(0,mixX-roundToInt(delta*600));
   if(dock==effects)scrollFX=std::max(0,scrollFX-roundToInt(delta*9));
  }else if(e.mods.isCommandDown()){
   auto at=xBeat(e.x);zoom=std::clamp(zoom*std::pow(1.4,delta*3),.4,24.);
   leftBeat=std::max(0.,at-(e.x-split)*32./(zoom*std::max(1,edgeX-split)));
- }else if(e.mods.isShiftDown()||std::abs(w.deltaX)>.1f)leftBeat=std::max(0.,leftBeat-(std::abs(w.deltaX)>.1f?w.deltaX:delta)*460/px);
+ }else if(e.mods.isShiftDown()||std::abs(w.deltaX)>std::abs(delta)){
+  double pixels=std::clamp(double(w.deltaX?w.deltaX:delta)*200.,-90.,90.);
+  leftBeat=std::clamp(leftBeat-pixels/px,0.,maxLeft());
+ }
  else scrollY=std::max(0,scrollY-roundToInt(delta*350));
  repaint();
 }

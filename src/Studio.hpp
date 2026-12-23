@@ -46,7 +46,7 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
   std::set<int> restore;
   if(previewTrack)restore.insert(previewTrack);
   for(auto& [id,t]:clipDraft)restore.insert(id);
-  clipDraft.clear();visualOrder.clear();
+  clipDraft.clear();visualOrder.clear();dragIntoPad=dragIntoGroup=folderHover=0;dropLine=-1;choosingCycle=false;padPreview.reset();
   if(!restore.empty()&&engine.newest)refreshTimelines(restore);
   previewTrack=0;motionBeats=0;motionPitch=0;
  }
@@ -245,6 +245,7 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
  int savedRev=-1,autosaveCountdown=0,tap=0;bool pre=false;
  const bool verify;
  explicit Studio(bool test=false,File registry={}):shelf(engine,test?File{}:dataRoot()),verify(test){
+  if(!test)presetRoot=dataRoot().getChildFile("Presets04");
   addChildComponent(shelf);
   shelf.onClose=[this]{showLibrary(false);};
   shelf.onLayout=[this]{placeShelf();repaint();};
@@ -265,7 +266,7 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
   rebuild();syncPlay();setSize(1450,900);
  }
  ~Studio()override{
-  stopTimer();shelf.hide();shelf.web.close();scanner.reset();detached.reset();tips.reset();devices.removeMidiInputDeviceCallback({},&engine);devices.removeAudioCallback(&engine);
+  stopTimer();for(auto& p:generators)p.reset();shelf.hide();shelf.web.close();scanner.reset();detached.reset();tips.reset();devices.removeMidiInputDeviceCallback({},&engine);devices.removeAudioCallback(&engine);
   devices.closeAudioDevice();closeNative(false);job.reset();
  }
  void say(String m){message=m;messageAt=Time::getMillisecondCounterHiRes();repaint();}
@@ -575,7 +576,9 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
   if(gesture!=idle||rideable||riding)cancelDrag();
  }
  bool isInterestedInFileDrag(const StringArray& files)override{return !files.isEmpty()&&File(files[0]).hasFileExtension("wav;flac;mp3;aiff;aif;mid;midi;vtxsong");}
- void filesDropped(const StringArray& files,int,int)override{attempt([&]{for(auto& p:files)if(File(p).hasFileExtension("vtxsong"))openFile(File(p));else importFile(File(p));});}
+ void filesDropped(const StringArray& files,int x,int y)override{attempt([&]{
+  if(padMode()&&y>=rowsBottom+38){droppedPad(File(files[0]),slotAt(x,y)>=0?slotAt(x,y):padIndex);return;}
+  for(auto& p:files)if(File(p).hasFileExtension("vtxsong"))openFile(File(p));else importFile(File(p));});}
  double snap(double v)const{return alignTime(v,layoutSnap?grid:0,0);}
  int rowH(int id){return heights.count(id)?heights[id]:trackH;}
  int rowTop(int index){int extra=automation?automationH:0;int y=131-scrollY+masterH+extra;for(int i=0;i<index&&i<(int)song.tracks.size();++i)y+=rowH(song.tracks[visualIndex(i)].id)+extra;return y;}
@@ -619,7 +622,9 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
  void mouseWheelMove(const MouseEvent&,const MouseWheelDetails&)override;
 };
 }
+#include "Presets.hpp"
 #include "Performance.hpp"
+#include "PadEditor.hpp"
 #include "Moves.hpp"
 #include "Curves.hpp"
 #include "Interaction.hpp"
@@ -628,4 +633,5 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
 #include "Arrange.hpp"
 #include "Editors.hpp"
 #include "MixWindow.hpp"
+#include "PatternWindows.hpp"
 #include "NativeWindow.hpp"

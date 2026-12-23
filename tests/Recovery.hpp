@@ -54,6 +54,11 @@ inline int checkVital(File dir,File registry,bool reopened){
    ui.playStop();render(4096);
    ui.press(66);audible("Live key");ui.release(66);render();
   }
+  ui.setTranspose(4);ui.voicing=1;ui.syncPlay();render(128);
+  ui.press(60);audible("First chord with +4");ui.press(67);audible("Shared G retrigger");
+  check(engine.live->strip(ui.selected)->voicesByKey[71]==2,"Two overlapping B4 owners in the VST3 host");
+  ui.release(60);audible("Remaining chord");check(engine.live->strip(ui.selected)->voicesByKey[71]==1,"One shared owner after first release");
+  ui.release(67);render(2048);check(!engine.live->strip(ui.selected)->voicesByKey[71],"Both releases reached the host");
   log.appendText("Vital checks passed.\n");return 0;
  }catch(const std::exception& e){log.appendText("FAIL "+String(e.what())+"\n");return 1;}
 }

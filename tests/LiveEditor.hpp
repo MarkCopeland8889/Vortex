@@ -26,7 +26,7 @@ inline int checkLiveEditor(File dir){
   require(ui.nativePanel!=nullptr,"Open instrument editor / "+ui.message);
   auto& host=static_cast<PluginFrame*>(ui.nativePanel.get())->host();
   check(ui.nativePanel&&!ui.nativePanel->isCurrentlyModal()&&ui.nativeLink.processor==ui.engine.live->processorAt(id,0),"Nonmodal editor shares the monitored Surge XT processor");
-  host.toggleKeys();host.keyPressed(KeyPress('A',{},0));auto peak=render(16000);
+  if(!ui.typing)host.toggleKeys();host.keyPressed(KeyPress('A',{},0));auto peak=render(16000);
   check(peak>.0001f&&ui.engine.lit[60],"Computer keyboard produces stereo output with instrument editor open");
   ui.release(60);render(512);
   check(!ui.engine.lit[60],"Typing note-off");

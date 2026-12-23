@@ -22,7 +22,7 @@ inline int verifyInterface(File dir){
   key(KeyPress::spaceKey);pump();check(!ui.engine.running,"Space stops playback");
   mouse(302,32);pump();check(ui.engine.beat==0,"Return to zero");
   key('2');int c0=(int)ui.region()->notes.size();
-  mouse(124,ui.rowsBottom+73+2*14+5,81);pump();
+  mouse(124,ui.rowsBottom+123+2*14+5,81);pump();
   check((int)ui.region()->notes.size()==c0+1,"Draw a note on the roll");
   key('Z',true);pump();check((int)ui.region()->notes.size()==c0,"Undo the note edit");key('Y',true);pump();
   check((int)ui.region()->notes.size()==c0+1,"Redo the note edit");
@@ -58,9 +58,8 @@ inline int verifyInterface(File dir){
   }
   ui.doc.dirty=false;ui.make(2);ui.setSize(1366,768);ui.showLibrary(false);redraw();
   auto boxFor=[&](String tip){for(auto& h:ui.hits)if(h.tip.startsWith(tip))return h.area.getCentre();throw std::runtime_error("Missing control "+tip.toStdString());};
-  auto point=boxFor("Toggle step");mouse(point.x,point.y);pump(128);
-  check(ui.region()&&ui.region()->notes.size()==1&&ui.region()->notes.front().pitch==36,"First drum step creates an editable MIDI pattern");
-  mouse(point.x,point.y);pump();check(ui.region()->notes.empty(),"Step toggles off without removing the clip");
+  ui.changeGrid(6);redraw();check(ui.tr()->padSide==6&&ui.inputKey(']')==71,"Expanded grid includes final pad");
+  ui.changeGrid(4);redraw();check(ui.tr()->padSide==4&&ui.inputKey('1')==36,"MIDI layout restores first pad");
   auto second=boxFor("C#2");mouse(second.x,second.y);pump();check(ui.padIndex==1,"Select a different drum pad");
   FloatingConsole detached(ui);detached.setSize(1200,430);auto snapshot=detached.createComponentSnapshot(detached.getLocalBounds());
   check(snapshot.getWidth()==1200&&!ui.hits.empty(),"Detached mixer paints independently of arrangement hit tests");
@@ -135,7 +134,7 @@ inline int verifyInterface(File dir){
   dragSong.note(clip,60,2.2,.75);dragSong.note(clip,65,2.282,.5);
   ui.activate(dragSong);pump();ui.rollZoom=3;ui.rollLeft=1.5;ui.keyTop=66;ui.rollGrid=.5;ui.rollSnap=true;redraw();
   auto noteX=[&](double rel){return 74+roundToInt((rel-ui.rollLeft)*(ui.edgeX-74)*ui.rollZoom/ui.region()->len);};
-  int noteY=ui.rowsBottom+72+14*(ui.keyTop-60)+6;
+  int noteY=ui.rowsBottom+122+14*(ui.keyTop-60)+6;
   auto over=[&](int x,int y){ui.mouse={x,y};return ui.hoverCursor();};
   key('2');redraw();check(over(noteX(2.2)+2,noteY)==MouseCursor::LeftRightResizeCursor&&over(noteX(2.95)-4,noteY)==MouseCursor::LeftRightResizeCursor,"Horizontal resize cursors on both real MIDI edges");
   key('1');redraw();check(over(noteX(2.45),noteY)==MouseCursor::DraggingHandCursor&&over(220,ui.rowsBottom)==MouseCursor::UpDownResizeCursor,"Move and vertical panel resize cursors");
@@ -153,7 +152,7 @@ inline int verifyInterface(File dir){
   Song motion;motion.bpm=120;motion.limit=false;auto& line=motion.add(keys);
   auto& phrase=motion.region(line,0,4,"Motion");motion.note(phrase,60,1,1.5);motion.note(phrase,64,1.125,.5);
   ui.activate(motion);pump();ui.keyTop=66;ui.rollSnap=true;ui.rollGrid=.5;redraw();
-  noteY=ui.rowsBottom+72+14*(ui.keyTop-60)+6;
+  noteY=ui.rowsBottom+122+14*(ui.keyTop-60)+6;
   auto revision=ui.doc.revision;
   auto xx=noteX(1.6);auto origin=juce::Point<float>(float(xx),float(noteY));auto time=Time::getCurrentTime();
   auto motionEvent=[&](double delta,bool held=true){

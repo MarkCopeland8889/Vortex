@@ -31,11 +31,14 @@ inline void Studio::drawDock(Graphics& g){
  Graphics::ScopedSaveState clip(g);g.reduceClipRegion(content);
  if(dock==mixer){drawMixer(g,content);return;}
  if(!tr()&&!masterSelected){center(g,content,"Select a track to edit",17,quiet);return;}
+ if(dragIntoGroup&&gesture==reorderTracks){groupPanel(g,content,dragIntoGroup);return;}
+ if(dragIntoPad&&clipGesture()){drawPads(g,content);return;}
  if(dock==effects)drawFX(g,content);else if(dock==piano)drawRoll(g,content);else if(dock==instrument)drawSynth(g,content);else drawAudio(g,content);
 }
 inline void Studio::drawRoll(Graphics& g,Box b){
  if(!tr()||!tr()->midi()){center(g,b,"Choose an instrument track to edit notes",16,quiet);return;}
- if(!region()){button(g,b.withSizeKeepingCentre(209,34),"Create a MIDI region",[this]{blankRegion(engine.beat);},true);return;}
+ performanceRow(g,b.withY(b.getY()+34));
+ if(!region()){b.removeFromTop(64);button(g,b.withSizeKeepingCentre(209,34),"Create a MIDI region",[this]{blankRegion(engine.beat);},true);return;}
  auto& c=*region();auto col=RGB(palette[tr()->colour]);
  int top=b.getY()+4;
  button(g,{9,top,26,25},"-",[this]{changeOctave(octave-1);},false,violet,"Octave down");
@@ -58,11 +61,30 @@ inline void Studio::drawRoll(Graphics& g,Box b){
   button(g,{edgeX-42,top,29,25},"+",[this]{zoomRoll((edgeX+74)/2,1.5);});
  }
  if(edgeX>1150)label(g,{683,top,edgeX-840,25},(quantAll||notes.empty()?"All notes":String(notes.size())+" selected")+String("   /   ")+StringArray{"Starts","Ends","Starts + ends"}[quantMode]+"   /   Swing "+number(50+quantSwing*50,0)+"%",12,quiet);
- b.removeFromTop(34);
+ b.removeFromTop(64);auto ruler=b.removeFromTop(20);
  int y=b.getY(),h=14,keyW=74;int rows=b.getHeight()/h;
  auto field=b.withTrimmedLeft(keyW);double step=field.getWidth()*rollZoom/c.len;
  double origin=rollLeft;
  auto xp=[=](double a){return keyW+roundToInt(std::clamp(step*(a-origin),-1.e8,1.e8));};
+ box(g,ruler,deck);center(g,ruler.withWidth(keyW),"Beat",12,quiet,true);
+ auto seekRuler=[=,this,offset=c.at]{seek(std::max(0.,offset+origin+(mouse.x-keyW)/step));};
+ bind(ruler.withTrimmedLeft(keyW),"Seek in this MIDI region",[this,seekRuler]{seekRuler();drag=[seekRuler](int,int,bool){seekRuler();};},MouseCursor::PointingHandCursor);
+ {
+  Graphics::ScopedSaveState scope(g);g.reduceClipRegion(ruler.withTrimmedLeft(keyW));
+  auto from=std::max(0.,c.at+origin),to=std::min(100000.,from+field.getWidth()/step);
+  int first=song.atBeat(from).barAt(from),last=song.atBeat(to).barAt(to),skip=1;
+  while((last-first)/skip>field.getWidth()/30)skip*=2;
+  for(int m=first;m<=last;m+=skip){
+   auto beat=song.startOf(m);auto meter=song.atBeat(beat+.00001);
+   for(int i=0;i<meter.num;++i){
+    int x=xp(beat+i*4./meter.den-c.at);
+    if(i&&(skip!=1||step*4/meter.den<26))break;
+    rule(g,x,ruler.getY()+3,1,15,edge);
+    label(g,{x+4,ruler.getY(),48,19},i?String(i+1):String(m+1),12,i?dim:white,!i);
+   }
+  }
+  rule(g,xp(engine.beat-c.at),ruler.getY(),2,20,mint);
+ }
  keyTop=std::clamp(keyTop,rows-1,127);
  for(int i=0;i<=rows&&keyTop>=i;++i){
   int pitch=keyTop-i;bool black=MidiMessage::isMidiNoteBlack(pitch);
@@ -232,7 +254,7 @@ inline void Studio::applySound(SoundChoice opt,bool add){
  releaseKeys();int id=selected;
  edit("Loaded "+opt.name,[&](Song& s){
   auto& t=add?s.add(bankSound,opt.name):*s.track(id);id=t.id;t.preset(bankSound);
-  t.program=opt.program;t.soundFile=opt.path;t.patchName=opt.name;
+  t.unpitched=opt.family=="Drum kits"||opt.family=="Salamander";t.program=opt.program;t.soundFile=opt.path;t.patchName=opt.name;
  });
  if(add){select(id);ensureTrack();}
  if(opt.family=="Drum kits"||opt.family=="Salamander")changeOctave(2);
@@ -279,62 +301,8 @@ inline void Studio::chooseSound(){
  }
  edit("Changed sound",[&](Song& s){auto* t=s.track(selected);t->sample.reset();if(code>=100)t->loadPatch(patches[code-100]);else t->preset(code-1);});
 }
-inline void Studio::drawPads(Graphics& g,Box b){
- int y=b.getY()+8,h=b.getHeight()-16,side=std::clamp(edgeX/3,254,410),left=side+32;
- auto col=RGB(palette[tr()->colour]);
- for(int slot=0;slot<16;++slot){
-  int x=14+(slot%4)*side/4,ty=y+(3-slot/4)*h/4;
-  Box r{x,ty,side/4-5,h/4-5};bool active=engine.lit[36+slot];
-  box(g,r,active?col:slot==padIndex?col.withAlpha(.27f):r.contains(mouse)?edge:rail,6);
-  if(slot==padIndex)stroke(g,r,col,6);
-  auto text=tr()->pads[slot]?tr()->padNames[slot]:padLabels[slot];
-  center(g,r.reduced(4,0),text,12.5,active?back:white,true);
-  if(tr()->pads[slot])dot(g,r.getRight()-6,r.getY()+6,3,mint);
-  bind(r,noteName(36+slot)+"   /   Trigger pad or right-click to load a sample",[this,slot]{
-   padIndex=slot;auto id=selected;
-   if(right){
-    int i=menu({"Assign audio file...","Use built-in drum","Clear steps for pad"});
-    if(i<0)return;
-    shared_ptr<Audio> asset;String name;
-    if(!i){FileChooser fc("Assign sample",dataRoot(),"*.wav;*.aif;*.aiff;*.flac;*.mp3");if(!fc.browseForFileToOpen())return;asset=readSound(fc.getResult());name=fc.getResult().getFileNameWithoutExtension().substring(0,60);}
-    edit("Updated pad",[&](Song& s){auto& t=*s.track(id);if(i==2){if(auto* c=t.clip(focused))std::erase_if(c->notes,[&](auto& n){return n.pitch==36+slot;});}else{t.pads[slot]=asset;t.padNames[slot]=name;}});return;
-   }
-   engine.note(id,36+slot,.9f);drag=[this,slot,id](int,int,bool end){if(end)engine.note(id,36+slot,0);};
-  });
- }
- label(g,{left,y,edgeX-left-244,28},tr()->pads[padIndex]?tr()->padNames[padIndex]:padLabels[padIndex],17,col,true);
- button(g,{edgeX-217,y,90,27},"Sound",[this]{chooseSound();});
- button(g,{edgeX-117,y,101,27},"New pattern",[this]{blankRegion(engine.beat);patternPage=0;dock=instrument;});
- int w=edgeX-left-16;auto* c=region();
- double at=c?c->at:snap(engine.beat),measure=song.atBeat(at).bar();
- int pages=c?std::max(1,(int)std::ceil(c->len/measure)):1;
- patternPage=std::clamp(patternPage,0,pages-1);
- double section=patternPage*measure,duration=c?std::min(measure,c->len-section):measure;
- double step=duration/16.;
- int cy=y+std::max(40,h/3),cellH=std::min(62,h/3);
- for(int i=0;i<16;++i){
-  int n=36+padIndex;double time=section+i*step;
-  bool hit=c&&std::any_of(c->notes.begin(),c->notes.end(),[&](auto& q){return q.pitch==n&&std::abs(q.at-time)<.00001;});
-  Box stepBox{left+i*w/16,cy,w/16-4,cellH};
-  box(g,stepBox,hit?col:stepBox.contains(mouse)?edge:(i/4)%2?rail:deck,4);
-  center(g,stepBox,String(i+1),13,hit?back:quiet,true);
-  if(engine.running&&engine.beat>=at+time&&engine.beat<at+time+step)rule(g,stepBox.getX(),cy-5,stepBox.getWidth(),3,mint);
-  bind(stepBox,"Toggle step   /   Shift for accent",[=,this]{
-   int cid=focused;timingEdit("Drum step",[&](Song& s){
-    auto* track=s.track(selected);auto* dst=track->clip(cid);
-    if(!dst){dst=&s.region(*track,at,measure,"Beat");cid=dst->id;s.loopB=std::max(s.loopB,dst->end());}
-    if(hit)std::erase_if(dst->notes,[&](Note q){return q.pitch==n&&std::abs(q.at-time)<.00001;});
-    else s.note(*dst,n,time,step*.78,shift?1.f:.76f);
-   });
-   if(cid!=focused)select(selected,cid);
-   if(!hit){engine.note(selected,n,.8f);engine.note(selected,n,0);}
-  });
- }
- int row=y+h-32;
- if(pages>1){button(g,{left,row,112,27},"Bar "+String(patternPage+1)+" / "+String(pages),[this,pages]{patternPage=(patternPage+1)%pages;});left+=125;}
- label(g,{left,row,edgeX-left-13,27},"Click a step to toggle   /   Right-click a pad to load a sample",13,quiet);
-}
 inline void Studio::drawSynth(Graphics& g,Box b){
+ if(tr()&&tr()->sound==group){groupPanel(g,b,selected);return;}
  if(!tr()||!tr()->midi()){center(g,b,"Select an instrument, or choose Add track",16,quiet);return;}
  if(tr()->sound==kit){drawPads(g,b);return;}
  auto& t=*tr();auto color=RGB(palette[t.colour]);int y=b.getY()+11;
@@ -349,8 +317,10 @@ inline void Studio::drawSynth(Graphics& g,Box b){
  },voicing>0);
  button(g,{hx+311,y,100,29},arp?"Sync   1/"+String(arp):"Arp off",[this]{arpOptions();},arp!=0,mint,"Tempo-synced arpeggiator");
  if(t.sound<kick)button(g,{hx+419,y,std::min(138,edgeX-hx-425),29},StringArray{"Shape","Oscillators","Filter","Envelope"}[synthPage],[this]{int i=menu({"Shape","Oscillators","Filter","Envelope"},synthPage);if(i>=0)synthPage=i;});
- if(edgeX>hx+700)label(g,{hx+573,y,edgeX-hx-585,29},keyNames[song.key]+(song.minor?" minor":" major")+"   /   "+(inversions?"Inversion ":"Spread ")+String(inversion),14,quiet,true);
- y+=40;int cw=(edgeX-312)/3;
+ if(edgeX>hx+686)button(g,{hx+571,y,106,29},"Advanced",[this]{popGenerator(1);},song.generator.advanced);
+ if(edgeX>hx+785)button(g,{hx+683,y,92,29},"Presets",[this]{presets(0);});
+ if(edgeX>hx+900)button(g,{hx+781,y,108,29},"Reset to T1",[this]{resetTimes();});
+ y+=40;int cw=(edgeX-450)/3;
  if(t.sound==bankSound){
   button(g,{17,y,177,30},"Browse sounds",[this]{pickBank(false);},true,color);
   label(g,{207,y,edgeX-510,30},t.soundFile,14,quiet);
@@ -389,6 +359,13 @@ inline void Studio::drawSynth(Graphics& g,Box b){
   }
   }
   if(t.sound>=kick&&t.sound<=hats||t.sound==kit)label(g,{cw+25,y,cw*2-36,32},t.sound==kit?"C2   Kick       D2   Snare       F#2   Hats":"One-shot percussion",14,quiet);
+ }
+ for(int k=2;k<=3;++k){
+  int x=edgeX-417+(k-2)*63;
+  auto rate=k==2?arp:song.generator.strum;
+  button(g,{x,y,58,23},presetType(k),[this,k]{toggleGenerator(k);},rate>0,k==2?mint:violet);
+  int h=ky-y-57;if(h>=18)speedBar(g,{x,y+26,58,h},k,true);
+  button(g,{x,ky-28,58,22},"Edit",[this,k]{popGenerator(k);},false,violet,presetType(k)+" Order");
  }
  drawPerformance(g,edgeX-219,y,ky);
  int base=(octave+1)*12;int whites=std::min(35,(128-base)/12*7+5);

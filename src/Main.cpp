@@ -64,9 +64,20 @@ public:
     }
     capture("Start");app->make(0);capture("Arrange");app->dock=Studio::instrument;capture("Synth");app->dock=Studio::mixer;capture("Mixer");
     app->setSize(1024,650);app->showLibrary(true);app->dock=Studio::instrument;capture("Small");app->dock=Studio::effects;app->masterSelected=true;capture("Master");
-    app->showLibrary(false);app->setSize(1366,768);app->make(2);capture("Pads");
+    app->showLibrary(false);app->setSize(1366,768);app->make(2);app->loadKit(true);app->bottom=390;app->tr()->padState[0].envelope=true;
+    app->tr()->padState[0].curves[0].points={{0,.1f,.66f},{.12,.8f,-.28f},{1,.35f}};capture("Pads");app->doc.dirty=false;
+    app->bottom=295;
     app->make(0);app->dock=Studio::instrument;app->synthPage=2;capture("Filter");
     app->setSize(1450,960);app->bottom=400;app->voicing=6;app->gridSize=10;app->buildChords=true;app->inversion=3;app->arp=16;app->setVelocity(94,true);app->setTranspose(2);capture("Voicing");app->setTranspose(0);
+    app->song.generator.advanced=true;app->song.generator.keys[60]={{3},{4},{5}};
+    app->song.generator.lines={{{1,3,2,4},{4,3,2,1}},{{2,4,3,1}}};app->song.generator.mode=2;
+    for(int k=1;k<=3;++k){
+     FloatingConsole p(*app,k);p.setSize(1040,540);auto img=p.createComponentSnapshot(p.getLocalBounds());
+     TemporaryFile out(dir.getChildFile("Pattern"+String(k)+".png"));
+     {auto stream=out.getFile().createOutputStream();require(stream&&PNGImageFormat{}.writeImageToStream(img,*stream),"Pattern preview failed");}
+     require(out.overwriteTargetFileWithTemporary(),"Pattern preview failed to commit");
+    }
+    app->song.generator.advanced=false;
     app->bottom=275;app->automation=true;
     app->edit("Example automation",[](Song& song){
      song.setSection({4,124,4,4});song.setSection({6,98,4,4});
