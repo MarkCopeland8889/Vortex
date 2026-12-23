@@ -19,14 +19,14 @@ inline void Studio::slider(Graphics& g,Box b,String name,float v,float lo,float 
  auto railRect=b.withY(b.getBottom()-9).withHeight(4);
  box(g,railRect,edge,2);box(g,railRect.withWidth(roundToInt(w*percent)),tint,2);
  dot(g,b.getX()+roundToInt(w*percent),railRect.getCentreY(),4,white);
- bind(b,name+"   /   Click to follow, drag to set or right-click to type"+(automationKey.isNotEmpty()?"   /   Shift + right-click for automation":""),[=,this]{
+ bind(b,name+"   /   Drag to set or right-click to type"+(automationKey.isNotEmpty()?"   /   Shift + right-click for automation":""),[=,this]{
   if(right&&shift&&automationKey.isNotEmpty()){
    automation=true;targetKeys[masterSelected?0:selected]=automationKey;
    if(masterSelected)scrollY=0;else ensureTrack();return;
   }
   require(!recordRequest,"Finish recording first");
   if(right){auto r=input(name,number(v,3));if(r.isNotEmpty())set(std::clamp(r.getFloatValue(),lo,hi));return;}
-  sliderBox=b;sliderPreview=v;follow([=]{if(preview)preview(v);});
+  sliderBox=b;sliderPreview=v;rollback=[=]{if(preview)preview(v);};
   drag=[=,this](int,int,bool end){
    float value=shift?std::clamp(v+(mouse.x-downAt.x)*(hi-lo)/float(w*10),lo,hi):lo+(hi-lo)*std::clamp((mouse.x-b.getX())/float(w),0.f,1.f);
    if(end)set(value);else{

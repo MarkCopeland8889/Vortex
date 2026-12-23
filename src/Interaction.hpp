@@ -137,7 +137,7 @@ inline void Studio::levelControl(Box area,Box value,int id,float db,bool vertica
   if(twice){gainEdit(id,0);return;}
   require(!recordRequest,"Finish the current take first");
   auto monitor=[=,this](float v){if(id)engine.newest->strip(id)->db=v;else engine.newest->volume=v;};
-  follow([=]{monitor(db);});
+  rollback=[=]{monitor(db);};
   drag=[=,this](int dx,int dy,bool end){
    float p=vertical?float(area.getBottom()-6-mouse.y)/std::max(1,area.getHeight()-12):
                      float(mouse.x-area.getX()-2)/std::max(1,area.getWidth()-4);
@@ -237,6 +237,10 @@ inline void Studio::drawLane(Graphics& g,int id,int y,RGB tint){
  auto pos=[&](float v){return y+7+roundToInt((1-v)*(automationH-15));};
  auto line=on?tint:dim;
  if(key=="pan"||key=="volume")rule(g,split,pos(param.norm(0)),edgeX-split,1,edge);
+ if(!tempo){
+  curveField(g,{split,y+7,edgeX-split,automationH-15},line,{id,-1,0,key,param.name},env?*env:Envelope{key,param.name},base,leftBeat,px);
+  return;
+ }
  Path path;path.startNewSubPath(float(split),float(pos(value(leftBeat))));
  for(int x=split+1;x<edgeX;x+=2)path.lineTo(float(x),float(pos(value(xBeat(x)))));
  g.setColour(line);g.strokePath(path,PathStrokeType(1.65f));

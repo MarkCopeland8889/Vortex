@@ -345,7 +345,7 @@ inline void Studio::drawSynth(Graphics& g,Box b){
  button(g,{hx+105,y,88,29},"Oct  "+String(octave),[this]{int i=menu({"0","1","2","3","4","5","6","7","8"},octave);if(i>=0){releaseKeys();octave=i;}});
  button(g,{hx+200,y,104,29},voicingName(voicing),[this]{
   StringArray menuItems;for(int n=0;n<=maxRows;++n)menuItems.add(voicingName(n));
-  int i=menu(menuItems,voicing);if(i>=0){releaseKeys();voicing=i;padX=padY=-1;gridSize=std::max(gridSize,voicing);}
+  int i=menu(menuItems,voicing);if(i>=0){releaseKeys();voicing=i;padX=padY=-1;gridSize=std::max(gridSize,voicing);syncPlay(true);}
  },voicing>0);
  button(g,{hx+311,y,100,29},arp?"Sync   1/"+String(arp):"Arp off",[this]{arpOptions();},arp!=0,mint,"Tempo-synced arpeggiator");
  if(t.sound<kick)button(g,{hx+419,y,std::min(138,edgeX-hx-425),29},StringArray{"Shape","Oscillators","Filter","Envelope"}[synthPage],[this]{int i=menu({"Shape","Oscillators","Filter","Envelope"},synthPage);if(i>=0)synthPage=i;});
@@ -450,7 +450,7 @@ inline void Studio::drawMixer(Graphics& g,Box b){
     if(twice){edit("Centered pan",[&](Song& s){(out?s.masterPan:s.track(id)->pan)=0;});return;}
     require(!recordRequest,"Finish recording first");
     if(right){auto s=input("Pan  (-1 to +1)",number(pan,3));if(s.isNotEmpty())edit("Pan",[&](Song& song){(out?song.masterPan:song.track(id)->pan)=s.getFloatValue();});return;}
-    follow([=,this]{if(auto* strip=engine.newest->strip(id))strip->pan=pan;else engine.newest->masterBalance=pan;});
+    rollback=[=,this]{if(auto* strip=engine.newest->strip(id))strip->pan=pan;else engine.newest->masterBalance=pan;};
     drag=[=,this](int dx,int,bool finish){float v=std::clamp(shift?pan+dx*.001f:(mouse.x-mid)*2.f/(sw-34),-1.f,1.f);
      if(finish)edit("Pan",[&](Song& s){(out?s.masterPan:s.track(id)->pan)=v;});else if(auto* strip=engine.newest->strip(id))strip->pan=v;else engine.newest->masterBalance=v;};
    });top+=22;
@@ -512,17 +512,11 @@ inline void Studio::drawFX(Graphics& g,Box b){
   auto& a=chain[i];auto text=knownFX(a.name)?a.name:pluginName(a.name);
   button(g,{14,y+37+28*(i-start),w-23,24},String(i+1)+"    "+text+(a.bypass?"   Off":""),[this,i]{
    fxIndex=i;scrollFX=0;if(!right)return;
-   int op=menu({"Move up","Move down","Copy","Duplicate","Remove"});if(op<0)return;
-   if(op==2){copiedFX=(masterSelected?song.inserts:tr()->inserts)[i];return;}
-   edit("Edited insert chain",[&](Song& s){auto& ch=masterSelected?s.inserts:s.track(selected)->inserts;
-    if(op==0&&i>0){std::swap(ch[i],ch[i-1]);--fxIndex;}
-    if(op==1&&i+1<(int)ch.size()){std::swap(ch[i],ch[i+1]);++fxIndex;}
-    if(op==3){auto z=ch[i];z.id=s.next++;ch.insert(ch.begin()+i+1,z);++fxIndex;}
-    if(op==4){
-     String key="fx."+String(ch[i].id)+".";
-     std::erase_if(automations(s,masterSelected?0:selected).lanes,[&](auto& a){return a.target.startsWith(key);});
-     ch.erase(ch.begin()+i);
-    }
+   int op=menu({"Move up","Move down","Copy","Duplicate","Remove","Paste","Cut"});if(op<0)return;
+   if(op>=2){insertAction(op==6?1:op);return;}
+   edit("Reordered inserts",[&](Song& s){
+    auto& ch=masterSelected?s.inserts:s.track(selected)->inserts;
+    int other=i+(op?1:-1);if(other>=0&&other<int(ch.size())){std::swap(ch[i],ch[other]);fxIndex=other;}
    });
   },i==fxIndex,RGB(0xffaba0ed));
  }
@@ -549,7 +543,7 @@ inline void Studio::drawFX(Graphics& g,Box b){
  auto& fx=chain[fxIndex];auto title=knownFX(fx.name)?fx.name:pluginName(fx.name);
  label(g,{x,y,room-188,26},title,18,white,true);
  button(g,{edgeX-190,y,83,26},"Bypass",[this]{edit("Effect bypass",[&](Song& s){auto& fx=(masterSelected?s.inserts:s.track(selected)->inserts)[fxIndex];fx.bypass=!fx.bypass;});},fx.bypass,sun);
- button(g,{edgeX-99,y,82,26},"Remove",[this]{edit("Removed insert",[&](Song& s){auto& v=masterSelected?s.inserts:s.track(selected)->inserts;v.erase(v.begin()+fxIndex);});});
+ button(g,{edgeX-99,y,82,26},"Remove",[this]{insertAction(4);});
  if(safeMode||unavailable(fx.id)){
   button(g,{x,y+34,170,28},safeMode?"Enable plug-ins":"Repair plug-ins...",[this]{if(safeMode)enablePlugins();else repairMenu();},true,sun);
   label(g,{x+186,y+34,room-190,28},"Saved settings retained",14,quiet);

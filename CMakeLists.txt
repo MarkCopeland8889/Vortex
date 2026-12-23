@@ -45,3 +45,6 @@ add_test(NAME interface COMMAND Vortex --gui-test "${CMAKE_BINARY_DIR}/verificat
 set_tests_properties(interface PROPERTIES TIMEOUT 120)
 add_test(NAME performance COMMAND Vortex --performance-test "${CMAKE_BINARY_DIR}/verification")
 set_tests_properties(performance PROPERTIES TIMEOUT 120)
+
+add_test(NAME release04 COMMAND Vortex --release-test "${CMAKE_BINARY_DIR}/verification")
+set_tests_properties(release04 PROPERTIES TIMEOUT 180)

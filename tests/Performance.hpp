@@ -130,7 +130,7 @@ inline int verifyPerformance(File dir){
   check(ui.held.at(60)==vector<int>{66,70,73,78}&&engine.keyLit(60)&&ui.voicing==2&&engine.fixedVelocity==fixed,"Output shifts after chord generation while the keyboard stays put");
   ui.release(60);ui.setTranspose(-6);ui.playStop();render();ui.record();render();
   ui.press(60);render(512);ui.release(60);render();ui.playStop();render();ui.timerCallback();render();
-  check(ui.region()->notes.size()==4&&ui.region()->notes.front().pitch==54&&std::all_of(ui.region()->notes.begin(),ui.region()->notes.end(),[&](auto& n){return roundToInt(n.vel*127)==fixed;}),"Recorded chords use fixed velocity and negative output transpose");
+  check(ui.region()->notes.size()==4&&ui.region()->notes.front().pitch==60&&std::all_of(ui.region()->notes.begin(),ui.region()->notes.end(),[&](auto& n){return roundToInt(n.vel*127)==fixed;}),"Recorded chords use fixed velocity and retain written pitch");
   engine.handleIncomingMidiMessage(nullptr,MidiMessage::noteOn(1,65,.75f));render();ui.setTranspose(3);
   check(engine.lit[59],"Physical MIDI callback uses the keyboard output shift");
   engine.handleIncomingMidiMessage(nullptr,MidiMessage::noteOff(1,65));render();check(!engine.lit[59],"Note-off remembers the original sounding pitch");
@@ -140,9 +140,9 @@ inline int verifyPerformance(File dir){
   check(std::abs(engine.velocity(.49f)-.49f)<.001,"Switching off restores incoming velocity");
   ui.activate(song);render();graph=engine.newest;ui.dock=Studio::instrument;draw();
   auto tone=find("Tone   /");auto t=Pos(tone.getX()+10,tone.getBottom()-8);
-  auto original=ui.tr()->tone;click(t);hover({tone.getRight()-8,t.y});render();
-  check(ui.riding&&graph->strip(first)->t.tone>.9f&&ui.tr()->tone==original,"Synth slider changes live DSP without committing pointer movement");
-  click({tone.getRight()-8,t.y});render();check(!ui.riding&&ui.tr()->tone>.9f&&graph==engine.newest,"Slider commits once without replacing DSP");
+  auto original=ui.tr()->tone;down(t);move({tone.getRight()-8,t.y});render();
+  check(!ui.riding&&graph->strip(first)->t.tone>.9f&&ui.tr()->tone==original,"Synth slider changes live DSP without committing pointer movement");
+  up({tone.getRight()-8,t.y});render();check(!ui.riding&&ui.tr()->tone>.9f&&graph==engine.newest,"Slider commits once without replacing DSP");
   draw();int typed=0;for(auto& h:ui.hits)if(h.tip=="Type gain in dB")++typed;
   check(typed==4,"Each sidebar gain value is independently clickable");
   ui.dock=Studio::mixer;draw();typed=0;for(auto& h:ui.hits)if(h.tip=="Type gain in dB")++typed;

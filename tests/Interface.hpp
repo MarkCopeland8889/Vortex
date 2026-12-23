@@ -39,7 +39,7 @@ inline int verifyInterface(File dir){
   mouse(ui.edgeX-70,ui.rowsBottom+103);check(ui.dock==Studio::effects&&ui.masterSelected,"Open Granite on master");
   mouse(335,ui.rowsBottom+60);pump();check(!ui.song.limit,"Bypass Granite");
   key('Z',true);pump();check(ui.song.limit,"Undo limiter bypass");
-  mouse(101,153+Studio::masterH);key('K');key('S');pump(512);
+  mouse(101,153+Studio::masterH);key('S');pump(512);
   check(ui.typing&&ui.engine.lit[62],"S plays D in keyboard focus");
   key(KeyPress::escapeKey);pump();check(!ui.engine.lit[62]&&!ui.typing,"Escape releases held notes");
   ui.engine.go(0);pump();ui.voicing=3;key('R');pump();check(ui.recordRequest&&ui.engine.count==4,"R arms one recording with lead-in");
@@ -91,7 +91,7 @@ inline int verifyInterface(File dir){
   check(lane&&lane->points.size()==1&&lane->points[0].at==2,"Draw filter automation while regions are visible");
   mouse(ui.beatX(2),y+14,ui.beatX(4)-ui.beatX(2),25);pump();lane=ui.tr()->lanes.find("s.tone");
   check(lane->points.size()==1&&lane->points[0].at==4&&lane->points[0].db<.5f,"Drag point in time and value");
-  key('A');redraw();check(!ui.automation,"Hide lanes without disabling playback");
+  ui.typing=false;key('A');redraw();check(!ui.automation,"Hide lanes without disabling playback");
   mouse(19,ui.rowTop(0)+16,0,ui.trackH*4);check(ui.trackSelection.size()==5&&ui.regions.size()>=16,"Drag over track numbers for a range");
   int regionCount=(int)ui.regions.size();key('D',true);pump();check(ui.regions.size()==regionCount&&ui.song.tracks.front().clips.size()==8,"Duplicate a multi-track selection");key('Z',true);pump();
   mouse(337,ui.rowTop(2)+17,460,-100);check(ui.regions.size()>=4,"Drag an empty lane to marquee across tracks");

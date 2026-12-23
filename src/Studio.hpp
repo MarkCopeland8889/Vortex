@@ -63,7 +63,7 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
  Box sliderBox;
  float sliderPreview=0;
  void follow(Fn onCancel={}){rideable=true;rollback=std::move(onCancel);dragShape=MouseCursor::NoCursor;}
- void cancelDrag(){auto restore=std::move(rollback);rollback={};riding=rideable=false;sliderBox={};if(restore)restore();endPreview();drag=nullptr;gesture=idle;rangeDrag=marquee=false;audition(-1);setMouseCursor(MouseCursor::NormalCursor);}
+ void cancelDrag(){auto restore=std::move(rollback);rollback={};riding=rideable=false;sliderBox={};if(restore)restore();curvePreview.reset();curveBox=false;endPreview();drag=nullptr;gesture=idle;rangeDrag=marquee=false;audition(-1);setMouseCursor(MouseCursor::NormalCursor);}
  void updateDrag(){
   if(drag)attempt([&]{drag(mouse.x-downAt.x,mouse.y-downAt.y,false);});
   repaint();
@@ -119,8 +119,8 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
  Drag drag;
  int selected=0,focused=0,fxIndex=0;
  std::set<int> notes,regions,trackSelection;
- int anchorTrack=0,channelWidth=92,gridSize=4;
- bool inversions=false,layoutSnap=true,rollSnap=true,rangeDrag=false,marquee=false;
+ int anchorTrack=0,channelWidth=92;int& gridSize=song.generator.grid;
+ bool& inversions=song.generator.rotate;bool layoutSnap=true,rollSnap=true,rangeDrag=false,marquee=false;
  double rollGrid=.25,rollZoom=1,rollLeft=0,quantGrid=.25,quantStrength=1,quantSwing=0;
  int quantMode=0;bool quantAll=false;
  std::map<int,String> targetKeys;
@@ -162,10 +162,18 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
   {"9 voices",9,false},{"10 voices",10,false},{"11 voices",11,false},{"12 voices",12,false},{"13 voices",13,false}
  };
  static constexpr int maxRows=int(std::size(voicings))-1;
- int octave=4,voicing=0,inversion=0,arp=0,velocity=100;
+ int octave=4,velocity=100;int &voicing=song.generator.voicing,&inversion=song.generator.inversion,&arp=song.generator.arp;
  bool editTool=false;
  float padX=-1,padY=-1;
- bool buildChords=false;
+ bool& buildChords=song.generator.build;
+ int cachedRow=-1,cachedColumn=-1;bool pedalHeld=false;
+ void shiftSustain(bool on){if(on!=pedalHeld){pedalHeld=on;engine.send({Action::shiftPedal,0,0,on?1.f:0.f});}}
+ vector<int> shapeNotes(int,int,int);
+ void syncPlay(bool dirty=false);
+ bool padMode(){return tr()&&tr()->sound==kit&&dock==instrument;}
+ int inputKey(int);
+ bool alt=false;
+
  String voicingName(int n)const{
   if(!buildChords||n<3)return voicings[n].label;
   if(n>=7)return String(voicings[n].voices+1)+" voices";
@@ -198,7 +206,7 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
   r->mod.adjust(r->t.*key,v);
  }
  int liveDest=0;
- std::map<int,vector<int>> held;bool typing=false;
+ std::map<int,vector<int>> held;bool typing=true;
  bool safeMode=false;
  File protectedSource;
  bool home=true,automation=false,showFiles=false,armed=false,recordRequest=false,masterSelected=false;
@@ -229,6 +237,10 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
  double copiedSeconds=0;
  std::optional<Region> copied;vector<Note> copiedNotes;
  std::optional<Fx> copiedFX;
+ vector<Envelope> copiedLanes;
+ int cutOwner=-1;String cutProject;
+ void insertAction(int,int choice=-1);
+ #include "EditorState.hpp"
  
  int savedRev=-1,autosaveCountdown=0,tap=0;bool pre=false;
  const bool verify;
@@ -250,7 +262,7 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
    if(err.isNotEmpty())say(err);
    refreshFiles();startTimerHz(30);
   }
-  rebuild();setSize(1450,900);
+  rebuild();syncPlay();setSize(1450,900);
  }
  ~Studio()override{
   stopTimer();shelf.hide();shelf.web.close();scanner.reset();detached.reset();tips.reset();devices.removeMidiInputDeviceCallback({},&engine);devices.removeAudioCallback(&engine);
@@ -282,6 +294,7 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
   if(clip&&tr()&&tr()->midi()&&dock==detail)dock=piano;
  }
  void reconcile(){
+  syncPlay();
   if(!tr())selectFirst();
   std::erase_if(trackSelection,[&](int id){return !song.track(id);});
   if(!region()){focused=0;notes.clear();}
@@ -383,7 +396,7 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
   else say(reset?"Audio engine reloaded   /   Full mix":"Plug-ins restored from saved settings");
  }
  void activate(Song s,File path={},bool suspended=false,bool recover=false){
-  shelf.stop();
+  forgetCurve();shelf.stop();
   auto r=make_unique<Renderer>(s,engine.hz.load(),catalog,false,suspended,nullptr,nullptr,recover);
   bool partial=!r->unavailable.empty();
   if(partial){
@@ -394,7 +407,7 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
   if(drag)cancelDrag();
   if(engine.monitor.load())setMonitor(0);
   anchor=-1;starting=false;releaseKeys();engine.send({Action::stop});engine.go(0);doc.load(std::move(s),path);publish(std::move(r));
-  leftBeat=0;zoom=1;scrollY=mixX=0;heights.clear();selectFirst();home=false;keyTop=71;dock=piano;armed=typing=automation=false;autosaveCountdown=0;if(partial)doc.dirty=true;say("Opened "+song.name);
+  leftBeat=0;zoom=1;scrollY=mixX=0;heights.clear();selectFirst();home=false;keyTop=71;dock=piano;armed=automation=false;typing=true;syncPlay();engine.send({Action::resetTimes,0,7});padIndex=0;padX=padY=-1;autosaveCountdown=0;if(partial)doc.dirty=true;say("Opened "+song.name);
  }
  String input(String title,String value){
   AlertWindow a(title,"",MessageBoxIconType::NoIcon,this);
@@ -558,7 +571,7 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
  bool keyStateChanged(bool)override;
  void focusLost(FocusChangeType)override{
   // A menu or preset browser can take focus without ending a performance.
-  if(!nativePanel||rideable)releaseKeys();
+  if(!nativePanel||rideable){releaseKeys();shiftSustain(false);}
   if(gesture!=idle||rideable||riding)cancelDrag();
  }
  bool isInterestedInFileDrag(const StringArray& files)override{return !files.isEmpty()&&File(files[0]).hasFileExtension("wav;flac;mp3;aiff;aif;mid;midi;vtxsong");}
@@ -589,9 +602,9 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
  void mouseDown(const MouseEvent& e)override{
   if(riding){mouse=e.getPosition();if(e.mods.isPopupMenu())cancelDrag();else completeDrag();return;}
   if(shelf.isVisible())shelf.stop();
-  if(e.eventComponent==this&&isShowing())grabKeyboardFocus();if(drag)cancelDrag();downAt=mouse=e.getPosition();right=e.mods.isPopupMenu();twice=e.getNumberOfClicks()>=2;control=e.mods.isCommandDown();shift=e.mods.isShiftDown();drag=nullptr;moved=false;gesture=idle;dragShape=hoverCursor();
+  if(e.eventComponent==this&&isShowing())grabKeyboardFocus();if(drag)cancelDrag();downAt=mouse=e.getPosition();right=e.mods.isPopupMenu();twice=e.getNumberOfClicks()>=2;alt=e.mods.isAltDown();control=e.mods.isCommandDown();shift=e.mods.isShiftDown();drag=nullptr;moved=false;gesture=idle;dragShape=hoverCursor();
   Fn action;for(auto i=hits.rbegin();i!=hits.rend();++i)if(i->area.contains(mouse)){action=i->fn;break;}
-  if(action)attempt(action);if(drag){if(rideable)updateDrag();setMouseCursor(dragShape);}repaint();
+  if(action){curveTouched=false;attempt(action);if(!curveTouched)forgetCurve();}if(drag){if(rideable)updateDrag();setMouseCursor(dragShape);}repaint();
  }
  void mouseMove(const MouseEvent& e)override{mouse=e.getPosition();if(riding){moved=true;updateDrag();}setMouseCursor(drag?dragShape:hoverCursor());repaint();}
  void mouseExit(const MouseEvent&)override{if(!drag){mouse={-1,-1};setMouseCursor(MouseCursor::NormalCursor);}repaint();}
@@ -608,6 +621,7 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
 }
 #include "Performance.hpp"
 #include "Moves.hpp"
+#include "Curves.hpp"
 #include "Interaction.hpp"
 #include "Recovery.hpp"
 #include "Commands.hpp"

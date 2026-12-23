@@ -6,8 +6,11 @@ inline void Studio::setTool(bool edit){
  say(edit?"Edit   /   Draw, trim ends or drag vertically for velocity. Right-click deletes.":"Select   /   Drag a box or move notes. Right-click deletes.");
 }
 inline void Studio::setTranspose(int shift){
- releaseKeys();engine.transpose=std::clamp(shift,-6,6);
- say("Keyboard transpose   "+String(engine.transpose.load())+" st");
+ int v=std::clamp(shift,-6,6);
+ std::set<int> ids;for(auto& t:song.tracks)if(t.pitched())ids.insert(t.id);
+ if(recordRequest||ids.empty()){song.pitchShift=v;syncPlay(true);refreshTimelines(ids);}
+ else timingEdit("Project transpose",[&](Song& s){s.pitchShift=v;},ids);
+ say("Project transpose   "+String(v)+" st   /   Pitched MIDI only");
 }
 inline void Studio::setVelocity(int value,bool enabled){
  velocity=std::clamp(value,1,127);engine.fixedVelocity=enabled?velocity:0;
@@ -98,7 +101,7 @@ inline void Studio::drawPlayTools(Graphics& g,Box b){
 inline void Studio::drawPerformance(Graphics& g,int left,int y,int ky){
  button(g,{left,y,63,23},String(gridSize)+" x "+String(gridSize),[this]{
   StringArray items;for(int i=4;i<=maxRows;++i)items.add(String(i)+" x "+String(i));auto n=menu(items,gridSize-4);
-  if(n>=0){releaseKeys();gridSize=n+4;inversion=std::min(inversion,gridSize-1);voicing=std::min(voicing,gridSize);padX=padY=-1;}
+  if(n>=0){releaseKeys();gridSize=n+4;inversion=std::min(inversion,gridSize-1);voicing=std::min(voicing,gridSize);padX=padY=-1;syncPlay(true);}
  },false,violet,"Voicing grid size");
  button(g,{left+67,y,53,23},"Build",[this]{buildChords=!buildChords;revoiceHeld();say(buildChords?"Build on   /   Keep the octave and add each new chord tone":"Build off   /   Standard chord voicings");},buildChords,mint,"Build / Keep the octave root on all higher rows");
  button(g,{left+124,y,78,23},"Inversions",[this]{inversions=!inversions;revoiceHeld();},inversions,mint,"Rotate chord tones or hold the bass and spread upper voices");

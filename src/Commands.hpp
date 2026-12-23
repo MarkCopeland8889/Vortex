@@ -1,6 +1,11 @@
 #pragma once
 namespace va {
 inline void Studio::timerCallback(){
+ if(!verify&&typing&&(hasKeyboardFocus(false)||nativePanel)){
+  auto mods=ModifierKeys::getCurrentModifiersRealtime();
+  shiftSustain(mods.isShiftDown()&&!mods.isCommandDown()&&!mods.isAnyMouseButtonDown()&&Process::isForegroundProcess());
+ }
+ if(int p=engine.lastPad.exchange(-1);p>=0&&tr()&&tr()->padActive(p))padIndex=p;
  engine.collect();if(engine.running||engine.lost.load())starting=false;
  if(shelf.isVisible())shelf.tick();
  if(nativePanel)attempt([&]{serviceNative();});
@@ -104,8 +109,8 @@ inline void Studio::insertFX(){
  }
  menu.addItem(9999,"Scan a VST3 file...");
  if(copiedFX)menu.addItem(9998,"Paste insert");
- int i=menu.show();if(!i)return;if(i==9999){scan(false);return;}
- Fx target=i==9998?*copiedFX:Fx{names[i-1]};
+ int i=menu.show();if(!i)return;if(i==9998){insertAction(5);return;}if(i==9999){scan(false);return;}
+ Fx target{names[i-1]};
  edit("Inserted effect",[&](Song& s){auto& v=masterSelected?s.inserts:s.track(selected)->inserts;target.id=s.next++;v.push_back(target);fxIndex=(int)v.size()-1;});
  dock=effects;scrollFX=0;
 }
@@ -121,7 +126,7 @@ inline void Studio::fileMenu(){
  case 8:bounceMenu();break;
  case 10:audioSettings();break;
  case 11:split=255;bottom=292;heights.clear();zoom=1;scrollY=0;leftBeat=0;showLibrary(false);dock=piano;break;
- case 12:AlertWindow::showMessageBox(MessageBoxIconType::InfoIcon,"Vortex","Version 0.3.3  /  Windows preview\n\nSpace    Play or stop\nX    Mixer     R    Record     S    Split\nCtrl+D    Duplicate selection\nDouble-click an empty lane to draw a region.\nRight-click a track or clip for more actions.\n\nAudio tools by JUCE, Granite and Airwindows.","Done",this);break;
+ case 12:AlertWindow::showMessageBox(MessageBoxIconType::InfoIcon,"Vortex","Version 0.4.0  /  Windows preview\n\nSpace    Play or stop\nX    Mixer     R    Record     S    Split\nCtrl+D    Duplicate selection\nDouble-click an empty lane to draw a region.\nRight-click a track or clip for more actions.\n\nAudio tools by JUCE, Granite and Airwindows.","Done",this);break;
  case 13:JUCEApplication::getInstance()->systemRequestedQuit();break;
  case 15:openFile({},true);break;
  case 17:repairMenu();break;
@@ -307,52 +312,53 @@ inline void Studio::clipMenu(){
  }
  if(i==9)erase();
 }
+inline vector<int> Studio::shapeNotes(int key,int row,int spread){
+ auto shape=voicings[row];bool extend=buildChords&&row>=3;
+ return shape.voices==1?vector<int>{key}:harmony(key,song.key,song.minor,shape.voices+int(extend),spread,inversions,shape.doubleRoot||extend);
+}
 inline vector<int> Studio::pitchesFor(int key){
- auto shape=voicings[voicing];
- bool extend=buildChords&&voicing>=3;
- auto pitches=shape.voices==1||tr()->sound==kit?vector<int>{key}:harmony(key,song.key,song.minor,shape.voices+int(extend),inversion,inversions,shape.doubleRoot||extend);
+ if(!tr()||!tr()->pitched())return {key};
+ auto pitches=shapeNotes(key,voicing,inversion);
  for(auto& n:pitches)n+=engine.transpose.load();
  std::erase_if(pitches,[](int n){return n<0||n>127;});
  return pitches;
 }
-inline void Studio::revoiceHeld(){
- // Only physical typing / piano keys own notes. Revoice just the differences
- // to keep shared tones and arpeggiator timing intact across cell boundaries.
- if(held.empty()||!tr()||!tr()->midi())return;
- std::array<bool,128> before{},after{};
- for(auto& [key,notes]:held){
-  for(int n:notes)before[n]=true;
-  notes=pitchesFor(key);
-  for(int n:notes)after[n]=true;
+inline void Studio::syncPlay(bool dirty){
+ auto& g=song.generator;
+ PlayMap m;m.settings=g;
+ for(int k=0;k<128;++k){
+  auto add=[&](vector<int> pitches,int style){
+   auto& chord=m.shapes[k].emplace_back();chord.style=style;
+   for(int n:pitches)if(n>=0&&n<128&&chord.count<16)chord.notes[chord.count++]=n;
+  };
+  if(g.advanced&&g.keys.contains(k)){
+   for(auto& v:g.keys.at(k))add(v.custom?v.notes:shapeNotes(k,v.shape,v.spread),v.style);
+  }else if(voicing)add(shapeNotes(k,voicing,inversion),0);
  }
- for(bool on:{true,false})for(int n=0;n<128;++n)if(before[n]!=after[n]&&after[n]==on){
-  float v=on?engine.velocity(arp?.8f:.78f):0.f;
-  if(arp)engine.send({Action::arpNote,liveDest,n,v});else engine.note(liveDest,n,v);
+ engine.transpose=song.pitchShift;engine.rateA=arp;engine.rateS=g.strum;
+ cachedRow=voicing;cachedColumn=inversion;engine.mapKeys(std::move(m));
+ if(dirty){doc.dirty=true;autosaveCountdown=35;repaint();}
+}
+inline void Studio::revoiceHeld(){
+ syncPlay(true);
+ if(!tr()||!tr()->midi())return;
+ for(auto& [key,notes]:held){
+  notes=pitchesFor(key);
+  engine.send({Action::revoice,liveDest,key,.78f});
  }
 }
 inline void Studio::press(int key){
  if(!tr()||!tr()->midi()||key<0||key>=128||held.count(key))return;
+ if(tr()->sound==kit){if(!visiblePad(key-36,tr()->padSide))return;padIndex=key-36;}
  liveDest=selected;
- auto pitches=pitchesFor(key);
- if(pitches.empty())return;
- for(int n:pitches){
-  bool duplicate=false;for(auto& [k,old]:held)duplicate|=std::find(old.begin(),old.end(),n)!=old.end();
-  if(!duplicate){
-   if(arp){engine.division=arp;engine.send({Action::arpNote,liveDest,n,engine.velocity(.8f)});}
-   else engine.note(liveDest,n,engine.velocity(.78f));
-  }
- }
- held[key]=pitches;
+ if(voicing!=cachedRow||inversion!=cachedColumn||arp!=engine.rateA||song.generator.strum!=engine.rateS)syncPlay();
+ held[key]=pitchesFor(key);
+ engine.send({Action::trigger,liveDest,key,.78f});
 }
 inline void Studio::release(int key){
- if(!held.count(key))return;
- auto sounding=held[key];held.erase(key);
- for(int n:sounding){
-  bool found=false;for(auto& [k,a]:held)found|=std::find(a.begin(),a.end(),n)!=a.end();
-  if(!found){if(arp)engine.send({Action::arpNote,liveDest,n,0});else engine.note(liveDest,n,0);}
- }
+ if(held.erase(key))engine.send({Action::trigger,liveDest,key,0});
 }
-inline void Studio::releaseKeys(){while(!held.empty())release(held.begin()->first);}
+inline void Studio::releaseKeys(){while(!held.empty())release(held.begin()->first);shiftSustain(false);}
 inline void Studio::arpOptions(){
  releaseKeys();
  PopupMenu m,rates,dirs,gates,spans,swings;
@@ -367,9 +373,19 @@ inline void Studio::arpOptions(){
  int k=m.show();if(!k)return;
  if(k==1)arp=0;else if(k<20)arp=values[k-10];
  else{if(!arp)arp=8;if(k<30)engine.order=k-20;else if(k<40)engine.octaves=k-30;else if(k<50)engine.gate=.2f*(k-40);else engine.swing=.1f*(k-50);}
- if(arp)engine.division=arp;
+ auto& gen=song.generator;
+ if(arp){engine.division=arp;gen.strum=0;}
+ gen.direction=engine.order;gen.range=engine.octaves;gen.gate=engine.gate;gen.swing=engine.swing;syncPlay(true);
 }
 inline String typingKeys(){return "AWSEDFTGYHUJKOLP;'";}
+inline int Studio::inputKey(int code){
+ if(padMode()){
+  int n=tr()->padSide,i=padKeys(n).indexOfChar((juce_wchar)code);
+  return i<0?-1:36+padSlot(i/n,i%n);
+ }
+ int i=typingKeys().indexOfChar((juce_wchar)code);
+ return i<0?-1:(tr()&&tr()->sound==kit?36:(octave+1)*12)+i;
+}
 inline bool Studio::keyPressed(const KeyPress& k){
  auto mods=k.getModifiers();int code=k.getKeyCode();bool cmd=mods.isCommandDown(),sh=mods.isShiftDown();
  if(shelf.isVisible()&&shelf.textFocus())return true;
@@ -379,6 +395,10 @@ inline bool Studio::keyPressed(const KeyPress& k){
  if(rideable&&(cmd||(!typing&&code!='K'&&code!=KeyPress::spaceKey&&code!='R')))completeDrag();
  if(home&&!cmd){if(code==KeyPress::returnKey)attempt([&]{make(0);});else return false;return true;}
  attempt([&]{
+  bool del=code==KeyPress::deleteKey||code==KeyPress::backspaceKey;
+  int op=del?4:!cmd?-1:code=='X'?1:code=='C'?2:code=='D'?3:code=='V'?5:-1;
+  if(op>0&&activeCurve.track>=0){pointAction(op);return;}
+  if(op>0&&dock==effects){insertAction(op);return;}
   if(cmd){
    if(code=='S')save(sh);else if(code=='O')openFile({},sh);else if(code=='N')make(3);
    else if(code=='Z'||code=='Y')undo(sh||code=='Y');else if(code=='D')paste(true);
@@ -391,10 +411,11 @@ inline bool Studio::keyPressed(const KeyPress& k){
    if(drag){cancelDrag();repaint();return;}
    trackSelection.clear();notes.clear();regions.clear();focused=0;engine.send({Action::panic});return;}
   if(code==KeyPress::spaceKey){playStop();return;}
-  if(!typing&&dock==piano&&(code=='1'||code=='2')){setTool(code=='2');return;}
+  if(code==KeyPress::F2Key){setTool(!editTool);return;}
+  if(dock==piano&&(code=='1'||code=='2')){setTool(code=='2');return;}
   if(code==KeyPress::homeKey){seek(0);leftBeat=0;return;}
-  auto idx=typingKeys().indexOfChar((juce_wchar)code);
-  if(typing&&idx>=0){press((tr()&&tr()->sound==kit?36:(octave+1)*12)+idx);return;}
+  int key=inputKey(code);
+  if(typing&&key>=0){shiftSustain(sh);press(key);return;}
   if(code=='K'){releaseKeys();typing=!typing;if(typing)dock=instrument;}
   if(code=='R')record();if(code=='X'){if(sh)popMixer();else dock=dock==mixer?hidden:mixer;}
   if(code=='A')automation=!automation;
@@ -404,8 +425,10 @@ inline bool Studio::keyPressed(const KeyPress& k){
  });repaint();return true;
 }
 inline bool Studio::keyStateChanged(bool){
- if(!typing)return false;auto map=typingKeys();
- for(int i=0;i<map.length();++i)if(!KeyPress::isKeyCurrentlyDown(map[i]))release((tr()&&tr()->sound==kit?36:(octave+1)*12)+i);
+ if(!typing)return false;
+ auto mods=ModifierKeys::getCurrentModifiersRealtime();shiftSustain(mods.isShiftDown()&&!mods.isCommandDown()&&!mods.isAnyMouseButtonDown());
+ auto map=padMode()?padKeys(tr()->padSide):typingKeys();
+ for(int i=0;i<map.length();++i)if(!KeyPress::isKeyCurrentlyDown(map[i]))release(inputKey(map[i]));
  return true;
 }
 inline void Studio::mouseWheelMove(const MouseEvent& e,const MouseWheelDetails& w){
