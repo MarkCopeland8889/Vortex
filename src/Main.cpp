@@ -26,7 +26,7 @@ class StudioApp final:public JUCEApplication {
  unique_ptr<MainWindow> window;
 public:
  const juce::String getApplicationName()override{return "Vortex";}
- const juce::String getApplicationVersion()override{return "0.3.3";}
+ const juce::String getApplicationVersion()override{return "0.4.0";}
  void initialise(const juce::String&)override{
   theme.setColour(PopupMenu::backgroundColourId,panel);theme.setColour(PopupMenu::highlightedBackgroundColourId,violet);
   theme.setColour(PopupMenu::highlightedTextColourId,back);LookAndFeel::setDefaultLookAndFeel(&theme);

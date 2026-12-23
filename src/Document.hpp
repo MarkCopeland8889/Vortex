@@ -68,11 +68,37 @@ struct SessionIO {
  void envelopes(XmlElement& owner,Automation& lanes){
   seq(owner,"lane",lanes.lanes,[&](XmlElement& v,Envelope& a){
    attr(v,"target",a.target);attr(v,"title",a.name);attr(v,"read",a.enabled);attr(v,"shape",a.shape);
-   seq(v,"node",a.points,[&](XmlElement& item,Point& p){attr(item,"time",p.at);attr(item,"value",p.db);});
+   seq(v,"node",a.points,[&](XmlElement& item,Point& p){attr(item,"time",p.at);attr(item,"value",p.db);if(!loading||item.hasAttribute("bend"))attr(item,"bend",p.bend);});
   });
  }
- void visit(XmlElement& root,Song& s){
+ void program(XmlElement& root,Generator& g){
+#define PROP(x) attr(root,#x,g.x)
+  PROP(voicing);PROP(inversion);PROP(grid);PROP(arp);PROP(strum);PROP(mode);PROP(direction);PROP(range);PROP(focus);PROP(extraA);PROP(extraS);
+  PROP(rotate);PROP(build);PROP(advanced);PROP(reverse);PROP(quant);PROP(swing);PROP(strumSwing);PROP(gate);PROP(gridRecord);
+#undef PROP
+  auto order=[&](XmlElement& x,Order& o){seq(x,"n",o,[&](XmlElement& y,int& n){attr(y,"id",n);});};
+  auto passes=[&](XmlElement& x,Passes& p){seq(x,"pass",p,order);};
+  if(loading){g.lines.clear();g.strokes.clear();}
+  seq(root,"line",g.lines,passes);passes(root,g.strokes);
+  auto variation=[&](XmlElement& x,Variation& v){attr(x,"shape",v.shape);attr(x,"spread",v.spread);attr(x,"style",v.style);attr(x,"custom",v.custom);order(x,v.notes);};
+  if(loading){
+   for(auto* x:root.getChildIterator())if(x->hasTagName("trigger"))seq(*x,"chord",g.keys[x->getIntAttribute("key",-1)],variation);
+  }else for(auto& [id,v]:g.keys){
+   auto* x=root.createNewChildElement("trigger");x->setAttribute("key",id);seq(*x,"chord",v,variation);
+  }
+ }
+ void pad(XmlElement& x,PadSettings& p){
+#define PROP(v) attr(x,#v,p.v)
+  PROP(lo);PROP(hi);PROP(volume);PROP(pan);PROP(pitch);PROP(fine);PROP(attack);PROP(release);PROP(reverse);PROP(mute);PROP(mode);PROP(envelope);
+#undef PROP
+  for(int i=0;i<4;++i)seq(x,("curve"+String(i)).toRawUTF8(),p.curves[i].points,[&](XmlElement& y,Point& q){attr(y,"at",q.at);attr(y,"value",q.db);attr(y,"bend",q.bend);});
+ }
+ void visit(XmlElement& root,Song& s,bool nested=false){
 #define FIELD(node,obj,key) attr(node,#key,obj.key)
+  if(!loading||root.hasAttribute("pitchShift")){
+   FIELD(root,s,pitchShift);FIELD(root,s,presetKind);program(root,s.generator);
+   if(!nested)seq(root,"preset",s.saved,[&](XmlElement& x,shared_ptr<Song>& p){if(loading)p=make_shared<Song>();visit(x,*p,true);});
+  }
   FIELD(root,s,uid);FIELD(root,s,name);FIELD(root,s,next);FIELD(root,s,bpm);FIELD(root,s,num);FIELD(root,s,den);FIELD(root,s,key);FIELD(root,s,minor);
   FIELD(root,s,loopA);FIELD(root,s,loopB);FIELD(root,s,limit);FIELD(root,s,master);FIELD(root,s,drive);FIELD(root,s,ceiling);
   seq(root,"section",s.sections,[&](XmlElement& p,Section& v){FIELD(p,v,measure);FIELD(p,v,tempo);FIELD(p,v,num);FIELD(p,v,den);});
@@ -96,14 +122,15 @@ struct SessionIO {
    }
    FIELD(z,t,tone);FIELD(z,t,attack);FIELD(z,t,release);FIELD(z,t,detune);FIELD(z,t,blend);FIELD(z,t,sub);
    if(t.sound==bankSound){FIELD(z,t,soundFile);FIELD(z,t,program);}envelopes(z,t.lanes);
+   if(!loading||z.hasAttribute("padSide")){FIELD(z,t,padSide);FIELD(z,t,factory);FIELD(z,t,unpitched);}
    FIELD(z,t,root);FIELD(z,t,instrument);FIELD(z,t,voiceState);audio(z,t.sample);chain(z,t.inserts);
    if(loading){
     for(auto* slot:z.getChildIterator())if(slot->hasTagName("pad")){
-     int i=slot->getIntAttribute("index",-1);require(i>=0&&i<16&&!t.pads[i],"Invalid drum pad");
-     attr(*slot,"label",t.padNames[i]);audio(*slot,t.pads[i]);
+     int i=slot->getIntAttribute("index",-1);require(i>=0&&i<36&&!t.pads[i],"Invalid drum pad");
+     attr(*slot,"label",t.padNames[i]);audio(*slot,t.pads[i]);if(!loading||slot->hasAttribute("lo"))pad(*slot,t.padState[i]);
     }
-   }else for(int i=0;i<16;++i)if(t.pads[i]){
-    auto* slot=z.createNewChildElement("pad");slot->setAttribute("index",i);attr(*slot,"label",t.padNames[i]);audio(*slot,t.pads[i]);
+   }else for(int i=0;i<36;++i)if(t.pads[i]||t.sound==kit){
+    auto* slot=z.createNewChildElement("pad");slot->setAttribute("index",i);attr(*slot,"label",t.padNames[i]);audio(*slot,t.pads[i]);if(!loading||slot->hasAttribute("lo"))pad(*slot,t.padState[i]);
    }
    seq(z,"point",t.curve,[&](XmlElement& p,Point& v){FIELD(p,v,at);FIELD(p,v,db);});
    seq(z,"region",t.clips,[&](XmlElement& y,Region& c){
@@ -116,7 +143,7 @@ struct SessionIO {
  }
  static void write(File path,Song& song,int revision=1){
   song.validate();auto folder=path.getParentDirectory();require(folder.createDirectory().wasOk(),"Cannot create song folder");
-  SessionIO io{folder};XmlElement xml("vortex-session");xml.setAttribute("version",2);xml.setAttribute("revision",revision);io.visit(xml,song);
+  SessionIO io{folder};XmlElement xml("vortex-session");xml.setAttribute("version",3);xml.setAttribute("revision",revision);io.visit(xml,song);
   TemporaryFile work(path);
   require(xml.writeTo(work.getFile())&&work.getFile().getSize()<64000000,"Project write failed. Check free space and permissions.");
   auto check=parseXML(work.getFile());
@@ -127,7 +154,7 @@ struct SessionIO {
   require(path.getSize()>0&&path.getSize()<64000000,"Missing or oversized project");
   auto txt=path.loadFileAsString();require(!txt.containsIgnoreCase("<!DOCTYPE")&&!txt.containsIgnoreCase("<!ENTITY"),"Invalid project contents");
   require(txt.contains("<vortex-session")&&!txt.containsChar(0x1a),"Incomplete project");
-  auto xml=parseXML(txt);require(xml&&xml->hasTagName("vortex-session")&&(xml->getIntAttribute("version")==1||xml->getIntAttribute("version")==2),"Expected a Vortex session, format 1 or 2");
+  auto xml=parseXML(txt);require(xml&&xml->hasTagName("vortex-session")&&(xml->getIntAttribute("version")==3||(path.hasFileExtension("vtxsound")&&xml->getIntAttribute("version")==2)),"Open earlier songs in their original Vortex version. This build uses song format 3.");
   auto dir=path.getParentDirectory();
   if(path.hasFileExtension("vtxbackup")&&dir.getFileName()=="Backups")dir=dir.getParentDirectory();
   SessionIO io{dir,true};Song s;io.visit(*xml,s);s.validate();return s;
@@ -198,8 +225,9 @@ inline void writeMidi(Song s,File dest){
   MidiMessageSequence seq;seq.addEvent(MidiMessage::textMetaEvent(3,t.name));
   int ch=(t.sound>=kick&&t.sound<=hats)||t.sound==kit||(t.sound==bankSound&&t.soundFile.startsWith("Salamander/"))?10:channel;
   for(auto& p:performance(t,[](double beat)->Frame{return std::llround(beat*960.0);})){
-   seq.addEvent(MidiMessage::noteOn(ch,p.note.pitch,p.note.vel),double(p.start));
-   seq.addEvent(MidiMessage::noteOff(ch,p.note.pitch),double(p.until));
+   int pitch=s.pitchFor(t,p.note.pitch);if(pitch<0||pitch>127||(t.sound==kit&&!t.padActive(pitch-36)))continue;
+   seq.addEvent(MidiMessage::noteOn(ch,pitch,p.note.vel),double(p.start));
+   seq.addEvent(MidiMessage::noteOff(ch,pitch),double(p.until));
   }
   file.addTrack(seq);if(++channel==10)++channel;if(channel>16)channel=1;
  }

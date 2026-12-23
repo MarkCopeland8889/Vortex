@@ -180,7 +180,7 @@ struct Strip {
  static vector<Event> scoreFor(const Song& s,const Track& t,double rate){
   vector<Event> events;
   for(auto& onset:performance(t,[&](double beat){return s.frame(beat,rate);})){
-   const auto& n=onset.note;
+   auto n=onset.note;n.pitch=s.pitchFor(t,n.pitch);if(n.pitch<0||n.pitch>127||(t.sound==kit&&!t.padActive(n.pitch-36)))continue;
    events.push_back({onset.start,n.pitch,n.vel,n.id,onset.until});
    events.push_back({onset.until,n.pitch,0,n.id});
   }
@@ -194,6 +194,14 @@ struct Strip {
  std::atomic<int> middle{1};
  int writing=2,reading=0;
  std::array<Event,128> sounding{};
+ std::array<int,128> voicesByKey{};
+ void midiAttack(int pitch,float vel,int at){
+  auto& count=voicesByKey[pitch];
+  if(vel>0){
+   if(count++)midi.addEvent(MidiMessage::noteOff(1,pitch),at);
+   midi.addEvent(MidiMessage::noteOn(1,pitch,vel),at);
+  }else if(count>0&&!--count)midi.addEvent(MidiMessage::noteOff(1,pitch),at);
+ }
  void preview(const Song& s,const Track* track,double rate){
   auto& dst=timelines[writing];dst.active=track!=nullptr;
   if(track&&track->sound==wave)dst.waves=track->clips;
@@ -211,7 +219,7 @@ struct Strip {
   };
   if(instrument){
    for(auto& e:sounding)if(e.vel>0&&!stays(e.time,e.uid,e.key)){
-    midi.addEvent(MidiMessage::noteOff(1,e.key),0);e={};
+    midiAttack(e.key,0,0);e={};
    }
   }else{
    for(auto& v:synth.voices)if(v.alive&&v.uid>0&&!v.releaseStep&&!stays(v.offset,v.uid,v.key))v.off(t.release,rate);
@@ -221,7 +229,7 @@ struct Strip {
  bool audible=true,direct=true;
  std::atomic<float> peak{0},reduction{0},db,pan;
  explicit Strip(Track& track):t(track),db(t.db),pan(t.pan){midi.ensureSize(65536);}
- void reset(){synth.voices={};before.clear();after.clear();if(duck)duck->reset();}
+ void reset(){synth.voices={};voicesByKey={};before.clear();after.clear();if(duck)duck->reset();}
  void prepare(const Song& s,double rate,bool offline,const Catalog& trusted,bool suspended,Strip* previous,const EditorLink* link,LoadFailures* missing){
   synth.bpm=s.bpm;parent=s.index(t.parent);sendIdx=s.index(t.sendBus);keyIndex=s.index(t.side);
   for(auto id=t.parent;id;id=s.tracks[s.index(id)].parent)++depth;
@@ -263,7 +271,7 @@ struct Strip {
    if(ev.until<=start)continue;
    if(instrument){
     if(sounding[ev.key].vel>0||midi.getNumEvents()>=1500)continue;
-    midi.addEvent(MidiMessage::noteOn(1,ev.key,ev.vel),0);sounding[ev.key]=ev;
+    midiAttack(ev.key,ev.vel,0);sounding[ev.key]=ev;
    }else{
     auto matches=[&](auto& v){return v.alive&&!v.releaseStep&&v.uid==ev.uid&&v.key==ev.key;};
     if(!std::any_of(synth.voices.begin(),synth.voices.end(),matches))synth.event(t,ev,rate);
@@ -297,7 +305,7 @@ struct Strip {
     int k=(int)(it->time-start);
     if(instrument){
      if(midi.getNumEvents()<1500){
-      midi.addEvent(it->vel>0?MidiMessage::noteOn(1,it->key,it->vel):MidiMessage::noteOff(1,it->key),k);
+      midiAttack(it->key,it->vel,k);
       sounding[it->key]=*it;
      }
     }
@@ -407,7 +415,7 @@ struct Renderer {
    int prev=old.song.index(strip->t.id);if(prev<0)continue;
    auto& last=*old.strips[prev];
    if(strip->instrument&&strip->instrument==last.instrument){
-    strip->sounding=last.sounding;
+    strip->sounding=last.sounding;strip->voicesByKey=last.voicesByKey;
     strip->releaseMoved(strip->events,at,rate);
    }
    if(last.t.sound!=strip->t.sound||strip->instrument||last.t.sample.get()!=strip->t.sample.get())continue;
@@ -423,16 +431,16 @@ struct Renderer {
    }
   }
  }
- void live(int id,int note,float vel){
+ void live(int id,int note,float vel,int uid=0){
   auto* r=strip(id);if(!r||!r->t.midi()||((r->t.sound==external||r->t.sound==bankSound)&&!r->instrument))return;
-  if(r->instrument)r->midi.addEvent(vel>0?MidiMessage::noteOn(1,note,vel):MidiMessage::noteOff(1,note),0);
-  else r->synth.event(r->t,{0,note,vel,-note-1},rate);
+  if(r->instrument)r->midiAttack(note,vel,0);
+  else r->synth.event(r->t,{0,note,vel,uid?uid:-note-1},rate);
  }
  void panic(int keep=0){
   for(auto& r:strips){
    if(r->t.id==keep)continue;
    r->needChase=true;
-   r->synth.voices={};r->sounding={};r->midi.clear();if(r->instrument){r->midi.addEvent(MidiMessage::allNotesOff(1),0);r->midi.addEvent(MidiMessage::allSoundOff(1),0);}
+   r->synth.voices={};r->sounding={};r->voicesByKey={};r->midi.clear();if(r->instrument){r->midi.addEvent(MidiMessage::allNotesOff(1),0);r->midi.addEvent(MidiMessage::allSoundOff(1),0);}
   }
  }
  void reset(int keep=0){panic(keep);limiter.reset();for(auto& r:strips)if(r->t.id!=keep)r->reset();}

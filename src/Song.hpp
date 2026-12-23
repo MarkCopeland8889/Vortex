@@ -60,7 +60,7 @@ inline void saveAudio(const Audio& a,File dest){
  require(tmp.overwriteTargetFileWithTemporary(),"Unable to commit audio");
 }
 struct Note {int pitch=60; double at=0,len=.5;float vel=.8f;Id id=0,tie=0;};
-struct Point {double at;float db;};
+struct Point {double at;float db;float bend=0;};
 struct Envelope {
  String target,name;
  vector<Point> points;
@@ -72,7 +72,8 @@ struct Envelope {
   if(it==points.begin())return it->db;
   auto left=it-1;if(it==points.end()||shape==1)return left->db;
   double u=(position-left->at)/(it->at-left->at);
-  if(shape==2)u=u*u*(3.-2.*u);
+  if(left->bend!=0)u+=left->bend*u*(1.-u);
+  else if(shape==2)u=u*u*(3.-2.*u);
   return left->db+float(u)*(it->db-left->db);
  }
  void insert(double x,float v){
@@ -93,7 +94,7 @@ struct Automation {
   for(auto& l:lanes){
    require(l.target.isNotEmpty()&&l.target.length()<256&&l.name.length()<=240&&ids.insert(l.target).second&&l.shape>=0&&l.shape<=2,"Invalid automation target");
    double last=-1;
-   for(auto p:l.points){require(finite(p.at,0,100000)&&p.at>last&&finite(p.db,0,1),"Invalid automation point");last=p.at;}
+   for(auto p:l.points){require(finite(p.at,0,100000)&&p.at>last&&finite(p.db,0,1)&&finite(p.bend,-1,1),"Invalid automation point");last=p.at;}
   }
  }
 };
@@ -158,6 +159,7 @@ inline constexpr Patch patches[]{
  {"Velour",lead,2,5,7,.19f,.12f,.11f,.003f,.42f,.31f,.25f,.09f,.05f,.21f,.69f,.32f}
 };
 inline const StringArray padLabels{"Kick","Rim","Snare","Clap","Snare 2","Low tom","Closed hat","Mid tom","Pedal","High tom","Open hat","Conga","Clave","Crash","Shaker","Ride"};
+#include "Programs.hpp"
 struct Track {
  Id id=0;String name;int colour=0,sound=keys,parent=0;
  float db=0,pan=0,tone=.65f,attack=.008f,release=.32f,detune=.09f,blend=.25f,sub=.15f;
@@ -168,8 +170,12 @@ struct Track {
  String patchName;
  int side=0;float keyGain=17,relMs=120;
  shared_ptr<Audio> sample;int root=60;
- std::array<shared_ptr<Audio>,16> pads{};
- std::array<String,16> padNames{};
+ std::array<shared_ptr<Audio>,36> pads{};
+ int padSide=4;bool factory=true,unpitched=false;
+ std::array<PadSettings,36> padState{};
+ bool pitched()const{return midi()&&!unpitched&&sound!=kit&&!(sound>=kick&&sound<=hats)&&!(sound==bankSound&&soundFile.startsWith("Salamander/"));}
+ bool padActive(int i)const{return visiblePad(i,padSide)&&!padState[i].mute&&(pads[i]||(factory&&i<16));}
+ std::array<String,36> padNames{};
  vector<Region> clips; vector<Fx> inserts;vector<Point> curve;
  String instrument,voiceState,soundFile;
  int program=0;
@@ -202,6 +208,10 @@ struct PluginIdentity {
  String id,name,maker;int uid=0;bool instrument=false;
 };
 struct Song {
+ int pitchShift=0,presetKind=0;
+ Generator generator;
+ vector<shared_ptr<Song>> saved;
+ int pitchFor(const Track& t,int pitch)const{return pitch+(t.pitched()?pitchShift:0);}
  vector<PluginIdentity> plugins; // descriptive identity only, never a module path
  String uid=Uuid().toString(),name="Untitled";
  int next=1,num=4,den=4,key=0;bool minor=false;
@@ -293,6 +303,7 @@ struct Song {
    total+=a->b.getNumSamples();require(total<=96000000,"Project media limit reached. Save the recording in a smaller song.");
   };
   for(auto& t:tracks){tally(t.sample);for(auto& a:t.pads)tally(a);for(auto& c:t.clips)tally(c.audio);}
+  for(auto& p:saved)if(p)for(auto& t:p->tracks)for(auto& a:t.pads)tally(a);
   return total;
  }
  void validate()const;
@@ -300,7 +311,10 @@ struct Song {
 inline bool guid(const String& s){return s.length()==32 && s.containsOnly("0123456789abcdefABCDEF");}
 inline bool pluginKey(String s){return s.startsWith("v3-")&&guid(s.substring(3));}
 inline void Song::validate()const{
- mediaFrames();
+ mediaFrames();generator.validate();
+ require(pitchShift>=-6&&pitchShift<=6&&presetKind>=0&&presetKind<=4,"Invalid project settings");
+ for(auto& p:saved){require(p&&p->saved.empty()&&p->presetKind&&p->tracks.size()<=1,"Invalid preset");p->validate();}
+ for(auto& t:tracks){require(t.padSide>=4&&t.padSide<=6,"Invalid grid");if(t.sound==kit)for(auto& a:t.padState)a.validate();}
  require(guid(uid)&&name.isNotEmpty()&&name.length()<=150&&next>0&&next<1000000000,"Invalid project identity");
  require(finite(bpm,30,300)&&num>=1&&num<=16&&(den==2||den==4||den==8||den==16)&&key>=0&&key<12&&finite(loopA,0,100000)&&finite(loopB,loopA+.0625,100010),"Invalid tempo, cycle or meter");
  require(finite(master,-72,12)&&finite(ceiling,-18,0)&&finite(drive,0,24)&&tracks.size()<=maxTracks,"Invalid master");
