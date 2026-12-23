@@ -1,5 +1,7 @@
 # Rights and provenance
 
+For 0.4.0, the inventory of bundled dependencies is unchanged. See [the staged notices](out/Vortex-0.4.0/Notices) and [file manifest](out/Vortex-0.4.0/Files.csv). The release tests generate their recording fixtures locally. No user recordings, user registration catalog or external Vital binary belongs in the archive.
+
 Keep this build local and personal. These are engineering inventory notes. No commercial distribution, public releases, reverse migration, account access or purchases are authorized by the plan.
 
 - [Microsoft.Web.WebView2 1.0.3405.78](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.3405.78) supplies the headers and static x64 loader. The personal package includes WebView2-LICENSE.txt and WebView2-NOTICE.txt in Notices. The installed Windows runtime supplies the engine. No browser profile, Google Chrome binary or third-party service content is bundled.

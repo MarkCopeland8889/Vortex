@@ -1,4 +1,14 @@
-# Vortex 0.3.3 limits
+# Vortex 0.4.0 limits
+
+- The new song format starts at version 3. Open earlier songs in the matching older preview. Keep each application folder intact. Personal registrations, presets and songs stay separate. Use Scan plug-ins to add trusted local plug-ins in this build.
+- With Arp or Strum on, hand-played chords are collected over 20 ms. A key assigned a generated chord can trigger immediately. The performance engine tracks 128 assigned keys and the latest 1,024 distinct hand-played pitch sets per session. After that, older combinations may restart at T1. A single ordered pass accommodates 16 pitches. A third-party instrument can interpret same-pitch retriggers differently. Test the actual patch before a take.
+- Some offline blocks exceeded 10 ms with 32 tracks. In the first minute of the wall-clock test this occurred 102 times across 6,000 blocks, including cleanup outside the audio callback. No prolonged silence was detected in that check. Check the [verification ledger](docs/Verification.md). The wall-clock workload, physical input tests, musical listening and end-to-end latency remain separate checks.
+- A pad dragged into the arrangement renders one pass at full velocity. Use the MIDI track for note-dependent loops, dynamics and Gate lengths. Alt+drag transfers the full original recording.
+- The recording path uses memory. Keep audio takes below four minutes and 32 million frames. Testing used generated audio and selected real plug-ins. A clean extraction on this machine does not establish compatibility with a different Windows installation.
+
+## Earlier 0.3.3 notes
+
+These describe the previous build. General device, plug-in and recording cautions still apply.
 
 Use the preview for sketches and duplicate test projects. Keep separate backups of important audio. Physical performance, long sessions, recovery under interruption and clean-machine installation still need verification.
 

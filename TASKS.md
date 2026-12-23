@@ -1,6 +1,17 @@
 # Implementation queue
 
-The plan review is complete. Development is active. The current personal preview is Vortex 0.3.3. Read [the actual results](PROGRESS.md) and [remaining limits](KNOWN_ISSUES.md) before the broader [plan](ROADMAP.md). A checked item covers the stated work only.
+The current preview is Vortex 0.4.0. See [verification](docs/Verification.md) for measured results and [open limits](KNOWN_ISSUES.md) for remaining decisions.
+
+## 0.4 implementation
+
+- [x] Isolate written and sounding pitch, preserve retriggers, capture generated attacks, group record quantization and pedal release.
+- [x] Add the new song format, global and project preset storage, independent Times, timeline cycling, rate bars and advanced editors.
+- [x] Add the sampler grid, waveform editing and curves, pad audio transfer, group drops, insert moves, automation clipboard and the two rulers.
+- [x] Exercise current-format save, restart, identical export and post-reopen editing. Check Vital in separate processes. Stage independent Windows output.
+- [ ] Complete the wall-clock stress run. Compare late blocks and memory over time. Investigate repeatable deadline misses before claiming reliable heavy sessions.
+- [ ] Run a musician session including a real MIDI pedal and keys, a microphone, an actual trackpad and listening with a native editor open. Measure physical latency separately.
+
+The earlier queue below records the broader workstation plan. Supersede older release numbers and keyboard behavior with the [0.4 guide](START-HERE.md).
 
 ## D1 through D4
 

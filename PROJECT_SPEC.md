@@ -1,5 +1,18 @@
 # Vortex
 
+## Vortex 0.4.0 for new songs
+
+The [guide](START-HERE.md) describes the implemented gestures. The current 0.4 song format is independent of 0.3.3. Leave the earlier executable and songs alone. The target is a local Windows x64 preview.
+
+- The keyboard starts active. F2 switches note tools. Shift and MIDI sustain share release behavior. A sustained strum finishes, and releasing the trigger stops further arpeggio attacks.
+- Assigned keys keep independent chord variations and note orders. Manual chords use their exact pitch sets for Arp and Strum. Only Chord Times pause with Chords off. Arp can advance per run, press or timeline. Each sequence wraps after up to 16 passes. Reset covers every key of each selected generator.
+- Record each played attack, release and velocity before dynamic transposition. Record quantization moves an entire pattern by the first attack's offset. The song pitch offset applies once to pitched instruments, including keyboard samples, in monitoring, playback and export. Audio, kits and Sampler Pad stay fixed.
+- The blank Sampler Pad supports 4, 5 and 6 squares per side. Keep hidden slots silent with their settings intact. Store per-pad source bounds, playback mode, tuning, reverse, envelope curves and overall gain and pan. Program hits in MIDI. Support edited and original audio transfers.
+- Support folder membership and member order, parameter-aware insert transfers, selection and shaping in automation and sample envelopes, independent piano scrolling, one playhead and a reusable main-ruler cycle.
+- Save recallable performance and pad presets both locally to the project and in the portable global library. The running Times counters remain live state.
+
+The rest of the document records the broader workstation target. See [verification](docs/Verification.md) for measured scope.
+
 The application is **Vortex**. Use `Vortex.exe` for the Windows release. `Vortex-Astra` is the development folder name only. Do not reuse another application’s settings or project identifiers.
 
 A personal, Windows-first production instrument for writing, tracking, arranging, editing, mixing and finishing music in one undoable session. The goal is fast, reversible musical work with pro-level audio integrity. Logic Pro is a workflow reference. This product has its own interface and project format.

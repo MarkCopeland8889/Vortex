@@ -1,5 +1,50 @@
 # Evidence matrix
 
+## Vortex 0.4.0, December 23, 2026
+
+The personal preview uses application checkpoint 44a1e8e. The extra Debug assertions at 316a822 leave the Release code unchanged. All test sessions use disposable media and generated events. The [reference run](../build/reference04-20261223093003/Release.txt) and [Debug reference](../build/reference04-20261223093003/Debug.txt) passed 4/4 on 0.3.3 before the 0.4 changes. The earlier executable still matches the recorded digest below. Its [ZIP digest](../build/quality04k/previous.txt) also matches the earlier release log.
+
+| Check | Recorded result |
+| --- | --- |
+| Builds | [Debug](../build/Debug-04k.log) and [Release](../build/Release-04k.log) passed 5/5. The [0.4 suite](../build/clean04k/reports/release04.txt) includes 59 checks. The [additional Debug run](../build/edge04a/release04.txt) passed 77 including all reset masks, CC64 events, custom strums, swing, repeated Arp modes, upper pitch limits and holding across transpose. |
+| Playing | Both orders of release retain the other owner of the shared G4. Transpose +4 plays both as B4 and keeps both G4 attacks in the take. A 1/16 strum at 120 BPM advances every 125 ms. 1/256 advances every 375 samples at 48 kHz, including across irregular boundaries. Pattern quantize moves starts at 18, 43 and 68 ms to 0, 25 and 50 ms. |
+| Chord recognition | Hand-played Arp and Strum wait 20 ms, or 960 frames at 48 kHz. Generated input pairs spaced 5 and 15 ms apart joined a sweep. A pair spaced 25 ms apart started independent sweeps. Assigned keys bypass the grouping delay. This choice still needs a playing comparison with a musician. |
+| Editor | The extracted app passed [90 interface](../build/clean04k/reports/interface.txt) and [68 performance checks](../build/clean04k/reports/performance.txt). This includes simulated folder drops on both targets, a right-to-left cycle drag, the offset MIDI ruler, marquee selection and curve shaping. Search binds the selected parameter key. A restored pan lane changes the rendered stereo signal. |
+| Sampler | The 0.4 checks exercise 6 to 4 to 5 to 6 resizing, visible shortcuts, One Shot, Gate, Loop, per-square editing, recall from a second project and independent source handling. The edited stereo transfer matched a live voice sample for sample. |
+| 16-bar session | [Record and save](../build/clean04k/reports/rehearsal.txt) printed 48 performed notes. The source used a reference tone on the audio track. [A second process](../build/clean04k/reports/reopened.txt) restored the editable performance and compared the stereo WAV and three top-level stems with zero decoded difference. MIDI matched byte for byte and within one tick of expected timing. The subsequent edit saved and reopened. Violet Hours, Surge and Library opened from the ZIP extraction. |
+| Plug-ins | [100 host checks](../build/clean04k/reports/bank.txt), [100 studio assertions](../build/clean04k/reports/results.txt) and [200 stock VST3 classes](../build/clean04k/reports/stock.txt). Surge XT rendered through LSP Compressor Stereo. [34 live-editor checks](../build/clean04k/reports/live-editor.txt) include isolation, ambiguous registration, incomplete export refusal and explicit repair. [Vital](../build/clean04k/reports/vital.txt) and [the new process](../build/clean04k/reports/vital-reopen.txt) used the separate trusted registration fixture and installed instrument. |
+| Content and web | [938 catalog choices](../build/clean04k/reports/sounds.txt), 462 SFZ mappings parsed, 175 GM tone and percussion checks audible in each GM bank, representative piano and orchestra renders, [31 Library](../build/clean04k/reports/library.txt) and [13 local browser checks](../build/clean04k/reports/browser.txt). These use a disposable profile. |
+| Timing | [Timing log](../build/clean04k/reports/timing.txt) covers 44.1, 48 and 96 kHz with seven block sizes per rate. The test impulse landed within one frame. One hundred cycles from bar 5 to 9 had no missed attack or drift. Meter tests covered 3/4, 4/4 and 6/8. |
+| Device | [Silent Windows Audio test](../build/quality04k/device.txt) on Realtek, 48 kHz, 480 frames. 201 ordinary and 100 Direct callbacks with no reported late calls. Direct subdivided the device buffer into 32-frame processing blocks. No physical input, audible playback review or round-trip measurement. |
+
+### Editing measurements
+
+Seven iterations on the extracted build. Each cell gives median and slowest elapsed milliseconds. These timings include control and data work for the edit. They exclude interactive screen refresh.
+
+| Notes | Note | Audio clip | Insert | Prepare Play |
+| --- | --- | --- | --- | --- |
+| 1,024 | 0.036 / 0.104 | 0.024 / 0.053 | 0.032 / 0.163 | 0.309 / 0.352 |
+| 16,384 | 0.377 / 0.671 | 0.311 / 1.392 | 0.329 / 1.242 | 9.800 / 11.614 |
+| 65,536 | 0.950 / 2.221 | 1.066 / 1.355 | 1.025 / 1.304 | 42.257 / 47.740 |
+
+With 32 tracks, 128 clips, eight effects and a hidden Compressor Stereo editor, the [initial 17-second workload](../build/quality04k/timing.txt) had two blocks exceeding 10 ms, worst 11.884 ms. The extracted run had three, worst 20.993 ms. Neither saw a quiet block. The measured section includes owner cleanup and peak inspection. These are offline elapsed times and cannot determine actual device dropouts.
+
+### Interrupted and long-running checks
+
+The machine lost power after packaging. Exclude [the interrupted six-second measurement](../build/proof04summary/endurance.txt) and [its concurrent Debug timeout](../build/Debug-edges04a-suite.log) from performance estimates. The [complete rerun](../build/Debug-edges04b-suite.log) passed all five suites including [77 Debug assertions](../build/Debug/verification/release04.txt) in the 0.4 suite. The extracted [Library rerun](../build/clean04k/libraryRepeat/library.txt) passed 31 checks.
+
+The [replacement short test](../build/proof04final/result.txt) completed eight audio seconds in eight wall seconds with the new timing guard. It had 15 over-budget blocks with other tests active. The [long run](../build/endurance04k/session.txt) started on December 23 at 19:06:49 UTC. It uses the Release executable above and generated media, without a device. The target is 30 minutes with edits followed by eight hours in the stable workload. [Measurements](../build/endurance04k/endurance.txt) and [memory](../build/endurance04k/memory.csv) update while running. Require result.txt in that folder and inspect duration, missed budgets, silence and memory before accepting the run. At handoff it was still in progress. Its first 6,000 blocks took 60.0 wall seconds, with no quiet blocks and 102 over 10 ms. The slowest included 35.057 ms of processing and other harness work. A deadline miss on this path cannot be attributed to the device. Compare the same arrangement through the actual device before judging audible stability. A power disconnect, extended suspension or a missing final report leaves the check incomplete.
+
+### Package identity
+
+[Staging](../build/package04k.log) checked 7,344 files totaling 1,879,637,727 bytes. [Archive verification](../build/archive04k.log) checked all 7,345 entries including the manifest. The [fresh extraction](../build/clean04k/verify.txt) excluded StudioData and matched the executable, guide, manifest, chord preview and Surge project. [All 15 commands](../build/clean04k/reports/portable04.log) in that extraction returned zero.
+
+| Artifact | SHA-256 |
+| --- | --- |
+| Vortex.exe | 2EEDEBB3BAB7380471AD5FB86FB52476BFFF744827724A8517D955E5F6E7E44A |
+| Files.csv | D914C5F922CA80B0E01BC191C62D7AF33A6120027DF77B72CCFD29CBA7FBC20D |
+| Vortex-0.4.0-Windows-x64.zip | 909BF67EE9E881E39B31D8C9C6AE05841C89286C60BE804F12A8B6CBDE2487D5 |
+
 ## Vortex 0.3.3, December 21, 2026
 
 Application source f9fb23a. Tests use synthetic songs and generated input events. Neither a listening session nor the user's affected song was used. The executable has SHA-256 `35A4600F77FA1573775EB2DCB4A8D8C2B5CF4B51B653641F1C62E6E9DE143393`.

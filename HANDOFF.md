@@ -1,6 +1,6 @@
 # Vortex development handoff
 
-The owner completed plan review and requested implementation. The Vortex 0.3.3 personal preview is at application source checkpoint f9fb23a. Start with [the quick guide](START-HERE.md), [results](PROGRESS.md), [current gaps](KNOWN_ISSUES.md) and [remaining tasks](TASKS.md). The review PDF captures the earlier planning phase.
+The owner completed plan review and requested implementation. The Vortex 0.4.0 personal preview is at application source checkpoint 44a1e8e. The previous 0.3.3 preview stays separate. Start with [the quick guide](START-HERE.md), [results](PROGRESS.md), [current gaps](KNOWN_ISSUES.md) and [remaining tasks](TASKS.md). The review PDF captures the earlier planning phase.
 
 ## Keep separate
 
@@ -8,7 +8,7 @@ Work only in this project. Never inspect, copy, scan or migrate the original pro
 
 ## Use this build
 
-Launch out/Vortex-0.3.3/Vortex.exe from the entire portable folder. Audio starts with output only. User data goes to StudioData beside that executable. This local release preserves the previous personal build’s trusted VST3 registrations. Use Ctrl+O for existing songs. The separate ZIP can be extracted to a fresh writable folder. It contains the tested assets and no StudioData. Check the [manifest](out/Vortex-0.3.3/Files.csv) and [notices](out/Vortex-0.3.3/Notices).
+Launch [Vortex 0.4.0](out/Vortex-0.4.0/Vortex.exe) from the full writable portable folder. Audio starts with output only. Local data and user plug-in registrations start fresh beside this executable. The ZIP also excludes StudioData. Use Scan plug-ins to register trusted third-party instruments. Open 0.3.3 projects in that earlier build. See the [manifest](out/Vortex-0.4.0/Files.csv), [notices](out/Vortex-0.4.0/Notices) and [test procedure](TESTING.md).
 
 ## Build and repeat the checks
 
@@ -39,9 +39,9 @@ if ($preview.ExitCode -ne 0) { throw 'Snapshot generation failed' }
 ./scripts/archive.ps1 -Name Vortex-new
 ```
 
-Pick a fresh package name each time. Packaging intentionally refuses to overwrite an existing folder. Results are in build/Debug/verification and build/Release/verification. Require bank.txt, results.txt, interface.txt, performance.txt, live-editor.txt, library.txt, browser.txt, sounds.txt and stock.txt to have current passes. The stock report must pass 200 entries. Verify a staged folder again with python scripts/manifest.py Vortex-new. Compare them with the [reported evidence](docs/Verification.md).
+Pick a fresh package name each time. Packaging intentionally refuses to overwrite an existing folder. Results are in build/Debug/verification and build/Release/verification. Require bank.txt, results.txt, interface.txt, performance.txt, release04.txt, live-editor.txt, library.txt, browser.txt, sounds.txt and stock.txt to have current passes. The stock report must pass 200 entries. Verify a staged folder again with python scripts/manifest.py Vortex-new. Compare them with the [reported evidence](docs/Verification.md).
 
-The GUI executable has hidden test modes. Pass an absolute, separate output folder as the second argument. Use Start-Process with -WindowStyle Hidden, -Wait and -PassThru to check the exit code. Run --host with a third argument of bank, then --verify, --gui-test and --performance-test. The four suites plus the editor, stock, sounds, Library and browser checks passed on the 0.3.3 portable build. Results are in build/portable033, build/portable033/catalog and build/portable033/vital. Use the release in out for testing songs. The optional --splice-test checks the public website with a dedicated browser profile in the test directory. It needs network access. Use separate output folders for repeated runs. The optional --device-check runs a short callback test on default stereo output, lists the driver sizes, subdivides the Direct pass into 32-sample blocks, outputs silent frames for this test and requests no input. The optional --native-session takes an output folder and two explicitly trusted absolute paths, first an installed VST3 instrument and then an effect. These third-party binaries remain external.
+The GUI executable has hidden test modes. Pass an absolute, separate output folder as the second argument. Use Start-Process with -WindowStyle Hidden, -Wait and -PassThru to check the exit code. Run --host with a third argument of bank, then --verify, --gui-test, --performance-test and --release-test. Also run --rehearse and --reopen04 as separate processes in the same disposable output directory. Run the clean checks against the extracted ZIP. See [results](docs/Verification.md) for exact folders. The optional --splice-test checks the public website with a dedicated browser profile in the test directory. It needs network access. Use separate output folders for repeated runs. The optional --device-check runs a short callback test on default stereo output, lists the driver sizes, subdivides the Direct pass into 32-sample blocks, outputs silent frames for this test and requests no input. The optional --native-session takes an output folder and two explicitly trusted absolute paths, first an installed VST3 instrument and then an effect. These third-party binaries remain external.
 
 ## Resume
 

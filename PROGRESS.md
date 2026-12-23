@@ -1,4 +1,19 @@
-# Vortex 0.3.3
+# Vortex 0.4.0
+
+Personal Windows x64 preview, December 23, 2026. [Launch](out/Vortex-0.4.0/Vortex.exe) / [ZIP](out/Vortex-0.4.0-Windows-x64.zip) / [Quick guide](START-HERE.md) / [Verification](docs/Verification.md) / [Limits](KNOWN_ISSUES.md)
+
+Use this build for new songs. Keep 0.3.3 for earlier material. The new version starts with its own data directory and plug-in registrations. Application source is 44a1e8e. There are no changes to the earlier portable build.
+
+- Record performed chord, strum and Arp notes directly. Hold Shift for sustain. Use the Rec Q grid to move the start of a performance without straightening its internal timing. F2 toggles the note tool with typing active.
+- Open the Advanced Chords, Arp Order and Strum Order windows. Use per-key passes, custom chord notes, three Arp modes, project and global preset storage, and targeted resets. Dynamic transpose acts once on pitched instruments throughout the project and exports.
+- Add a blank Sampler Pad, edit its sample range and envelopes, resize the grid without losing sounds, and drag edited or original audio to the arrangement.
+- Drop tracks onto folders or the group Instrument panel, edit curves per segment, move or copy inserts with their own automation, drag a cycle over bar numbers and seek from either ruler.
+
+Both build configurations passed. All 15 checks ran successfully from a fresh extraction, including a 16-bar save and reopen rehearsal and two separate Vital processes. A prior Debug timeout during loss of power passed on repeat. The first minute of the 32-track offline endurance run logged 102 blocks over 10 ms out of 6,000 with zero silent blocks. The measurement includes processing and owner cleanup. The [long test](build/endurance04k/session.txt) was running at the time of this update. Hardware playing and listening still need musician review.
+
+## Earlier releases
+
+## Vortex 0.3.3
 
 Personal Windows x64 preview, December 21, 2026. Application source f9fb23a. [Launch Vortex](out/Vortex-0.3.3/Vortex.exe) · [Portable ZIP](out/Vortex-0.3.3-Windows-x64.zip) · [Guide](START-HERE.md) · [Evidence](docs/Verification.md) · [Limits](KNOWN_ISSUES.md)
 

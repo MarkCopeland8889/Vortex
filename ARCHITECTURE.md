@@ -1,5 +1,17 @@
 # What runs on each thread
 
+## 0.4 performance path
+
+The song owns generator settings, key variations, order definitions, project presets, per-segment curves, sample edits, the project pitch offset and the explicit cycle. Song files use the 0.4 schema. An explicit cycle survives further clip edits. Global presets live under the portable data root. Native sound programs keep their independent format.
+
+The owner builds a PlayMap outside the callback. Three map slots and an atomic exchange separate the publishing, pending and rendering copies. Scheduler.hpp keeps 128 fixed run slots, individual progress for 128 keys and up to 1,024 exact manual pitch sets. When the manual table fills, new chords recycle entries in insertion order. A reset changes counters only. A 20 ms window collects manual notes for Arp or Strum. Generated keys start directly. Each run schedules the next attack against the musical clock and retains independent key and pedal release state.
+
+Live attacks carry identities, their source pitch and their sounding pitch. MIDI capture records the source pitch and a pattern ID per attack. Take completion applies one quantize delta per pattern. Playback reads printed MIDI without running the live generators again. The same pitched-track predicate gates the project transposition during performance, playback and export. Held owners of a shared pitch remain distinct. Plug-in handling reconciles releases through the final owner.
+
+Pad samples use shared audio with independent per-square settings. Sample bounds and envelopes use normalized positions. Voices render pitch, direction, mode and modulation before overall level and pan. Transferring an edited pad to an audio lane renders one full-velocity pass on the owner side. The original-source gesture bypasses those edits. Shrinking a grid preserves slot identity. Group edits update track order and signal routing in one history entry.
+
+See [the verification ledger](docs/Verification.md) for exercised paths and remaining device checks.
+
 > The song is the source of truth. The audio callback consumes a prepared snapshot. The user can keep playing while a sample or AI response loads.
 
 ## Implemented in 0.3.3
