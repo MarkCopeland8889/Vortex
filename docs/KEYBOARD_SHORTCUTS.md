@@ -4,6 +4,12 @@
 
 | Keys | Action |
 | --- | --- |
+| F2 | Switch Select and Edit while playing. 1 and 2 select a tool in the roll. |
+| Shift held | Sustain live performance. A Shift drag retains fine adjustment and selection gestures. |
+| Esc / K | Release typing keys and exit typing mode / enable typing again. |
+| 1 through = and letter rows | Trigger the labeled Sampler Pad when its Instrument panel has focus. |
+| Ctrl+C / D in Inserts | Ask about automation on each copy or duplicate. |
+| Ctrl+X / V in Inserts | Mark the source and finish an undoable move on successful paste. |
 | Space | Play or stop. Commit a current take on stop. |
 | S / X | Split at playhead / show mixer in arrangement focus. |
 | Backspace / Delete | Delete editable selection. Preserve media. |

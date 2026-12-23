@@ -3,7 +3,7 @@ from pathlib import Path
 from functools import cache
 import csv,hashlib,os,sys,stat,re
 base=Path(__file__).resolve().parents[1]
-name=sys.argv[1] if len(sys.argv)>1 else 'Vortex-0.3.3'
+name=sys.argv[1] if len(sys.argv)>1 else 'Vortex-0.4.0'
 if not re.fullmatch(r"Vortex-[a-zA-Z0-9.]+",name):raise ValueError(name)
 dest=base/'out'/name
 build=base/'build'
@@ -39,9 +39,9 @@ with (base/'scripts/bank.csv').open(encoding='utf-8-sig',newline='') as stream:
         if digest(f)!=row['sha256'].upper():raise ValueError(f.name)
         add(str(f.relative_to(build)),f)
 if len(rows)!=100:raise ValueError("Incomplete effects")
-for file in ('bank.txt','interface.txt','results.txt','sounds.txt','stock.txt','live-editor.txt','library.txt','browser.txt','performance.txt'):add('Checks\\'+file,checks/file)
+for file in ('bank.txt','interface.txt','results.txt','sounds.txt','stock.txt','live-editor.txt','library.txt','browser.txt','performance.txt','release04.txt'):add('Checks\\'+file,checks/file)
 for file in ('Library.vtxsong','Library.wav','Surge.vtxsong','Surge.wav','Violet Hours.vtxsong','Violet Hours.wav','score.mid'):add('Examples\\'+file,checks/file)
-for view in ('Arrange','Automation','Filter','Inserts','Mixer','Pads','Start','Synth','Voicing','Piano','Library','AI','Edit'):add('Previews\\'+view+'.png',release/'views'/(view+'.png'))
+for view in ('Arrange','Automation','Filter','Inserts','Mixer','Pads','Start','Synth','Voicing','Piano','Library','AI','Edit','Pattern1','Pattern2','Pattern3'):add('Previews\\'+view+'.png',release/'views'/(view+'.png'))
 for f in ('docs/SourceIndex.csv','docs/NativeCatalog.csv','docs/SoundLibrary.md','scripts/instruments.lock.json','third_party/music/sfizz-license','third_party/music/tsf.h'):
     add('Notices\\'+Path(f).name,base/f)
 for f,source in {'WebView2-LICENSE.txt':'third_party/webview2/LICENSE.txt','WebView2-NOTICE.txt':'third_party/webview2/NOTICE.txt','Airwindows.txt':'docs/Airwindows-LICENSE.txt','JUCE.md':'third_party/JUCE/LICENSE.md','Granite.txt':'third_party/granite/LICENSE','FST.txt':'third_party/fst/LICENSE','VST3.txt':'third_party/JUCE/modules/juce_audio_processors_headless/format_types/VST3_SDK/LICENSE.txt','Effects.csv':'scripts/bank.csv'}.items():

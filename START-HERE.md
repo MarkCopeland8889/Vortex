@@ -1,11 +1,43 @@
-# Vortex 0.3.3 for Windows x64
+# Vortex 0.4.0 for Windows x64
 
-Run Vortex.exe from the writable out/Vortex-0.3.3 folder. Keep the entire folder together, including Sounds, Processors, Airwindows, the two DLLs and Notices. This is a personal preview. No installer or account is needed.
+Run Vortex.exe from the writable out/Vortex-0.4.0 folder. Keep the entire folder together, including Sounds, Processors, Airwindows, the two DLLs and Notices. This is a personal preview. No installer or account is needed.
 
-## Start here in 0.3.3
+## Start here in 0.4.0
+
+Use this build for new songs. The 0.3.3 executable stays separate for earlier work.
+
+1. Choose Keys & voice. The typing keyboard starts on. Play A, S and D. Hold Shift to sustain. Esc releases the keys and switches typing off for commands. K brings it back. In Piano roll, F2 switches Select and Edit even while playing.
+2. In Piano roll turn on Chords, then choose Advanced. Select C4 on the lower keyboard. Use the voicing menu at right, or clear the notes and click the upper keys to draw your own. A purple mark identifies the editable notes. Mint shows what is sounding. Right-click a trigger to work silently.
+3. Click + beside Times to add T2. Choose a different voicing. Play C, D and C. The second C recalls T2. An assigned key remembers its own place, including when another key shares a note. Reset to T1 affects all keys in the chosen generator. All three resets every generator.
+4. Turn on Strum. At 120 BPM try 1/16 for a 125 ms gap per note. Play a handful of keys with Chords off, or hold a single chord trigger. Hold Shift as you lift the keys to finish the sweep. For Arp, lifting the keys stops new attacks. Sustain keeps already sounding notes until you release Shift.
+5. Click Edit next to Arp or Strum. Select note positions in the order you want to hear them. Click a step to remove it. Clear order restores automatic direction. T1 through T16 can have independent orders. Arp offers Per run, Per press, or Timelines. Timelines cycle passes during a hold. A new press starts the next timeline at T1. The last timeline wraps to the first.
+6. In Advanced Chords, choose the performance style per assignment. The order editors control speed, swing and optional divisions. Arp also has octave range and gate. Strum has a focus note for an accent. Manually played chords are gathered over 20 ms when either pattern is enabled. With both off, individual notes play immediately.
+7. Save preset writes both to This project and Global. Presets > Search all presets searches the performance and pad presets, native sounds and included sound libraries. Selecting an instrument sound here adds a track. Clear resets the current pattern. The project browser retains its saved copies.
+8. Before recording, use Rec Q and the adjacent division to snap each performed pattern by its first note. With Rec Q off the played starts are preserved. Playback uses the printed MIDI and ignores further changes to live order presets.
+
+## Sampler Pad
+
+Add track > Sampler Pad starts blank. Double-click a square, drop an audio file onto it or drag a region from an audio lane while the pad editor is visible. Use the grid button to resize. Hidden slots fall silent and retain their edits. The keyboard rows match these layouts from top to bottom.
+
+- 4 x 4 uses 1234, QWER, ASDF, ZXCV.
+- 5 x 5 uses 12345, QWERT, ASDFG, ZXCVB, 67890.
+- 6 x 6 uses 123456, QWERTY, ASDFGH, ZXCVBN, 7890-=, UIOP[].
+
+Select a pad and drag the waveform handles to trim. One Shot finishes the range. Gate follows the key until the range ends. Loop repeats while held. Envelope replaces Attack and Release. Select Volume, Low-pass, High-pass or Pan to draw a curve inside the trimmed range. Pad Volume and Pan still apply. Edited files remain independent even with a shared source.
+
+Right-click a pad for clipboard actions. Drag a pad to an audio lane for a rendered pass at full velocity. Alt+drag uses the entire original file. Use the MIDI roll to sequence individual hits.
+
+## Groups, automation and navigation
+
+- To group tracks, drag their names onto the center of a group header, or open the group’s Instrument tab and drop into the large target. Use row edges for ordering. Numbers such as 3.1 and 3.2 follow the order. Drop outside the group at the level of a regular track to return to Master.
+- Click the automation picker under a track, search for Pan and choose the channel Pan. Search uses the exact parameter key. Click empty space to create a point. Drag a box on empty space to select. Drag a point to move the selection. Ctrl+C copies and Ctrl+V pastes at the playhead. Backspace removes selected points. Drag a segment up or down to bend it and double-click it to straighten. Pad envelopes use the same gestures in sample time.
+- Select a slot in Inserts. Ctrl+C and Ctrl+D ask whether to include automation each time. Ctrl+X keeps the source intact until Ctrl+V moves the insert and its automation together. Ctrl+Z restores the previous placement.
+- Drag across the main bar numbers with Cycle on to set a range. Click Cycle to disable it and again to reuse it. A click on either ruler moves the playhead. The horizontal scrollbar follows the latest region end.
+
+## Keyboard and anchor
 
 - Turn on Anchor beside Import. Click the ruler at the bar you want. Space starts there, the next press returns there, and another Space plays from the same spot. Right-click the ruler for Anchor here. Turn Anchor off to pause in place. Choosing an anchor outside Cycle switches Cycle off. Home or rewind returns the anchor to the beginning. Opening another song clears it.
-- In Instrument, press K for typing, hold A and move the dot. The dot selects the chord silently. A held key keeps common tones and changes the other notes as you move. Release the key to stop. To hear the exact chord steps, start in the left column with Inversions off.
+- In Instrument, hold A and move the dot. The dot selects the chord silently. A held key keeps common tones and changes the other notes as you move. Release the key to stop. To hear the exact chord steps, start in the left column with Inversions off.
 - Turn on Build above the pad. Going up from the bottom gives 1 3 5, then 1 3 5 1, then 1 3 5 7 1, then 1 3 5 7 1 9. The second 1 is an octave above the root. Higher rows keep adding tones within MIDI range. Turn Build off for independent chord shapes.
 - Press Ctrl+O to open an existing project. For a fresh extraction, choose Scan plug-ins > Import registrations from another Vortex build. Select the StudioData/Plug-ins folder beside your earlier personal preview. Only import a folder you trust. Installed modules are rescanned. You can also select individual VST3s.
 
@@ -15,8 +47,8 @@ Run Vortex.exe from the writable out/Vortex-0.3.3 folder. Keep the entire folder
 - In Piano roll choose Select (1) to move notes or draw a selection box. Choose Edit (2) to create notes, resize either end, or drag a note vertically to adjust its velocity. Right-click a note to delete it in either tool. Shift + right-click opens the note menu. The minus button zooms out to 16 times the Fit span.
 - In Instrument click the chord pad once. The pointer becomes the dot. Move freely, then click again to release. You can also drag and let go. With Inversions off, the played key stays at the bottom of the chord. Right-click the pad to return to single notes.
 - Vel off beside the pad toggles fixed velocity. Drag its slider and release to set a value, or click once to follow the pointer and again to keep it. Right-click the slider for a number. Played notes, chords, arpeggios and MIDI input use the fixed velocity when enabled.
-- Use Key shift on the tab bar to transpose live notes by up to six semitones in either direction. The shift applies after chord generation. The keyboard stays in place. Recording captures the shifted pitches. Existing notes stay unchanged. Out-of-range pitches are skipped.
-- Click a Vortex slider to move it without holding the button. Click again to set it or press Esc to cancel. Drag and release also works. Click a dB number to type a gain. New tracks and new masters start at 0 dB, three quarters of the way up. Existing mixes including Violet Hours retain their levels.
+- Key shift changes the project by up to six semitones in either direction. Play C with +4 and you hear E. C stays in the editor. Synths and pitched samples play and export shifted. Audio clips, kits and individual pads keep their sound. For a percussion VST3, choose Fixed pitch from the track menu. Transpose notes changes the written notes.
+- The chord dot and the Velocity, Arp and Strum bars follow a click. Click again to keep the setting, drag and release to set it directly, or press Esc to cancel. Ordinary sliders, pan and gain use a normal drag. Click a dB number to type a gain.
 
 ## Try low latency
 
@@ -51,12 +83,12 @@ Open a song and press B or click Library. Drag the left edge of the panel to res
 
 ## Find the new controls
 
-- Press A or click Automation beside Tracks. The colored button under each track opens its parameter list. Choose Volume, Pan, a synth control, a channel parameter or an insert. Use Find a parameter for a long list. Shift + right-click an automatable insert slider to jump to its lane.
+- Click Automation beside Tracks. The colored button under each track opens its parameter list. Choose Volume, Pan, a synth control, a channel parameter or an insert. Use Find a parameter for a long list. Shift + right-click an automatable insert slider to jump to its lane.
 - Click the lane to add a point. Drag to move it. Right-click a point to delete it. Read enables playback. Click the curve name to choose Linear, Step or Smooth, or to clear the current lane. All active curves play when hidden. Read automation controls the automated value during playback.
 - Master is the first row. Click FX for its inserts and Granite limiter. Master automation starts on Tempo. Changes apply at bar boundaries. Drag vertically to change a tempo or click the BPM value to type it. Choose Master volume, pan or an insert from the same picker.
 - Drag over the track numbers to select a range. Shift-click a header for a range or Ctrl-click to add or remove tracks. Drag the name of a selected track to reorder a group. Drag in empty arrangement space to select regions across tracks. Ctrl+D duplicates the selected regions. Delete removes the selected regions.
 - The arrangement and piano roll have independent magnets. A lit magnet snaps your next edit. Pick a resolution down to 1/128, including dotted and triplet choices. Existing notes and regions stay put until edited.
-- In the piano roll, wheel or pinch over the notes to zoom horizontally at the pointer. Shift-wheel pans. Scroll over the keys to move up and down. The Oct buttons position the view and change the playable keyboard. Use Transpose notes to shift an entire region or the selected notes by a signed number of semitones.
+- In the piano roll, scroll anywhere to move up and down in pitch. Pinch or Ctrl+wheel zooms horizontally at the pointer. Shift+wheel pans. The Oct buttons position the view and change the playable keyboard. Use Transpose notes to shift an entire region or the selected notes by a signed number of semitones.
 - Set quantization with the resolution beside Quantize. The percentage menu controls strength, swing, starts, ends and scope. Press Q to apply. This works with either magnet setting. Ctrl+Z reverses it.
 - In Instrument, move up the voicing pad from Triad to 1-3-5-1 (the root repeated one octave higher), Seventh, Ninth, Eleventh, Thirteenth and larger chords. The chord menu follows the same order. Move right to open the upper voices over a fixed bass, or switch on Inversions to rotate voices. Pick a grid up to 12 x 12 and drag the panel divider up for more room. Arp off opens the song-synced rate, gate, order, octave and swing options. Single note is the default when playing a keyboard.
 - Drag a track's sidebar level or its mixer fader. Hold Shift before dragging for 0.01 dB per pixel. Right-click to type a level and double-click for unity. The mixer width menu offers Slim, Narrow and Wide.
@@ -65,7 +97,7 @@ Open a song and press B or click Library. Drag the left edge of the panel to res
 
 Examples/Library.vtxsong plays the two SoundFonts, strings, brass and drums. Examples/Surge.vtxsong plays Surge XT through a compressor with a changing threshold. Each has a rendered WAV for comparison.
 
-Use Save As on older projects to keep a copy in their original format. Vortex 0.3 reads format 1 and saves format 2. The 0.2.1 version cannot open these new saves. Use 0.3.2 or newer for songs with new VST3 panel edits. Earlier versions ignore the new adjustment data.
+Use 0.3.3 for older projects. This preview writes and reads version 3 songs. Keep a new project’s Audio directory beside the song.
 
 ## Hear the demo
 
@@ -81,8 +113,8 @@ Examples contains a rendered stereo WAV, a Vortex song and a MIDI score. The bui
 Use the menu beside the Vortex icon to return to Projects. Try Keys & voice, Beat sketch or Blank session.
 
 - Select a pitched track, open Instrument and choose a sound. The preset menu includes 24 patches, a search and options to save and load your own .vtxsound files. Use the Shape menu for oscillator, filter and envelope pages.
-- Press K to play from the computer keyboard. Start with A W S E D F T G. Try a chord type or an arpeggio rate. Esc releases notes and exits typing mode. Shortcuts which double as notes are unavailable while typing.
-- In Beat sketch, select Drum kit and open Instrument. Click Kick, then steps 1, 5, 9 and 13. Click Snare and add 5 and 13. Shift-click an empty step to accent it. Right-click a pad to assign an audio sample. Edit the same notes in Piano roll.
+- Computer keyboard playing starts enabled. Start with A W S E D F T G. Try a chord type or an arpeggio rate. Esc releases notes and exits typing mode. Shortcuts which double as notes are unavailable while typing.
+- In Beat sketch, select Sampler Pad and open Instrument. Choose Presets > Original drum kit to edit the kit as audio. Double-click an empty instrument lane to create a MIDI region. The first four pad notes start at C2. Record the pads or use the piano roll.
 - Double-click an empty instrument lane to add a region. In Piano roll, choose Edit to draw or resize. Choose Select to move notes or select several. Shift + right-click a note to type its velocity.
 - Click the ruler to seek. Right-click it for tempo, meter or a one-bar cycle. Right-click the Cycle button to set a range in beats from zero. Ctrl+wheel zooms the arrangement. Shift+wheel scrolls across it.
 - Right-click a track for naming, color, grouping and volume automation. Right-click a clip to rename it, transpose MIDI or save to the library. B opens the library. Ctrl+I imports audio or MIDI.
@@ -111,7 +143,7 @@ Ctrl+S saves. Ctrl+Shift+S saves a new copy. Back up the whole project folder, i
 
 An unavailable plug-in opens a repair copy. Working channels remain playable. A missing instrument stays silent and a missing insert is skipped, so the mix can sound different. The original is protected. Choose Repair plug-ins in the project menu to see the track, the unavailable slot and its load error. Restore the file or rescan, then retry. Save the recovered mix under a new name after listening. Audio export waits for repair or an explicit bypass or removal. MIDI export is available.
 
-Songs saved by 0.3.3 remember each plug-in's name, maker, class and role. Vortex can reconnect a moved class if exactly one installed registration matches. For older songs, restore the same file at its registered location and rescan it. If a plug-in crashes on load, choose Open safe copy on the home screen or use Ctrl+Shift+O. This deliberately suspends all external instruments and inserts. Use Enable plug-ins after fixing the problem.
+Songs saved by 0.4.0 remember each plug-in's name, maker, class and role. Vortex can reconnect a moved class if exactly one installed registration matches. If a plug-in crashes on load, choose Open safe copy on the home screen or use Ctrl+Shift+O. This deliberately suspends all external instruments and inserts. Use Enable plug-ins after fixing the problem.
 
 If the app detects a changed WAV, restore the matching original recording from a backup. New saves store a SHA-256 checksum for each recording.
 
