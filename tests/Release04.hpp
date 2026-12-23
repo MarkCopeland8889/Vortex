@@ -130,6 +130,53 @@ inline int verify04(File dir){
    u.song.generator=gen;u.savePreset(2,"Arp timelines");auto global=u.presetRoot.getChildFile(u.song.saved.back()->uid+".vtxpreset");
    u.activate(set);u.recall(SessionIO::read(global));check(u.song.generator.lines==gen.lines&&u.song.generator.mode==2,"All timelines survive global preset recall");
   }
+#if JUCE_DEBUG
+  // Inspect the scheduler between audio calls. No extra checks on the real-time path.
+  {
+   auto fresh=[&]{s=Song{};s.bpm=120;s.limit=false;id=s.add(keys).id;};
+   auto releaseAll=[&]{u.releaseKeys();render(64);};
+   auto events=[&]{vector<Frame> t;for(auto& ev:e.take.events)if(ev.vel>0)t.push_back(ev.time);return t;};
+   for(int mode:{0,1}){
+    fresh();gen.voicing=3;gen.arp=16;gen.mode=mode;gen.lines={{{1},{2},{3},{4}}};
+    start();u.press(60);u.press(60);render(24500);
+    check(attacks()==(mode?Order{60,60,60,60,60}:Order{60,64,67,71,60}),mode?"Per press holds T1 and ignores repeat":"Per run makes five passes including wrap");
+    releaseAll();u.press(60);render(480);
+    check(attacks().back()==(mode?64:60),"Re-press starts with the intended Arp order");stop();
+   }
+   for(int delay:{240,720,1200}){
+    fresh();gen.strum=16;start();u.press(67);render(delay);
+    u.press(60);render(6800);auto times=events();
+    check(times.size()==2&&times[0]==976&&times[1]-times[0]==(delay<960?6000:delay)
+          &&attacks()==(delay<960?Order{60,67}:Order{67,60}),"20 ms manual grouping with "+String(delay/48)+" ms between keys");stop();
+   }
+   fresh();gen.voicing=3;gen.strum=16;gen.strokes={{3,1,2,4}};gen.strumSwing=.25f;gen.focus=1;
+   start();u.press(60);render(20000);auto times=events();
+   check(attacks()==Order{67,60,64,71}&&times[1]-times[0]==7500&&times[2]-times[1]==4500&&times[3]-times[2]==7500
+      &&e.take.events[1].vel>e.take.events[0].vel,"Custom Strum order, swing and focus by chord position");stop();
+   start();u.press(60);render(500);u.release(60);render(20000);
+   check(attacks()==Order{67}&&e.take.events.size()==2,"Lifting without sustain cancels unsounded notes");stop();
+   start();u.press(60);render(500);e.send({Action::pedal,0,0,1.f});u.release(60);render(20000);
+   check(attacks()==Order{67,60,64,71}&&e.lit[71],"CC64 completes the pending strum");
+   e.send({Action::pedal});render(16);check(!e.lit[71]&&e.take.events.size()==8,"CC64 up releases the four owners");stop();
+   fresh();gen.advanced=true;gen.keys[60]={{1},{1,0,0,true,{61,65}}};
+   start();u.press(60);render(40);releaseAll();u.song.generator.advanced=false;u.syncPlay();u.press(60);render(40);releaseAll();
+   u.song.generator.advanced=true;u.syncPlay();u.press(60);render(40);
+   check(attacks()==Order{60,64,67,60,61,65},"Turning off Chords pauses the assigned key then resumes at T2");stop();
+   fresh();start();
+   for(int mask:{1,2,4,7}){
+    for(auto& p:e.progress){p.chord=1;p.arp=2;p.stroke=3;p.line=4;}
+    e.send({Action::resetTimes,0,mask});render(10);
+    check(std::all_of(e.progress.begin(),e.progress.end(),[&](auto& p){
+     return p.chord==(mask&1?0:1)&&p.arp==(mask&2?0:2)&&p.stroke==(mask&4?0:3)&&p.line==(mask&2?0:4);
+    }),"Reset mask "+String(mask)+" changes all and only selected positions");
+   }
+   stop();
+   fresh();s.pitchShift=6;start();u.press(121);u.press(122);render(128);
+   check(e.lit[127]&&attacks()==Order{121},"Top MIDI pitch does not wrap out-of-range attacks");
+   u.setTranspose(-6);u.release(121);u.release(122);render(128);
+   check(!e.lit[127]&&e.take.events.size()==2&&e.take.events[1].key==121,"Mid-note transpose releases the original sounding pitch");stop();
+  }
+#endif
   log.appendText(String(checks)+" passed\n");return 0;
  }catch(const std::exception& ex){log.appendText("FAIL "+String(ex.what())+"\n");return 1;}
 }
