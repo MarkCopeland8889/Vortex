@@ -49,12 +49,18 @@ inline void Studio::drawRoll(Graphics& g,Box b){
  button(g,{282,top,94,25},"Quantize Q",[this]{quantize();},true,violet,"Apply quantization");
  button(g,{380,top,80,25},gridName(quantGrid)+"  "+String::charToString(0x25be),[this]{chooseGrid(quantGrid);},false,violet,"Quantize resolution");
  button(g,{464,top,80,25},number(quantStrength*100,0)+"%   ...",[this]{quantOptions();},false,violet,"Strength, swing, starts, ends and scope");
- button(g,{557,top,108,25},"Transpose notes",[this]{
+ if(edgeX>=825)button(g,{557,top,108,25},"Transpose notes",[this]{
   int i=notes.empty()?0:menu({"Entire region","Selected notes"});if(i<0)return;
   auto value=input("Transpose by semitones","0");if(value.isNotEmpty())transpose(value.getIntValue(),i==0);
  });
- if(edgeX<825){b.removeFromTop(32);top+=32;}
- {
+ if(edgeX<825){top=b.getY()+4;}
+ if(edgeX<825){
+  button(g,{557,top,108,25},"Notes / zoom",[this]{
+   int n=menu({"Transpose notes","Zoom in","Zoom out","Fit"});
+   if(!n){auto v=input("Transpose by semitones","0");if(v.isNotEmpty())transpose(v.getIntValue(),notes.empty());}
+   if(n==1||n==2)zoomRoll((edgeX+74)/2,n==1?1.5:.67);if(n==3)fitRoll();
+  });
+ }else{
   button(g,{edgeX-148,top,29,25},"-",[this]{zoomRoll((edgeX+74)/2,.67);},false,violet,"Zoom out piano roll");
   auto [left,right]=c.noteExtent();bool tails=left<0||right>c.len+1.e-8;
   button(g,{edgeX-115,top,69,25},"Fit",[this]{fitRoll();},tails,mint,"Fit every note, including muted parts past the clip edges");
@@ -306,7 +312,7 @@ inline void Studio::drawSynth(Graphics& g,Box b){
  if(!tr()||!tr()->midi()){center(g,b,"Select an instrument, or choose Add track",16,quiet);return;}
  if(tr()->sound==kit){drawPads(g,b);return;}
  auto& t=*tr();auto color=RGB(palette[t.colour]);int y=b.getY()+11;
- int w=std::min(205,(edgeX-64)/5);int kh=std::clamp(b.getHeight()/3,50,100);int ky=b.getBottom()-kh-10;
+ int w=std::min(205,(edgeX-64)/5);int kh=std::clamp(b.getHeight()-221,48,100);int ky=b.getBottom()-kh-10;
  button(g,{17,y,w,29},t.sound==external?pluginName(t.instrument):t.patchName.isEmpty()?sounds[t.sound]:t.patchName,[this]{chooseSound();},true,color);
  int hx=28+w;
  button(g,{hx,y,98,29},typing?"Typing on":"Typing off",[this]{releaseKeys();typing=!typing;},typing,mint);
@@ -363,9 +369,9 @@ inline void Studio::drawSynth(Graphics& g,Box b){
  for(int k=2;k<=3;++k){
   int x=edgeX-417+(k-2)*63;
   auto rate=k==2?arp:song.generator.strum;
-  button(g,{x,y,58,23},presetType(k),[this,k]{toggleGenerator(k);},rate>0,k==2?mint:violet);
+  button(g,{x,y,58,23},rate?"1/"+String(rate):presetType(k),[this,k]{toggleGenerator(k);},rate>0,k==2?mint:violet);
   int h=ky-y-57;if(h>=18)speedBar(g,{x,y+26,58,h},k,true);
-  button(g,{x,ky-28,58,22},"Edit",[this,k]{popGenerator(k);},false,violet,presetType(k)+" Order");
+  button(g,{x,ky-28,58,22},presetType(k)+" >",[this,k]{popGenerator(k);},false,violet,presetType(k)+" Order");
  }
  drawPerformance(g,edgeX-219,y,ky);
  int base=(octave+1)*12;int whites=std::min(35,(128-base)/12*7+5);

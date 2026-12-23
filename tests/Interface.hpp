@@ -179,6 +179,35 @@ inline int verifyInterface(File dir){
   mouse(noteX(1.6),noteY,roundToInt(-1.5*(ui.edgeX-74)/4));pump();
   check(ui.region()->notes[0].at==-.5&&ui.region()->notes[1].at==-.375&&ui.region()->len==4,"Selection can cross the left edge, keeping internal offsets");
   ui.fitRoll();redraw();check(ui.rollLeft==-.5&&over(noteX(-.25),noteY)==MouseCursor::DraggingHandCursor,"Left overhang stays accessible");
+  Song main;main.bpm=120;
+  main.add(keys);main.add(keys);int folder=main.add(group).id;
+  int voice=main.add(keys).id,answer=main.add(keys).id;
+  main.note(main.region(*main.track(voice),6,16,"Phrase"),60,3,1);
+  ui.setSize(1450,960);ui.bottom=340;ui.activate(main);ui.engine.loop=true;redraw();pump();
+  mouse(91,ui.rowTop(3)+12,0,ui.rowTop(2)-ui.rowTop(3)+12);pump();
+  check(ui.song.track(voice)->parent==folder&&ui.trackNumber(voice)=="3.1","Dropping on the center of a folder changes routing and number");
+  ui.select(folder);ui.dock=Studio::instrument;redraw();
+  int rowY=ui.rowTop(ui.song.index(answer))+15;
+  mouse(88,rowY,520,ui.rowsBottom+155-rowY);pump();
+  check(ui.song.track(answer)->parent==folder&&ui.trackNumber(answer)=="3.2","Drop on a group's Instrument view keeps the intended folder");
+  ui.select(voice,ui.song.track(voice)->clips[0].id);ui.dock=Studio::piano;
+  ui.rollLeft=3;ui.rollZoom=2;ui.layoutSnap=true;ui.grid=.25;redraw();
+  mouse(74+(ui.edgeX-74)/2,ui.rowsBottom+110);pump();
+  check(std::abs(ui.engine.beat-13)<.01,"Piano ruler includes clip offset and horizontal zoom");
+  mouse(ui.beatX(24),112,ui.beatX(8)-ui.beatX(24),0);pump();
+  check(ui.song.loopA==8&&ui.song.loopB==24&&ui.song.fixedCycle,"Right-to-left drag chooses Cycle bounds");
+  mouse(ui.split+168,28);mouse(ui.split+168,28);
+  check(ui.engine.loop&&ui.song.loopA==8&&ui.song.loopB==24,"Cycle toggle preserves the selected bars");
+  ui.automation=true;ui.scrollY=0;ui.bottom=270;redraw();int firstId=ui.song.tracks[0].id;
+  ui.targetKeys[firstId]="pan";
+  auto laneY=ui.rowTop(0)+ui.trackH;mouse(ui.beatX(2),laneY+12);mouse(ui.beatX(6),laneY+52);pump();
+  mouse(ui.beatX(4),laneY+32,0,-17);pump();
+  auto getPan=[&]()->Envelope*{return ui.song.track(firstId)->lanes.find("pan");};
+  check(getPan()&&getPan()->points.size()==2&&getPan()->points[0].bend!=0,"Dragging a specific segment bends its interpolation");
+  mouse(ui.beatX(1),laneY+5,ui.beatX(7)-ui.beatX(1),55);
+  check(ui.pickedPoints.size()==2,"Marquee selects both automation points");
+  key('C',true);key(KeyPress::backspaceKey);check(getPan()->points.empty(),"Backspace routes to the automation selection");
+  key('V',true);pump();check(getPan()->points.size()==2&&getPan()->points[0].bend!=0,"Paste restores the selected curve");
   log.appendText(String(total)+" interface checks passed\n");return 0;
  }catch(const std::exception& e){log.appendText("FAIL "+String(e.what())+"\n");return 1;}
 }

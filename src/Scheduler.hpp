@@ -80,7 +80,10 @@ void makeOrder(Run& r){
  int length=r.count*(arp?(r.legacy?octaves.load():g.range):1);
  r.orderCount=r.index=0;
  auto append=[&](int n){if(n>=0&&n<length&&r.orderCount<96&&r.notes[n%r.count]+n/r.count*12<=127)r.sequence[r.orderCount++]=n;};
- if(!o.empty())for(int x:o)append(x-1);
+ if(!o.empty()){
+  for(int x:o)append(x-1);
+  if(!arp)for(int i=0;i<length;++i)if(std::find(o.begin(),o.end(),i+1)==o.end())append(i);
+ }
  if(!r.orderCount){
   for(int i=0;i<length;++i)append(dir==1?length-1-i:i);
   if(dir==2)for(int i=length-2;i>0;--i)append(i);
@@ -97,7 +100,7 @@ void startRun(Run& r){
  if(r.mode==1){
   if(g.mode==2){r.line=counter.line%int(g.lines.size());counter.line=(r.line+1)%int(g.lines.size());}
   if(g.mode==1){r.pass=counter.arp%int(g.lines[0].size());counter.arp=(r.pass+1)%int(g.lines[0].size());}
-  if(moving&&!lead){
+  if(moving&&!lead&&r.legacy){
    double unit=4./std::max(1,r.legacy?division.load():(rateA.load()?rateA.load():8));
    auto& s=live->song;double beatNow=s.beatAt(now,live->rate);
    auto first=std::ceil(beatNow/unit-1.e-8)*unit;
@@ -142,25 +145,39 @@ void handleKey(Action a){
  auto& cfg=options();auto& choices=playMaps[playReading].shapes[key];
  bool assigned=!raw&&!legacy&&track->t.pitched()&&!choices.empty();
  auto& count=progress[key].chord;int tab=assigned?count%int(choices.size()):0;
- if(revoice)tab=0;
+ if(revoice)tab=assigned?lastChord[key].load()%int(choices.size()):0;
  else if(assigned){count=(tab+1)%int(choices.size());lastChord[key]=tab;}
  if(!raw)lastInput=key;
  if(track->t.sound==kit)lastPad=key-36;
  auto* chord=assigned?&choices[tab]:nullptr;
  int style=chord?chord->style:0;
- int mode=legacy?1:raw||track->t.sound==kit||style==3?0:style?style:rateA.load()?1:rateS.load()?2:0;
+ int mode=legacy?1:raw||!track->t.pitched()||style==3?0:style?style:rateA.load()?1:rateS.load()?2:0;
  bool manual=!assigned&&mode!=0;
  if(manual&&!revoice)for(auto& r:runs)
-  if(r.dest==dest&&r.starting&&r.manual&&r.source/128==src/128&&r.mode==mode&&r.count<16&&r.down){
+  if(r.dest==dest&&r.starting&&r.manual&&r.source/128==src/128&&r.mode==mode&&r.count<16&&r.down&&r.due>=playClock){
    int i=r.count++;while(i>0&&r.notes[i-1]>key){r.notes[i]=r.notes[i-1];r.levels[i]=r.levels[i-1];--i;}
    r.notes[i]=key;r.pressed[r.count-1]=true;r.levels[i]=velocity(a.vel);return;
   }
- for(auto& r:runs)if(r.dest&&r.source==src&&!r.manual)retire(r);
+ for(auto& r:runs)if(r.dest&&r.source==src&&!r.manual){
+  if(revoice&&r.down&&r.mode==0&&!mode&&r.dest==dest&&(!chord||chord->count)){
+   // Keep common tones ringing when the voicing pad changes cells.
+   int count=chord?chord->count:1;std::array<ActiveTone,16> keep{};
+   for(int i=0;i<count;++i){
+    int pitch=chord?chord->notes[i]:key;
+    for(auto& t:r.tones)if(t.id&&t.key==pitch){keep[i]=t;t={};break;}
+   }
+   for(int i=0;i<r.count;++i)silence(r,i);
+   r.tones=keep;r.count=count;
+   for(int i=0;i<count;++i){r.notes[i]=chord?chord->notes[i]:key;if(!keep[i].id)attack(r,i,r.notes[i],velocity(a.vel));}
+   return;
+  }
+  retire(r);
+ }
  if(chord&&!chord->count)return;
  for(auto& r:runs)if(!r.dest){
   r=Run{};r.dest=dest;r.source=src;r.mode=mode;r.slot=key;r.tab=tab;r.manual=manual;r.legacy=legacy;
   if(++nextGroup>=1000000000)nextGroup=1;
-  r.group=nextGroup;r.due=playClock+(manual&&!legacy&&mode==2?std::llround(live->rate*.020):0);
+  r.group=nextGroup;r.due=playClock+(manual&&!legacy?std::llround(live->rate*.020):0);
   r.count=assigned?chord->count:1;
   if(assigned)r.notes=chord->notes;else r.notes[0]=key;
   r.pressed.fill(true);r.levels.fill(velocity(a.vel));
@@ -185,7 +202,7 @@ int processRuns(int n){
    int which=r.sequence[r.index++],i=which%r.count,slot=arp?0:i;
    int denom=arp?(r.legacy?division.load():rateA.load()):rateS.load();
    double sw=arp?(r.legacy?swing.load():g.swing):g.strumSwing;
-   double gap=4./(denom>0?denom:arp?8:32)*(1.+((r.step++%2)?-sw:sw));
+   double gap=4./(denom>0?denom:arp?g.arpSpeed:g.strumSpeed)*(1.+((r.step++%2)?-sw:sw));
    double beatNow=s.beatAt(now,live->rate);
    double dur=moving?double(s.frame(beatNow+gap,live->rate)-now):live->rate*60./s.atFrame(now,live->rate).tempo*gap;
    dur=std::max(1.,dur);

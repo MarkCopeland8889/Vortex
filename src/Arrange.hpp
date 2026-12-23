@@ -14,8 +14,8 @@ inline void Studio::tool(Graphics& g,Box b,Icon which,String tip,Fn fn,bool acti
 inline void Studio::slider(Graphics& g,Box b,String name,float v,float lo,float hi,String unit,std::function<void(float)> set,RGB tint,String automationKey,std::function<void(float)> preview){
  if(sliderBox==b)v=sliderPreview;
  int w=b.getWidth();float percent=(v-lo)/(hi-lo);
- label(g,b.withHeight(19).withTrimmedRight(52),name,13,quiet,true);
- label(g,b.withHeight(19).withTrimmedLeft(w-64),number(v,std::abs(hi-lo)<=10?2:1)+unit,13,white,false,Justification::centredRight,true);
+ if(w<102)label(g,b.withHeight(19),name,11.5f,quiet,true);else label(g,b.withHeight(19).withTrimmedRight(52),name,13,quiet,true);
+ if(w>=102)label(g,b.withHeight(19).withTrimmedLeft(w-64),number(v,std::abs(hi-lo)<=10?2:1)+unit,13,white,false,Justification::centredRight,true);
  auto railRect=b.withY(b.getBottom()-9).withHeight(4);
  box(g,railRect,edge,2);box(g,railRect.withWidth(roundToInt(w*percent)),tint,2);
  dot(g,b.getX()+roundToInt(w*percent),railRect.getCentreY(),4,white);
@@ -120,7 +120,7 @@ inline void Studio::header(Graphics& g){
  tool(g,{x+151,13,34,34},loopIcon,"Cycle   /   Drag the main ruler to set range",[this]{
   if(right){
    auto a=input("Cycle start in beats from zero",number(song.loopA,2));if(a.isEmpty())return;
-   auto b=input("Cycle end in beats from zero",number(song.loopB,2));if(b.isNotEmpty())edit("Cycle range",[&](Song& s){s.loopA=a.getDoubleValue();s.loopB=b.getDoubleValue();});
+   auto b=input("Cycle end in beats from zero",number(song.loopB,2));if(b.isNotEmpty())edit("Cycle range",[&](Song& s){s.fixedCycle=true;s.loopA=a.getDoubleValue();s.loopB=b.getDoubleValue();});
   }else engine.loop=!engine.loop;
  },engine.loop,engine.loop?violet:quiet);
  tool(g,{x+188,13,34,34},clickIcon,"Metronome",[this]{engine.click=!engine.click;},engine.click,engine.click?mint:quiet);
@@ -197,7 +197,7 @@ inline void Studio::arrangement(Graphics& g){
    if(command<0)return;
    if(command==4){if(!recordRequest){setAnchor(snap(beat));seek(anchor);}return;}
    if(command==5){setAnchor(anchor>=0?-1:engine.beat.load());return;}
-   if(command==3){edit("One bar cycle",[&](Song& s){s.loopA=barStart;s.loopB=barStart+current.bar();});engine.loop=true;return;}
+   if(command==3){edit("One bar cycle",[&](Song& s){s.fixedCycle=true;s.loopA=barStart;s.loopB=barStart+current.bar();});engine.loop=true;return;}
    current.measure=measure;
    if(command==0){auto v=input("Tempo from bar "+String(measure+1),number(current.tempo,2));if(v.isEmpty())return;current.tempo=v.getDoubleValue();}
    if(command==1){StringArray meters{"3/4","4/4","5/4","6/8","7/8","9/8","12/8"};int k=menu(meters);if(k<0)return;current.num=meters[k].getIntValue();current.den=meters[k].fromFirstOccurrenceOf("/",false,false).getIntValue();}
@@ -209,7 +209,7 @@ inline void Studio::arrangement(Graphics& g){
    cycleFinish=snap(xBeat(std::clamp(mouse.x,split,edgeX)));
    if(!end)return;
    if(!moved||std::abs(cycleFinish-cycleStart)<.0625){seek(cycleStart);return;}
-   edit("Set cycle range",[&](Song& s){s.loopA=std::min(cycleStart,cycleFinish);s.loopB=std::max(cycleStart,cycleFinish);});
+   edit("Set cycle range",[&](Song& s){s.fixedCycle=true;s.loopA=std::min(cycleStart,cycleFinish);s.loopB=std::max(cycleStart,cycleFinish);});
    engine.loop=true;checkAnchorCycle();
   };
  });

@@ -212,7 +212,7 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
  bool home=true,automation=false,showFiles=false,armed=false,recordRequest=false,masterSelected=false;
  bool noteFocus=false;
  Dock dock=piano;
- int split=255,bottom=292,trackH=58,scrollY=0,mixX=0,keyTop=74,scrollFX=0;
+ int split=255,bottom=400,trackH=58,scrollY=0,mixX=0,keyTop=74,scrollFX=0;
  std::map<int,int> heights;
  double zoom=1,leftBeat=0,grid=.25;
  int rowsBottom=0,width=0,height=0,edgeX=0;double px=0;
@@ -283,7 +283,7 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
   if(recordRequest&&selected!=id)return;
   trackSelection={id};anchorTrack=id;
   bool changing=clip!=focused||id!=selected;if(changing){rollZoom=1;rollLeft=0;}
-  if(id!=selected){releaseKeys();fxIndex=0;armed=false;tap=0;}
+  if(id!=selected){forgetCurve();releaseKeys();fxIndex=0;armed=false;tap=0;}
   selected=id;engine.selected=id;masterSelected=false;focused=clip;
   if(engine.monitor.load()&&(!tr()||tr()->sound==group)&&!recordRequest)setMonitor(0);notes.clear();noteFocus=false;
   if(!plus)regions.clear();if(clip){if(plus&&regions.count(clip))regions.erase(clip);else regions.insert(clip);}
@@ -534,7 +534,7 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
     if(asSample){auto& t=s.add(sampler,name);t.sample=audio;id=t.id;return;}
     auto& t=tr()&&tr()->sound==wave?*s.track(selected):s.add(wave,name);
     auto& c=s.region(t,at,s.audioBeats(at,audio->seconds()),name);c.audio=audio;clip=c.id;id=t.id;
-    s.loopB=std::max(s.loopB,std::ceil(c.end()/s.bar())*s.bar());
+    s.extendCycle(std::ceil(c.end()/s.bar())*s.bar());
    });
   }
   select(id,clip);if(asSample)dock=instrument;ensureTrack();home=false;

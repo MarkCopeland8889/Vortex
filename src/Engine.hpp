@@ -193,7 +193,26 @@ struct Strip {
  std::array<Timeline,3> timelines;
  std::atomic<int> middle{1};
  int writing=2,reading=0;
- std::array<Event,128> sounding{};
+ // Score ownership is separate from incoming notes. Track overlapping score
+ // attacks by identity so editing or seeking cannot consume a live release.
+ std::array<Event,512> sounding{};
+ void scoreNote(Event e,int at){
+  auto* owner=&sounding[e.key];
+  if(e.vel>0){
+   if(owner->vel){
+    if(owner->uid==e.uid)return;
+    auto it=std::find_if(sounding.begin()+128,sounding.end(),[&](auto& v){return !v.vel||v.uid==e.uid;});
+    if(it==sounding.end()||it->vel)return;owner=&*it;
+   }
+   *owner=e;midiAttack(e.key,e.vel,at);
+  }else{
+   if(owner->uid!=e.uid){
+    auto it=std::find_if(sounding.begin()+128,sounding.end(),[&](auto& v){return v.vel&&v.uid==e.uid;});
+    if(it==sounding.end())return;owner=&*it;
+   }
+   *owner={};midiAttack(e.key,0,at);
+  }
+ }
  std::array<int,128> voicesByKey{};
  void midiAttack(int pitch,float vel,int at){
   auto& count=voicesByKey[pitch];
@@ -266,15 +285,17 @@ struct Strip {
   for(auto& positions:index.byKey){
    if(positions.empty())continue;
    auto next=std::lower_bound(positions.begin(),positions.end(),start,[&](int i,Frame frame){return events[i].time<frame;});
-   if(next==positions.begin()||(next!=positions.end()&&events[*next].time==start))continue;
-   const auto& ev=events[*(next-1)];
-   if(ev.until<=start)continue;
-   if(instrument){
-    if(sounding[ev.key].vel>0||midi.getNumEvents()>=1500)continue;
-    midiAttack(ev.key,ev.vel,0);sounding[ev.key]=ev;
-   }else{
-    auto matches=[&](auto& v){return v.alive&&!v.releaseStep&&v.uid==ev.uid&&v.key==ev.key;};
-    if(!std::any_of(synth.voices.begin(),synth.voices.end(),matches))synth.event(t,ev,rate);
+   // Reconstruct up to the last 32 overlaps on each key. No history scan
+   // on the audio callback. Exact-boundary starts are handled by source().
+   for(int i=0;i<32&&next!=positions.begin();++i){
+    const auto& ev=events[*--next];if(ev.until<=start)continue;
+    if(instrument){
+     if(midi.getNumEvents()>=1500)break;
+     if(std::none_of(sounding.begin(),sounding.end(),[&](auto& v){return v.vel&&v.uid==ev.uid;}))scoreNote(ev,0);
+    }else{
+     auto matches=[&](auto& v){return v.alive&&!v.releaseStep&&v.uid==ev.uid&&v.key==ev.key;};
+     if(!std::any_of(synth.voices.begin(),synth.voices.end(),matches))synth.event(t,ev,rate);
+    }
    }
   }
  }
@@ -282,7 +303,7 @@ struct Strip {
   bus.clear();int offset=0;
   if(middle.load()&4){
    reading=middle.exchange(reading)&3;
-   releaseMoved(playingEvents(),start,rate);
+   releaseMoved(playingEvents(),start,rate);needChase=true;
   }
   if((t.sound==external||t.sound==bankSound)&&!instrument){midi.clear();before.run(bus,n);return;}
   if(running){
@@ -305,8 +326,7 @@ struct Strip {
     int k=(int)(it->time-start);
     if(instrument){
      if(midi.getNumEvents()<1500){
-      midiAttack(it->key,it->vel,k);
-      sounding[it->key]=*it;
+      scoreNote(*it,k);
      }
     }
     else {if(k>offset)synth.render(t,bus,rate,offset,k);offset=k;synth.event(t,*it,rate);}
@@ -421,6 +441,7 @@ struct Renderer {
    if(last.t.sound!=strip->t.sound||strip->instrument||last.t.sample.get()!=strip->t.sample.get())continue;
    int index=0;
    for(auto& voice:last.synth.voices)if(voice.alive){
+    if(voice.drum>=0&&(!strip->t.padActive(voice.drum)||last.t.pads[voice.drum]!=strip->t.pads[voice.drum]))continue;
     bool keep=voice.uid<0||voice.releaseStep>0||voice.kind>=kick&&voice.kind<=hats;
     if(!keep){
      auto it=std::lower_bound(strip->events.begin(),strip->events.end(),voice.offset,[](auto& e,Frame f){return e.time<f;});

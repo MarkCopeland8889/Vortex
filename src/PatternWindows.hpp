@@ -92,7 +92,7 @@ inline void Studio::drawGenerator(Graphics& g,Box b,int k){
      bind(key,noteName(n),[=,this]{
       if(lower){
        if(editKey!=n){editKey=n;passView[1]=0;}
-       if(!this->right){if(!song.generator.advanced){editVariation();syncPlay(true);}press(n);drag=[this,n](int,int,bool end){if(end)release(n);};}
+       if(!this->right){if(!song.generator.advanced||!song.generator.keys.contains(n)){editVariation();syncPlay(true);}press(n);drag=[this,n](int,int,bool end){if(end)release(n);};}
        return;
       }
       auto& x=editVariation();x.custom=true;x.notes=pitches;

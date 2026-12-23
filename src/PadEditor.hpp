@@ -51,7 +51,7 @@ inline void Studio::placePad(int id,int slot,int dest,double at,bool original){
  auto& t=*song.track(id);auto asset=original?t.pads[slot]:renderSlot(t,slot);
  require(bool(asset),"Load audio first");auto name=t.padNames[slot];
  timingEdit("Pad to audio track",[&](Song& s){
-  auto& c=s.region(*s.track(dest),at,s.audioBeats(at,asset->seconds()),name.isEmpty()?"Sample":name);c.audio=asset;s.loopB=std::max(s.loopB,c.end());
+  auto& c=s.region(*s.track(dest),at,s.audioBeats(at,asset->seconds()),name.isEmpty()?"Sample":name);c.audio=asset;s.extendCycle(c.end());
  },{dest});
 }
 inline void Studio::padCommand(int op){
@@ -129,7 +129,7 @@ inline void Studio::drawPads(Graphics& g,Box b){
   if(p.envelope&&rx-lx>2)curveField(g,{lx,top+7,rx-lx,waveArea.getHeight()-14},mint,{id,slot,padChannel,{},names[padChannel]},p.curves[padChannel],.5f,0.,double(rx-lx));
   for(bool left:{true,false}){
    int x=left?lx:rx;rule(g,x-1,top,2,waveArea.getHeight(),white);box(g,{x-5,top,11,10},white,2);
-   bind({x-5,top,11,waveArea.getHeight()},left?"Trim sample start":"Trim sample end",[this,p,left,w,x0,update]{
+   bind({x-5,top,11,p.envelope?12:waveArea.getHeight()},left?"Trim sample start":"Trim sample end",[this,p,left,w,x0,update]{
     drag=[=,this](int,int,bool done){
      auto next=p;double value=double(mouse.x-x0)/w;
      if(left)next.lo=std::clamp(value,0.,std::max(0.,next.hi-.00001));else next.hi=std::clamp(value,std::min(1.,next.lo+.00001),1.);

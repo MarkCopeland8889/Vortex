@@ -59,6 +59,77 @@ inline int verify04(File dir){
   for(int i=0;i<3;++i){take.events.push_back({864+1200*i,60+i,.6f,i+1,0,1});take.events.push_back({1344+1200*i,60+i,0,i+1,0,1});}
   take.put(s);auto& points=s.tracks.front().clips.back().notes;
   check(points.size()==3&&std::abs(points[0].at)<1e-8&&std::abs(points[1].at-.05)<1e-8&&std::abs(points[2].at-.1)<1e-8&&std::abs(points[2].len-.02)<1e-8,"Record quantize shifts 18/43/68 ms to 0/25/50 ms");
+  {
+   Song set;set.pitchShift=4;set.bpm=120;set.limit=false;
+   auto audio=make_shared<Audio>();audio->b.setSize(2,48000);
+   for(int i=0;i<48000;++i)for(int ch=0;ch<2;++ch)audio->b.setSample(ch,i,.12f+.05f*std::sin(float(i)*.1f));
+   audio->index();
+   auto& kitTrack=set.add(kit);int kid=kitTrack.id;kitTrack.factory=false;kitTrack.padSide=6;
+   auto& clip=set.region(kitTrack,0,4,"Pad notes");
+   for(int i=0;i<36;++i){kitTrack.pads[i]=audio;kitTrack.padNames[i]="Tone";set.note(clip,36+i,i*.1,.1);}
+   int aid=set.add(wave).id;auto& key=set.add(sampler);key.sample=audio;key.root=60;
+   int keyId=key.id;set.note(set.region(key,0,4,"Pitched"),60,0,1);
+   int folder=set.add(group).id;
+   u.activate(set);u.dock=Studio::instrument;render(1);
+   for(int n:{6,4,5,6}){
+    u.changeGrid(n);render(100);auto& ev=e.live->strip(kid)->events;
+    check(ev.size()==size_t(n*n*2)&&ev.front().key==36&&e.live->strip(keyId)->events.front().key==64,"Grid "+String(n)+"x"+String(n)+" hides inactive MIDI slots and excludes pad transpose");
+    auto map=padKeys(n);std::set<int> keys;
+    for(int i=0;i<map.length();++i)keys.insert(u.inputKey(map[i]));
+    check(keys.size()==n*n&&*keys.begin()==36&&*keys.rbegin()==35+n*n,"Every visible shortcut selects exactly one pad");
+   }
+   for(int mode:{0,1,2}){
+    auto t=*u.tr();t.padState[0].mode=mode;Voice v;v.start(t,{0,36,1.f,1},48000);
+    int frames=0;while(v.alive&&frames<125000){
+     if(frames==(mode==1?120000:12000))v.off(0,48000);
+     if(!v.alive)break;
+     float l=0,r=0;v.renderPad(t,48000,l,r);require(l>0&&l==r,"Stereo pad signal lost");++frames;
+    }
+    check(frames==(mode==0?48000:mode==1?120000:12000),"Pad mode "+String(mode)+" stops at frame "+String(frames));
+   }
+   PadSettings p;p.lo=.25;p.hi=.75;p.pitch=12;p.reverse=true;p.envelope=true;p.volume=-6;p.pan=-.2f;
+   p.curves[0].points={{0,.1f,.6f},{.55,.8f,-.6f},{1,.3f}};p.curves[1].points={{0,.5f},{1,1}};
+   p.curves[2].points={{0,.1f},{1,.2f}};p.curves[3].points={{0,0},{1,1}};
+   u.assignPad(kid,0,{audio,"Trimmed",p});u.padCommand(2);u.padIndex=1;u.padCommand(5);
+   u.padCommand(1);check(!u.tr()->pads[1]&&u.tr()->pads[0]==audio,"Per-pad cut retains shared source");u.undo(false);
+   u.placePad(kid,0,aid,0,false);u.placePad(kid,0,aid,1,true);
+   auto& regions=u.song.track(aid)->clips;
+   check(regions[0].audio->b.getNumSamples()==12000&&regions[1].audio==audio&&regions[0].audio->b.getMagnitude(0,12000)>.001f,"Edited pad drag bakes one sweep and Alt keeps full original");
+   auto sound=regions[0].audio;
+   Voice v;v.start(*u.tr(),{0,36,1,1},48000);bool identical=true;
+   for(int i=0;i<12000;++i){float l=0,r=0;v.renderPad(*u.tr(),48000,l,r);identical&=l==sound->b.getSample(0,i)&&r==sound->b.getSample(1,i);}
+   check(identical,"Rendered stereo matches the live voice sample for sample");
+   u.presetRoot=dir.getChildFile("Presets");u.savePreset(4,"Pitched pad");
+   auto pFile=u.presetRoot.getChildFile(u.song.saved[0]->uid+".vtxpreset");
+   auto f=dir.getChildFile("PadKit.vtxsong");SessionIO::write(f,u.song);auto re=SessionIO::read(f);
+   check(re.saved.size()==1&&re.saved[0]->tracks[0].padState[0].curves[0].points[0].bend==.6f,"Project preset and per-segment shape survived reload");
+   u.activate(set);u.recall(SessionIO::read(pFile));check(u.song.saved.empty()&&u.tr()->padState[0].reverse,"Second song recalls global pad without importing project list");
+   u.edit("Group",[&](Song& song){Studio::regroup(song,{kid,aid},folder,0);});render(32);
+   check(u.trackNumber(kid)=="2.1"&&u.trackNumber(aid)=="2.2","Drop and decimal sibling order");
+   u.edit("Reorder",[&](Song& song){Studio::regroup(song,{aid},folder,0);});render(32);
+   check(u.trackNumber(aid)=="2.1"&&u.trackNumber(kid)=="2.2","Reorder within group");u.undo(false);render(32);
+   check(u.trackNumber(kid)=="2.1","Restore group order on undo");
+   u.select(keyId);u.dock=Studio::effects;
+   u.edit("Automate effect",[&](Song& s){
+    auto& t=*s.track(keyId);int effect=s.next++;
+    t.inserts.push_back({"PurestGain","",false,effect});
+    auto& lane=t.lanes.get("fx."+String(effect)+".0","Gain");lane.enabled=false;lane.points={{0,.2f,.85f},{4,.8f}};
+    t.lanes.get("pan","Pan").points={{0,0},{4,1}};
+   });
+   u.insertAction(2,2);u.insertAction(2,0);u.insertAction(5);
+   auto& t=*u.tr();check(t.lanes.lanes.size()==3&&t.inserts.size()==2&&t.lanes.lanes.back().points[0].bend==.85f&&!t.lanes.lanes.back().enabled&&t.lanes.lanes.back().target=="fx."+String(t.inserts[1].id)+".0","Copy includes only selected insert's independent automation and Cancel protects clipboard");
+   u.insertAction(3,1);check(u.tr()->inserts.size()==3&&u.tr()->lanes.lanes.size()==3,"Settings-only duplicate excludes lanes");
+   u.fxIndex=1;u.insertAction(1);u.select(aid);u.insertAction(5);
+   check(u.tr()->inserts.size()==1&&u.tr()->lanes.lanes.size()==1&&u.song.track(keyId)->inserts.size()==2,"Cut moves matching lanes atomically");
+   u.undo(false);check(u.tr()->inserts.empty()&&u.song.track(keyId)->inserts.size()==3,"Undo restores moved insert");
+   u.select(keyId);u.activeCurve={keyId,-1,0,"pan","Pan"};u.pickedPoints={0,4};u.pointAction(2);u.pointAction(4);
+   check(u.tr()->lanes.find("pan")->points.empty(),"Backspace removes only selected points");u.pointAction(5);
+   check(u.tr()->lanes.find("pan")->points.size()==2,"Paste restores relative times");
+   u.activate(set);u.dock=Studio::piano;u.keyPressed(KeyPress(KeyPress::F2Key,{},0));
+   check(u.typing&&u.editTool,"F2 toggles tools while typing remains on");
+   u.song.generator=gen;u.savePreset(2,"Arp timelines");auto global=u.presetRoot.getChildFile(u.song.saved.back()->uid+".vtxpreset");
+   u.activate(set);u.recall(SessionIO::read(global));check(u.song.generator.lines==gen.lines&&u.song.generator.mode==2,"All timelines survive global preset recall");
+  }
   log.appendText(String(checks)+" passed\n");return 0;
  }catch(const std::exception& ex){log.appendText("FAIL "+String(ex.what())+"\n");return 1;}
 }

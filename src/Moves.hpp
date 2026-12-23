@@ -193,7 +193,7 @@ inline void Studio::regionDrag(int id,int cid,Gesture kind){
   timingEdit(kind==moveClips?"Moved regions":"Trimmed region",[&](Song& s){
    for(auto& [tid,t]:clipDraft){
     auto& dst=*s.track(tid);dst.clips=t.clips;
-    for(auto& c:dst.clips)if(regions.count(c.id))s.loopB=std::max(s.loopB,c.end());
+    for(auto& c:dst.clips)if(regions.count(c.id))s.extendCycle(c.end());
    }
   },affected);
   if(targetId!=selected){releaseKeys();armed=false;tap=0;fxIndex=0;}

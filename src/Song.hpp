@@ -216,6 +216,8 @@ struct Song {
  String uid=Uuid().toString(),name="Untitled";
  int next=1,num=4,den=4,key=0;bool minor=false;
  double bpm=96,loopA=0,loopB=32;
+ bool fixedCycle=false;
+ void extendCycle(double beat){if(!fixedCycle&&loopA==0)loopB=std::max(loopB,beat);}
  Automation lanes;float masterPan=0;
  float master=0,ceiling=-1,drive=0; bool limit=true;
  vector<Track> tracks;vector<Fx> inserts;

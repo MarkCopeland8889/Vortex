@@ -22,12 +22,14 @@ using Order=vector<int>;
 using Passes=vector<Order>;
 struct Variation {int shape=1,spread=0,style=0;bool custom=false;Order notes;};
 struct Generator {
+ int arpSpeed=8,strumSpeed=32;
  int voicing=0,inversion=0,grid=4,arp=0,strum=0,mode=0,direction=0,range=1,focus=0,extraA=3,extraS=3;
  bool rotate=false,build=false,advanced=false,reverse=false,quant=false;
  float swing=0,strumSwing=0,gate=.78f;double gridRecord=.25;
  std::map<int,vector<Variation>> keys;
  vector<Passes> lines{Passes{Order{}}};Passes strokes{Order{}};
  void validate()const{
+  require(arpSpeed>0&&arpSpeed<=256&&strumSpeed>0&&strumSpeed<=256,"Invalid note spacing");
   require(voicing>=0&&voicing<=12&&inversion>=0&&inversion<=11&&grid>=4&&grid<=12&&arp>=0&&arp<=256&&strum>=0&&strum<=256&&mode>=0&&mode<=2&&direction>=0&&direction<=3&&range>=1&&range<=3&&focus>=0&&focus<=16&&finite(gate,.01,1)&&finite(swing,0,.95)&&finite(strumSwing,0,.95)&&finite(gridRecord,1./64,4),"Invalid generator settings");
   auto test=[](auto& p){require(!p.empty()&&p.size()<=16,"Expected 1 to 16 passes");for(auto& o:p){require(o.size()<=16,"Order too long");for(int n:o)require(n>=1&&n<=16,"Invalid order step");}};
   test(strokes);require(!lines.empty(),"Missing timeline");for(auto& l:lines)test(l);

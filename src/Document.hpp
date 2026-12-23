@@ -73,6 +73,7 @@ struct SessionIO {
  }
  void program(XmlElement& root,Generator& g){
 #define PROP(x) attr(root,#x,g.x)
+  if(!loading||root.hasAttribute("arpSpeed")){PROP(arpSpeed);PROP(strumSpeed);}
   PROP(voicing);PROP(inversion);PROP(grid);PROP(arp);PROP(strum);PROP(mode);PROP(direction);PROP(range);PROP(focus);PROP(extraA);PROP(extraS);
   PROP(rotate);PROP(build);PROP(advanced);PROP(reverse);PROP(quant);PROP(swing);PROP(strumSwing);PROP(gate);PROP(gridRecord);
 #undef PROP
@@ -100,6 +101,7 @@ struct SessionIO {
    if(!nested)seq(root,"preset",s.saved,[&](XmlElement& x,shared_ptr<Song>& p){if(loading)p=make_shared<Song>();visit(x,*p,true);});
   }
   FIELD(root,s,uid);FIELD(root,s,name);FIELD(root,s,next);FIELD(root,s,bpm);FIELD(root,s,num);FIELD(root,s,den);FIELD(root,s,key);FIELD(root,s,minor);
+  if(!loading||root.hasAttribute("fixedCycle"))FIELD(root,s,fixedCycle);
   FIELD(root,s,loopA);FIELD(root,s,loopB);FIELD(root,s,limit);FIELD(root,s,master);FIELD(root,s,drive);FIELD(root,s,ceiling);
   seq(root,"section",s.sections,[&](XmlElement& p,Section& v){FIELD(p,v,measure);FIELD(p,v,tempo);FIELD(p,v,num);FIELD(p,v,den);});
   if(loading)s.compileMap();

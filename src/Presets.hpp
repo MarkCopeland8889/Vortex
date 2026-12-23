@@ -26,11 +26,15 @@ inline void Studio::recall(const Song& p){
  auto& cfg=song.generator;auto& z=p.generator;
  if(type==1){
   cfg.voicing=z.voicing;cfg.inversion=z.inversion;cfg.rotate=z.rotate;cfg.build=z.build;cfg.grid=z.grid;cfg.advanced=z.advanced;cfg.keys=z.keys;padX=padY=-1;
+  for(auto& [key,list]:cfg.keys)for(auto& v:list){
+   if(v.style==1){cfg.arpSpeed=z.arpSpeed;cfg.lines=z.lines;cfg.mode=z.mode;cfg.direction=z.direction;cfg.range=z.range;cfg.gate=z.gate;cfg.swing=z.swing;cfg.extraA=z.extraA;}
+   if(v.style==2){cfg.strumSpeed=z.strumSpeed;cfg.strokes=z.strokes;cfg.strumSwing=z.strumSwing;cfg.focus=z.focus;cfg.reverse=z.reverse;cfg.extraS=z.extraS;}
+  }
  }else if(type==2){
-  cfg.arp=z.arp;cfg.lines=z.lines;cfg.mode=z.mode;cfg.direction=z.direction;cfg.range=z.range;cfg.gate=z.gate;cfg.swing=z.swing;cfg.extraA=z.extraA;
+  cfg.arpSpeed=z.arpSpeed;cfg.arp=z.arp;cfg.lines=z.lines;cfg.mode=z.mode;cfg.direction=z.direction;cfg.range=z.range;cfg.gate=z.gate;cfg.swing=z.swing;cfg.extraA=z.extraA;
   if(cfg.arp)cfg.strum=0;
  }else{
-  cfg.strum=z.strum;cfg.strokes=z.strokes;cfg.strumSwing=z.strumSwing;cfg.focus=z.focus;cfg.reverse=z.reverse;cfg.extraS=z.extraS;
+  cfg.strumSpeed=z.strumSpeed;cfg.strum=z.strum;cfg.strokes=z.strokes;cfg.strumSwing=z.strumSwing;cfg.focus=z.focus;cfg.reverse=z.reverse;cfg.extraS=z.extraS;
   if(cfg.strum)cfg.arp=0;
  }
  engine.send({Action::resetTimes,0,1<<(type-1)});passView[type]=0;lineView=0;syncPlay(true);say("Loaded "+p.name);
@@ -60,7 +64,36 @@ inline void Studio::presets(int kind){
    if(!found)m.addItem(6,"No matching presets",false);
   };
   show("This project",true);show("Global",false);
+  vector<SoundChoice> library;std::vector<File> sounds;
+  if(all&&query.isNotEmpty()){
+   PopupMenu instruments;int matches=0;
+   int index=0;
+   for(auto& patch:patches){
+    if(String(patch.name).containsIgnoreCase(query)){instruments.addItem(1000000+index,patch.name);++matches;}
+    ++index;
+   }
+   if(!verify){
+    auto dir=dataRoot().getChildFile("Sounds");
+    for(auto f:dir.findChildFiles(File::findFiles,false,"*.vtxsound"))
+     if(!f.isSymbolicLink()&&f.getFileNameWithoutExtension().containsIgnoreCase(query)){
+      instruments.addItem(2000000+int(sounds.size()),f.getFileNameWithoutExtension()+"   /   Saved sound");sounds.push_back(f);++matches;
+     }
+   }
+   for(auto& item:soundChoices())if((item.name+" "+item.family).containsIgnoreCase(query)){
+    instruments.addItem(3000000+int(library.size()),item.name+"   /   "+item.family);library.push_back(item);++matches;
+   }
+   if(matches)m.addSubMenu("Instrument sounds   ("+String(matches)+")",instruments);
+  }
   int i=m.show();if(!i)return;
+  if(i>=3000000){applySound(library.at(i-3000000),true);return;}
+  if(i>=1000000){
+   Track voice;
+   if(i>=2000000){auto saved=SessionIO::read(sounds.at(i-2000000));require(saved.tracks.size()==1&&saved.tracks[0].midi()&&saved.tracks[0].sound!=external,"Invalid native sound");voice=saved.tracks[0];}
+   else{auto& patch=patches[i-1000000];voice.loadPatch(patch);voice.name=patch.name;}
+   int id=0;edit("Added instrument preset",[&](Song& s){
+    auto& t=s.add(voice.sound);id=t.id;voice.id=id;voice.clips.clear();voice.lanes={};voice.inserts.clear();voice.sendBus=voice.parent=voice.side=0;t=voice;
+   });select(id);dock=instrument;ensureTrack();return;
+  }
   if(i==1){query=input("Find a preset across Vortex",query);all=true;continue;}
   if(i==2)savePreset(kind);
   if(i==3){Song empty;empty.presetKind=kind;empty.name=presetType(kind)+" defaults";recall(empty);}
@@ -83,8 +116,8 @@ inline void Studio::toggleGenerator(int k){
  if(k==1){
   if(z.advanced||voicing){lastVoice=voicing;wasAdvanced=z.advanced;voicing=0;z.advanced=false;}
   else {voicing=lastVoice;z.advanced=wasAdvanced;if(!z.advanced&&!voicing)voicing=1;}
- }else if(k==2){if(arp){lastA=arp;arp=0;}else{arp=lastA;z.strum=0;}}
- else{if(z.strum){lastS=z.strum;z.strum=0;}else{z.strum=lastS;arp=0;}}
+ }else if(k==2){if(arp){lastA=arp;arp=0;}else{arp=z.arpSpeed;z.strum=0;}}
+ else{if(z.strum){lastS=z.strum;z.strum=0;}else{z.strum=z.strumSpeed;arp=0;}}
  syncPlay(true);
 }
 inline void Studio::speedBar(Graphics& g,Box area,int k,bool vertical){
@@ -100,7 +133,10 @@ inline void Studio::speedBar(Graphics& g,Box area,int k,bool vertical){
   boxes.push_back(cell);bool active=d==value;
   if(active)box(g,cell,color,2);
   if(vertical)rule(g,cell.getX(),cell.getY(),cell.getWidth(),1,panel);else rule(g,cell.getX(),cell.getY(),1,cell.getHeight(),panel);
-  if(cell.getHeight()>=10&&cell.getWidth()>=15)center(g,cell,String(d),std::min(12,cell.getHeight()),active?back:quiet,true);
+  if(cell.getHeight()>=8&&cell.getWidth()>=13){
+   String name=(cell.getWidth()>40?String("1/"):String{})+String(d);
+   label(g,cell,name,std::min({12.f,float(cell.getHeight()),cell.getWidth()*1.6f/name.length()}),active?back:quiet,true,Justification::centred,true);
+  }
  }
  bind(area,presetType(k)+" rate   /   Click to follow or drag to set",[=,this,oldA=arp,oldS=gen.strum]{
   if(right){popGenerator(k);return;}
