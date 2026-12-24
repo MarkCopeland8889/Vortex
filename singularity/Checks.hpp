@@ -1,6 +1,7 @@
 #pragma once
 #include "Session.hpp"
 #include "TableTools.hpp"
+#include "Performance.hpp"
 namespace sg{
 inline bool verify(j::File dir,bool reopen){
     dir.createDirectory();j::String log;
@@ -40,6 +41,24 @@ inline bool verify(j::File dir,bool reopen){
             float offset=0;
             for(int i=0;i<4096;++i)offset+=analogue(5,i/4096.f,1.f/4096.f,.3f);
             expect(std::abs(offset/4096)<.0001f,"Asymmetric pulse has zero mean");
+            auto study=std::make_unique<Session>(*song);auto& s=study->sound;
+            expect(!morph(s,.5f,.5f),"Empty morph refused");
+            for(int i=0;i<4;++i){
+                s.patch.slot[0].level=i/4.f;s.patch.bus[0].cutoff=500.f*(i+1);captureScene(s,i);
+            }
+            check(morph(s,0,0));check(s.patch.slot[0].level==0);
+            check(morph(s,1,1));check(s.patch.slot[0].level==.75f);
+            s.locks=1;check(morph(s,.5f,.5f));
+            expect(s.patch.slot[0].level==.75f && s.patch.bus[0].cutoff==1250.f,"Morph corners and source lock");
+            s.pattern.repeats=2;s.pattern.swing=.25f;study->song=printPattern(s.pattern,120);
+            expect(study->song.count==64 && study->song.notes[1].start==15000 && study->song.notes[32].hit.pass==1 &&
+                study->song.notes[32].hit.role==Fifth,"Swing timing and rotating Times order");
+            s.pattern.order=2;
+            auto printed=dir.getChildFile("Arpeggio.vsg");
+            expect(saveSession(printed,*study) && loadSession(printed,*study) && study->song.notes[0].hit.role==Root &&
+                s.pattern.order==2 && s.defined==15 && s.locks==1,"Recall edited pattern independently of notes and locked corners");
+            s.pattern.repeats=16;s.pattern.division=32;auto full=printPattern(s.pattern,240);
+            expect(full.count==maxNotes && full.notes.back().hit.pass==15,"Bounded 16-pass arpeggio");
             auto bad=dir.getChildFile("Bad.vsg");bad.replaceWithText("Invalid");
             expect(!loadSession(bad,*song) && song->sound.name=="Felt and Glass","Reject corrupt session without replacing current work");
             Engine engine;engine.prepare(48000);

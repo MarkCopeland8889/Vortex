@@ -56,7 +56,7 @@ struct Fields{
     }
     void visit(Session& session){
         auto& f=*this;auto& s=session.sound;auto& song=session.song;
-        int magic=0x32475356;f(magic,0x31475356,0x32475356);check(magic==0x31475356 || magic==0x32475356);
+        int magic=0x33475356;f(magic,0x31475356,0x33475356);check(magic==0x31475356 || magic==0x32475356 || magic==0x33475356);
         text(s.name);text(s.category);text(s.description);patch(s.patch);
         for(auto& frame:s.wave.amp)for(auto& x:frame)f(x,-1,1);
         for(auto& frame:s.wave.phase)for(auto& x:frame)f(x,-1,1);
@@ -80,13 +80,20 @@ struct Fields{
             check(n.start>=0 && n.length>0 && n.start<song.rate*600LL && n.length<=song.rate*600LL);
             for(int j=0;j<i;++j)check(song.notes[j].hit.id!=n.hit.id);
         }
-        if(magic==0x32475356){
+        if(magic>=0x32475356){
             f(song.moves,0,maxMotion);
             for(int i=0;i<song.moves;++i){
                 auto& m=song.motion[i];if(out)out->writeInt64(m.frame);else m.frame=in->readInt64();
                 check(m.frame>=0 && m.frame<=song.rate*600LL && (!i||song.motion[i-1].frame<=m.frame));
                 f(m.id,0,79);f(m.value,m.id>=16 && m.id%4==3?-1.f:0.f,1.f);
             }
+        }
+        if(magic>=0x33475356){
+            f(s.defined,0,15);f(s.locks,0,63);f(s.x);f(s.y);
+            for(int i=0;i<4;++i)if(s.defined&(1<<i))patch(s.corners[i]);
+            auto& v=s.pattern;f(v.division,4,32);check(std::has_single_bit(unsigned(v.division)));
+            f(v.order,0,3);f(v.repeats,1,16);f(v.rotate,0,1);f(v.swing,0,.6f);f(v.gate,.05f,1.8f);
+            for(auto& x:v.velocity)f(x);
         }
         int finish=0x21444e45;f(finish,0x21444e45,0x21444e45);
         if(in){check(in->isExhausted());s.rebuild();song.sort();}

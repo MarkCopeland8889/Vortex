@@ -17,6 +17,13 @@ bool interfaceCheck(j::File dir){
             check(j::PNGImageFormat().writeImageToStream(image,output));
             log+="Painted page "+Str(i+1)+" with "+Str(panel.areas.size())+" controls\n";
         }
+        for(int i=0;i<2;++i){
+            panel.page=4+i;panel.morphPage=panel.patternPage=true;
+            auto image=panel.createComponentSnapshot(panel.getLocalBounds());check(image.isValid());
+            auto file=dir.getChildFile(i?"Arpeggio.png":"Morph.png");j::FileOutputStream out(file);
+            check(out.openedOk());out.setPosition(0);out.truncate();check(j::PNGImageFormat().writeImageToStream(image,out));
+            panel.morphPage=panel.patternPage=false;
+        }
         panel.page=1;
         for(int i=0;i<8;++i){
             panel.p().slot[0].kind=i;auto image=panel.createComponentSnapshot(panel.getLocalBounds());check(image.isValid());

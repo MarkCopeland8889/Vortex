@@ -1,6 +1,7 @@
 #pragma once
 #include "Live.hpp"
 #include "TableTools.hpp"
+#include "Performance.hpp"
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <deque>
 #include <functional>
@@ -31,6 +32,7 @@ struct Panel final:j::Component,j::Timer,j::FileDragAndDropTarget{
     struct Area{Rect r;Str title;Fn click;std::function<void(float,float)> move;Fn precise;bool key=false;};
     std::vector<Area> areas;Area held{};int pressed=-1;
     int page=0,slot=0,frame=0,env=0,filter=0,bank=0,lfo=0,curve=0,macroBank=0,tab=0,selected=-1,presetPage=0;
+    bool morphPage=false,patternPage=false;
     bool phases=false,showAll=false,shift=false;
     Str message="Hold Z and X together to compare the two G4 voices.",query,port="MIDI input";
     float scale=1,peak=0,xOffset=0,yOffset=0;double msgAt=0;
@@ -513,7 +515,44 @@ struct Panel final:j::Component,j::Timer,j::FileDragAndDropTarget{
             else label(g,{x+15,462,246,34},"Into filter 1",14,grey);
         }
     }
+    void blend(G& g){
+        auto& s=state.sound;box(g,{24,130,1132,386},card,10);
+        label(g,{43,145,279,31},"Morph",21,ink,1,true);
+        button(g,{45,195,252,37},"Fill all from current",[this]{
+            remember();for(int i=0;i<4;++i)captureScene(state.sound,i);publish();say("Edit your sound, then store it in one corner.");
+        });
+        for(int i=0;i<4;++i){
+            float y=248+i*51.f;
+            button(g,{45,y,122,38},"Store "+Str(i+1),[this,i]{
+                remember();captureScene(state.sound,i);publish();say("Stored corner "+Str(i+1)+".");
+            },s.defined&(1<<i),shades[i]);
+            button(g,{176,y,121,38},"Recall "+Str(i+1),[this,i]{
+                auto& s=state.sound;if(!(s.defined&(1<<i))){say("Store this corner first.");return;}
+                remember();auto original=s;
+                for(int k=0;k<4;++k)if(!(s.defined&(1<<k)))captureScene(s,k);
+                morph(s,float(i%2),float(i/2));s.defined=original.defined;publish();
+            });
+        }
+        Rect r{324,157,490,319};box(g,r,bg,8);
+        for(int j=1;j<8;++j){
+            float u=r.getX()+j*r.getWidth()/8,v=r.getY()+j*r.getHeight()/8;
+            line(g,u,r.getY(),u,r.getBottom(),edge.withAlpha(.58f));line(g,r.getX(),v,r.getRight(),v,edge.withAlpha(.58f));
+        }
+        for(int i=0;i<4;++i)label(g,{335+436.f*(i%2),167+268.f*(i/2),32,29},Str(i+1),21,shades[i],0,true);
+        float x=r.getX()+s.x*r.getWidth(),y=r.getY()+s.y*r.getHeight();
+        g.setColour(violet.withAlpha(.22f));g.fillEllipse(x-22,y-22,44,44);g.setColour(mint);g.fillEllipse(x-9,y-9,18,18);
+        if(s.defined==15)areas.push_back({r,"Morph",[this]{remember();},[this](float x,float y){morph(state.sound,x,y);publish();}});
+        else label(g,{348,226,440,38},"Store four corners to start blending.",17,ink,0,true);
+        label(g,{841,194,283,33},"Hold these settings",18,ink,1,true);
+        for(int i=0;i<6;++i){
+            button(g,{841,238+i*41.f,294,32},i<4?"Lock source "+letter(i):i==4?Str("Lock filters"):Str("Lock effects"),
+                [this,i]{remember();state.sound.locks^=1<<i;publish();},s.locks&(1<<i),mint);
+        }
+        button(g,{958,144,177,31},"Back to effects",[this]{morphPage=false;});
+        label(g,{45,480,1060,25},"Blend level, pan, width, detune, colour, filters and effects. Pitch and sample assignments stay fixed.",14,grey);
+    }
     void effects(G& g){
+        if(morphPage){blend(g);return;}
         auto& f=p().fx;
         const Words names{"Stereo sends","Echo and space","Master","Performance"};
         for(int i=0;i<4;++i){
@@ -528,7 +567,7 @@ struct Panel final:j::Component,j::Timer,j::FileDragAndDropTarget{
         control(g,r(1,4),"Decay",f.size,0,.98f,violet);control(g,r(1,5),"BPM",p().bpm,40,240,violet);
         control(g,r(2,0),"Tilt",f.colour,0,1,gold);control(g,r(2,1),"Drive",f.drive,0,1,gold);
         control(g,r(2,2),"Compression",f.compress,0,1,gold);control(g,r(2,3),"Output",f.output,0,1.5f,gold);
-        label(g,r(2,4),"Peak protection always on",15,grey);label(g,r(2,5),"Direct sources bypass the rack",15,grey);
+        label(g,r(2,4),"Peak protection always on",15,grey);button(g,r(2,5),"Morph",[this]{morphPage=true;},true,gold);
         button(g,r(3,0),p().mono?"Mono":"Polyphonic",[this]{remember();p().mono^=1;publish();},p().mono,rose);
         if(p().mono)control(g,r(3,1),"Glide",p().glide,0,4,rose);else control(g,r(3,1),"Polyphony",p().poly,1,128,rose);
         control(g,r(3,2),"Pitch bend",p().bendRange,1,48,rose);
@@ -536,9 +575,37 @@ struct Panel final:j::Component,j::Timer,j::FileDragAndDropTarget{
         label(g,r(3,4),Str(live.stolen.load())+" voice steals",15,grey);
         button(g,r(3,5),"Reset Times",[this]{passes.fill(0);say("Next chord triggers start at T1.");});
     }
+    void pattern(G& g){
+        auto& pat=state.sound.pattern;box(g,{24,130,1132,386},card,10);
+        label(g,{42,144,296,34},"Arpeggio",21,ink,1,true);
+        label(g,{273,144,434,34},"C    /    G over B    /    Am    /    F",16,grey);
+        button(g,{726,144,183,34},"Back to take",[this]{patternPage=false;});
+        button(g,{921,144,214,34},"Print and play",[this]{
+            auto next=printPattern(state.sound.pattern,p().bpm);
+            if(!next.count){say("The pattern has no active steps.");return;}
+            stop();remember();state.song=next;selected=-1;patternPage=false;publish();listen();
+            say("Printed "+Str(next.count)+" editable notes. Undo restores your previous take.");
+        },true,mint);
+        control(g,{43,195,153,37},"BPM",p().bpm,40,240);
+        button(g,{208,195,141,37},"1/"+Str(pat.division),[this]{menu({"1/4","1/8","1/16","1/32"},-1,[this](int n){
+            remember();state.sound.pattern.division=4<<n;publish();
+        });});
+        pick(g,{361,195,204,37},"",pat.order,{"Up","Down","Up and down","Skip"});
+        control(g,{577,195,157,37},"Swing",pat.swing,0,.6f);
+        control(g,{746,195,172,37},"Gate",pat.gate,.05f,1.8f);
+        control(g,{930,195,205,37},"Repeats",pat.repeats,1,16);
+        label(g,{43,247,574,32},"Velocity per step. Drag to zero to add a rest.",15,grey);
+        button(g,{795,246,340,31},pat.rotate?"Change order each pass":"Keep order each pass",[this,&pat]{
+            remember();pat.rotate^=1;publish();
+        },pat.rotate,violet);
+        bars(g,{43,291,1092,157},pat.velocity.data(),std::min(16,pat.division),false,false,violet);
+        label(g,{43,465,1092,32},"Print replaces your take in one undoable step. Each pass keeps its own Times value.",15,grey);
+    }
     void seq(G& g){
+        if(patternPage){pattern(g);return;}
         auto& song=state.song;box(g,{24,130,1132,386},card,10);
-        label(g,{41,140,311,31},"Recorded performance",20,ink,1,true);
+        label(g,{41,140,138,31},"Take",20,ink,1,true);
+        button(g,{176,142,154,31},"Arpeggio",[this]{patternPage=true;},true,violet);
         button(g,{745,142,173,31},"Load example",[this]{stop();remember();state.song=example(48000,p().bpm);selected=-1;publish();});
         button(g,{928,142,207,31},"Play selected note",[this]{if(selected>=0)listen(selected);else say("Select a note first.");});
         int lo=127,hi=0;for(int i=0;i<song.count;++i){int key=song.notes[i].hit.key;lo=std::min(lo,key);hi=std::max(hi,key);}

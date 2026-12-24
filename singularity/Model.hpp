@@ -145,7 +145,14 @@ struct Bank{
     std::shared_ptr<const Atlas> table;
 };
 struct Setup{Patch patch;Bank assets;};
+struct Pattern{
+    int division=8,order=0,repeats=1,rotate=1;
+    float swing=.12f,gate=.74f;
+    array<float,16> velocity{{.92f,.6f,.74f,.55f,.8f,.64f,.71f,.49f,.91f,.65f,.75f,.53f,.85f,.6f,.74f,.6f}};
+};
 struct Sound: Setup{
+    Pattern pattern;
+    array<Patch,4> corners{};int defined=0,locks=0;float x=.5f,y=.5f;
     std::string name="Initial",category="User",description;
     Wave wave;
     void rebuild(){assets.table=std::make_shared<Atlas>(wave);}
