@@ -1,5 +1,7 @@
 # Evidence matrix
 
+The [Singularity instrument study](SingularityStudy.md) has an independent test run. Its counts are separate from all workstation runs.
+
 ## Vortex 0.4.0, December 23, 2026
 
 The personal preview uses application checkpoint 44a1e8e. The extra Debug assertions at 316a822 leave the Release code unchanged. All test sessions use disposable media and generated events. The [reference run](../build/reference04-20261223093003/Release.txt) and [Debug reference](../build/reference04-20261223093003/Debug.txt) passed 4/4 on 0.3.3 before the 0.4 changes. The earlier executable still matches the recorded digest below. Its [ZIP digest](../build/quality04k/previous.txt) also matches the earlier release log.

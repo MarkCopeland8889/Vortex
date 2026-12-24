@@ -1,5 +1,9 @@
 # Vortex development handoff
 
+## Independent Singularity study
+
+Read [the listening guide](singularity/README.md) and [the new evidence ledger](docs/SingularityStudy.md). The authorized flagship work has a private test instrument under singularity with a separate CMake entry. Start build/Singularity/Vortex.exe only when a listening session is wanted. Keep the running DAW, its user data and older previews separate. No 0.4 project understands the study format. Continue with workstation D5 through D7, listening review and isolated DSP tests. Never report a native slot, a model session or an accepted bank from study tests.
+
 The owner completed plan review and requested implementation. The Vortex 0.4.0 personal preview is at application source checkpoint 44a1e8e. The previous 0.3.3 preview stays separate. Start with [the quick guide](START-HERE.md), [results](PROGRESS.md), [current gaps](KNOWN_ISSUES.md) and [remaining tasks](TASKS.md). The review PDF captures the earlier planning phase.
 
 ## Keep separate

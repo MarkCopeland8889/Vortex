@@ -1,5 +1,7 @@
 # Personal development dependencies
 
+The separate singularity/CMakeLists.txt uses the same installed Windows C++20 build tools and checked-out JUCE modules for GUI, audio devices, file formats and DSP. It does not fetch or install dependencies.
+
 Vortex 0.4.0 uses the existing Windows toolchain, processors, WebView2 loader, sample libraries and notice set. The performance scheduler, sample editor and curve tools add no external runtime. Vital is an optional local test instrument and remains outside the portable output.
 
 Check the locked artifact digests in scripts/build.ps1, scripts/setup.ps1, scripts/webview.ps1, scripts/bank.csv and [the pinned instrument artifacts](scripts/instruments.lock.json). Pin approved source tags, SHA-256, local use rights, retrieval date, tested architecture, supported channels and upgrade notes before changing any dependency. Re-run save/restore, native-editor and render tests on an update.

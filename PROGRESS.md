@@ -1,5 +1,7 @@
 # Vortex 0.4.0
 
+The independent [Singularity instrument study](docs/SingularityStudy.md) has its own checks. Workstation release status is unchanged.
+
 Personal Windows x64 preview, December 23, 2026. [Launch](out/Vortex-0.4.0/Vortex.exe) / [ZIP](out/Vortex-0.4.0-Windows-x64.zip) / [Quick guide](START-HERE.md) / [Verification](docs/Verification.md) / [Limits](KNOWN_ISSUES.md)
 
 Use this build for new songs. Keep 0.3.3 for earlier material. The new version starts with its own data directory and plug-in registrations. Application source is 44a1e8e. There are no changes to the earlier portable build.

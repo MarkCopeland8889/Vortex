@@ -1,5 +1,9 @@
 # What runs on each thread
 
+## Singularity listening path
+
+The separate target under singularity has no workstation dependency. Model, Sources, Engine, Factory and Performance define a C++20 render core. JUCE supplies the application, device, MIDI and file boundaries. The UI publishes an immutable setup and take through an index exchange with distinct front, middle and back slots. Only the owner copies sample references and destroys obsolete resources. Keyboard and one MIDI device each have a single-producer event queue. The callback renders into device buffers and publishes a finished take for message-thread collection. Voice, event and grain counts are bounded. Table analysis, sample imports, session reads and offline bounces stay outside the callback. See [interface boundaries](docs/SingularityStudy.md) for remaining timing and resource work.
+
 ## 0.4 performance path
 
 The song owns generator settings, key variations, order definitions, project presets, per-segment curves, sample edits, the project pitch offset and the explicit cycle. Song files use the 0.4 schema. An explicit cycle survives further clip edits. Global presets live under the portable data root. Native sound programs keep their independent format.

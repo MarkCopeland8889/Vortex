@@ -1,5 +1,9 @@
 # Vortex
 
+## Singularity study scope
+
+The independent [listening study](singularity/README.md) explores the flagship instrument before native integration. The two G4 voices must remain independently releasable and editable with their chord assignments, sustain and written pitch intact. Resolved takes must reopen and bounce deterministically. The 0.4 workstation remains unchanged. [Coverage and limits](docs/SingularityStudy.md) distinguish this work from the final scope.
+
 ## Vortex 0.4.0 for new songs
 
 The [guide](START-HERE.md) describes the implemented gestures. The current 0.4 song format is independent of 0.3.3. Leave the earlier executable and songs alone. The target is a local Windows x64 preview.

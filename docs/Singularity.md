@@ -1,5 +1,7 @@
 # Singularity starts with a playable voice
 
+The [isolated listening study](../singularity/README.md) and [its evidence](SingularityStudy.md) cover the first instrument experiments. Keep native integration gated until D7.
+
 > Keep the early analog instrument playable when Singularity arrives. A patch should describe exactly which version of which engine produced the sound.
 
 ## Native first

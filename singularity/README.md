@@ -2,6 +2,8 @@
 
 This is a private instrument experiment for Windows. The working Vortex 0.4 installation, earlier instruments and projects remain separate. Start the study with build/Singularity/Vortex.exe. Keep listening volume low at first. The default output opens on launch. Files saved here use the study's own format.
 
+[Listen to the ten sounds](../build/Singularity/Listening/Ten%20sounds.wav) or [hear the role comparison phrase](../build/Singularity/Listening/Felt.wav). The [study ledger](../docs/SingularityStudy.md) includes timestamps and coverage.
+
 ## The first minute
 
 1. Play the **Felt and Glass** sound. Hold **Z** for C major and add **X** for G major over B. Both chords have the same top G4 at the same velocity. The first G4 has a bell on it. The second G4 has a warm fundamental.
@@ -27,7 +29,7 @@ The example is preloaded so you can hear a patch without a controller. A new tak
 - **Arpeggio** in Sequencer makes a C, G/B, Am, F pattern. Choose direction, repeats, swing, gate, rate and step velocity. Print and play replaces the take in one undoable step. It stores ordinary playable notes with Times and role tags, so editing the pattern afterwards never runs it twice.
 - **Presets** searches the original studies. Save a .vsg file in Sessions to make it available under My sounds. Choose a file there to apply just the sound to your take. Choose Open to restore the entire file.
 - **Build from words** uses a small, local vocabulary. Try "warm wide pad" or "bright short bell". Use "sample" to resynthesize the selected recording. Leave out the instrument to adjust the current patch. Preview the change against your own take before keeping it in one undoable step. This is a rule-based instrument builder. It has no AI provider connection.
-- **Comparison.** **Copy** stores this sound in the opposite A/B slot. Press A/B to exchange sounds without replacing the take. Undo and Redo keep up to 30 prior edits. Save and Open carry the samples, table, settings and take together. The synthetic examples use no third-party recordings.
+- **Copy** stores this sound in the opposite A/B slot. Press A/B to exchange sounds without replacing the take. Undo and Redo keep up to 30 prior edits. Save and Open carry the samples, table, settings and take together. The synthetic examples use no third-party recordings.
 
 ## Scope
 

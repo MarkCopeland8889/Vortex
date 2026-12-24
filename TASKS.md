@@ -1,5 +1,12 @@
 # Implementation queue
 
+## Singularity listening study
+
+- [x] Create a separate build with playable keyboard, eight source families, role-aware takes, editable MIDI, WAV/MIDI output, local sessions and reproducible comparison files.
+- [x] Add original sound studies and [a scoped evidence register](docs/SingularityStudy.md).
+- [ ] Compare on speakers, headphones and MIDI hardware. Record human feedback against the ten briefs and replace synthetic stand-ins where a specific recording is required.
+- [ ] Complete the missing host checks through D7. Keep workstation integration and packaging gated. Continue with sample-accurate host controllers, reference spectra, automation and the full sound-design tool contract.
+
 The current preview is Vortex 0.4.0. See [verification](docs/Verification.md) for measured results and [open limits](KNOWN_ISSUES.md) for remaining decisions.
 
 ## 0.4 implementation
