@@ -2,6 +2,7 @@
 #include "Live.hpp"
 #include "TableTools.hpp"
 #include "Performance.hpp"
+#include "Design.hpp"
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <deque>
 #include <functional>
@@ -24,6 +25,10 @@ struct Skin:j::LookAndFeel_V4{
     }
 };
 struct Panel final:j::Component,j::Timer,j::FileDragAndDropTarget{
+    bool localTab=false,building=false,candidateActive=false;
+    Str recipe="warm wide pad",recipeError;
+    std::unique_ptr<Proposal> proposal;
+    j::Array<j::File> personal;
     Skin skin;Session state;Sound compare;std::vector<Sound> sounds=factory();
     std::deque<Session> history,future;bool alternate=false,connected=false;
     Live live;j::AudioDeviceManager device;std::unique_ptr<j::MidiInput> input;
@@ -119,6 +124,8 @@ struct Panel final:j::Component,j::Timer,j::FileDragAndDropTarget{
     void focusLost(FocusChangeType)override{releaseKeys();}
     bool keyPressed(const j::KeyPress& key)override{
         if(typing)return false;
+        if(building && key.getKeyCode()==j::KeyPress::escapeKey){endRecipe(false);return true;}
+        if(building && key.getModifiers().isCtrlDown())return true;
         if(key.getKeyCode()==j::KeyPress::spaceKey){if(live.running||live.rec)stop();else listen();return true;}
         if(key.getKeyCode()==j::KeyPress::escapeKey){stop();return true;}
         if(key.getModifiers().isCtrlDown()){
@@ -248,7 +255,7 @@ struct Panel final:j::Component,j::Timer,j::FileDragAndDropTarget{
         publish();say("Loaded "+f.getFileName()+" into "+letter(index)+". Root "+pitchLabel(root)+".");
     }
     void openSample(){choose("Load a recording","*.wav;*.aif;*.aiff;*.flac;*.ogg",false,home,[this,i=slot](auto f){import(f,i);});}
-    bool isInterestedInFileDrag(const Words& files)override{return files.size()==1;}
+    bool isInterestedInFileDrag(const Words& files)override{return !building && files.size()==1;}
     void filesDropped(const Words& files,int x,int y)override{
         auto f=j::File(files[0]);if(f.hasFileExtension("vsg")){recall(f);return;}
         auto pt=at({float(x),float(y)});
@@ -648,16 +655,94 @@ struct Panel final:j::Component,j::Timer,j::FileDragAndDropTarget{
         button(g,{841,459,132,38},"Previous",[this]{selected=std::max(0,selected-1);});
         button(g,{984,459,151,38},"Next",[this]{selected=std::min(state.song.count-1,selected+1);});
     }
+    void refreshPersonal(){
+        personal.clear();
+        auto entries=home.findChildFiles(j::File::findFiles,false,"*.vsg");
+        for(auto& file:entries)if(file.getFileName().containsIgnoreCase(query))personal.add(file);
+        personal.sort();presetPage=0;
+    }
+    void reuse(j::File f){
+        auto data=std::make_unique<Session>();
+        if(!loadSession(f,*data)){say("Could not open this sound. Your take is unchanged.");return;}
+        stop();remember();auto tempo=p().bpm,shift=p().transpose;state.sound=std::move(data->sound);
+        p().bpm=tempo;p().transpose=shift;publish();say("Loaded sound only from "+f.getFileName());
+    }
+    void audition(bool useNew){
+        if(useNew&&!proposal)return;
+        stop();candidateActive=useNew;
+        if(useNew){
+            auto temp=std::make_unique<Session>(state);temp->sound=proposal->candidate;live.box.publish(*temp);
+        }else live.box.publish(state);
+        listen();
+    }
+    void planRecipe(){
+        proposal.reset();recipeError.clear();
+        try{
+            auto result=design(state.sound,slot,recipe);
+            if(result.error.isNotEmpty())recipeError=result.error;
+            else proposal=std::make_unique<Proposal>(std::move(result));
+        }catch(...){recipeError="Could not validate that sound.";}
+        if(proposal)audition(true);else{stop();live.box.publish(state);candidateActive=false;}
+    }
+    void endRecipe(bool apply){
+        stop();
+        if(apply&&proposal){remember();state.sound=proposal->candidate;say("Applied "+Str(state.sound.name)+". Undo restores your sound.");page=0;}
+        proposal.reset();candidateActive=building=false;recipeError.clear();publish();
+    }
+    void designer(G& g){
+        label(g,{42,20,788,48},"Build from words",28,ink,1,true);
+        button(g,{957,25,173,37},"Close",[this]{endRecipe(false);});
+        box(g,{41,88,1098,446},card,11);
+        label(g,{63,103,1000,39},"Enter a local recipe. Choose one instrument or just describe a change to the current sound.",18,ink);
+        button(g,{63,159,839,46},recipe,[this]{
+            prompt({63,159,839,46},recipe,[this](Str t){recipe=t.trim().substring(0,150);planRecipe();});
+        });
+        button(g,{916,159,200,46},"Build and listen",[this]{planRecipe();},true,mint);
+        label(g,{64,222,1038,30},"Choose bass, pad, keys, bell, lead, pluck, organ or sample. Sample uses the spectrum of the selected slot.",16,grey);
+        label(g,{64,255,1038,30},"Add dark, warm, bright, wide, narrow, dry, wet, slow, short, gritty, clean, moving or soft.",16,grey);
+        label(g,{64,288,1038,30},"The local word list works offline. Source, filter and effect locks follow the Morph page.",16,grey);
+        line(g,64,339,1116,339,edge);
+        if(proposal){
+            label(g,{64,354,676,30},proposal->matched,19,mint,1,true);
+            label(g,{747,354,368,30},"Peak "+Str(proposal->peak,3)+"    RMS "+Str(proposal->rms,3),16,grey,2);
+            button(g,{64,403,243,45},"A   Current sound",[this]{audition(false);},!candidateActive,violet);
+            button(g,{321,403,243,45},"B   Preview",[this]{audition(true);},candidateActive,mint);
+            button(g,{879,403,236,45},"Keep preview",[this]{endRecipe(true);},true,mint);
+        }else label(g,{64,360,1037,47},recipeError.isEmpty()?Str("Try a warm wide pad or a bright short bell."):recipeError,18,recipeError.isEmpty()?ink:rose);
+        label(g,{64,468,1037,37},"Play the keyboard or compare the same take. Only Keep preview changes the saved sound.",16,grey);
+        button(g,{42,559,179,39},"Stop",[this]{stop();});
+        label(g,{244,559,839,39},"A W S E D F T G Y H U J K   /   Z and X play chords.   /   Escape cancels.",15,grey);
+        if(proposal)for(int i=0;i<4;++i){
+            float x=42+i*278.f;auto& s=proposal->candidate.patch.slot[i];
+            box(g,{x,628,262,113},card);
+            label(g,{x+15,639,232,34},letter(i)+"   "+modes[s.kind],17,shades[i],1,true);
+            label(g,{x+15,687,232,34},"Level "+Str(s.level,2)+"    Unison "+Str(s.unison),16,ink);
+        }
+    }
     void presets(G& g){
         box(g,{24,130,1132,386},card,10);
-        label(g,{43,142,292,35},"Sound studies",20,ink,1,true);
+        button(g,{43,144,135,33},"Studies",[this]{localTab=false;},!localTab,violet);
+        button(g,{190,144,140,33},"My sounds",[this]{localTab=true;refreshPersonal();},localTab,mint);
+        button(g,{759,144,175,33},"Build from words",[this]{stop();building=true;},true,mint);
         button(g,{342,144,302,33},query.isEmpty()?Str("Search name or category"):query,[this]{
-            prompt({342,144,302,33},query,[this](Str q){query=q;});
+            prompt({342,144,302,33},query,[this](Str q){query=q;if(localTab)refreshPersonal();});
         });
-        button(g,{656,144,91,33},"Clear",[this]{query.clear();});
+        button(g,{656,144,91,33},"Clear",[this]{query.clear();if(localTab)refreshPersonal();});
         button(g,{946,144,190,33},"Rename sound",[this]{
             prompt({946,144,190,33},state.sound.name,[this](Str t){if(t.trim().isNotEmpty()){remember();state.sound.name=t.toStdString();}});
         });
+        if(localTab){
+            int start=presetPage*12;
+            for(int i=0;i<12 && i+start<personal.size();++i){
+                j::File file=personal[start+i];
+                button(g,{42+(i/6)*554.f,193+43.f*(i%6),540,37},file.getFileNameWithoutExtension(),[this,file]{reuse(file);});
+            }
+            if(personal.isEmpty())label(g,{44,260,1070,65},"Save a VSG file in Sessions to see it here. Click My sounds to refresh.",17,grey);
+            label(g,{43,458,810,39},"Click a file to use its sound with your current take. Open restores the complete session.",15,mint);
+            if(start>0)button(g,{872,459,122,36},"Previous",[this]{--presetPage;});
+            if(start+12<personal.size())button(g,{1005,459,128,36},"Next",[this]{++presetPage;});
+            return;
+        }
         int pos=0;
         for(int i=0;i<sounds.size();++i){
             auto& s=sounds[i];if(query.isNotEmpty()&&!Str(s.name+" "+s.category+" "+s.description).containsIgnoreCase(query))continue;
@@ -711,7 +796,7 @@ struct Panel final:j::Component,j::Timer,j::FileDragAndDropTarget{
     void paint(G& g)override{
         scale=std::min(float(getWidth())/W,float(getHeight())/H);xOffset=(getWidth()-scale*W)/2;yOffset=(getHeight()-scale*H)/2;
         g.fillAll(bg);g.addTransform(j::AffineTransform::scale(scale).translated(xOffset,yOffset));
-        areas.clear();top(g);switch(page){
+        areas.clear();if(building){designer(g);return;}top(g);switch(page){
             case 0:synth(g);break;case 1:sourceEditor(g);break;case 2:mod(g);break;case 3:routing(g);break;
             case 4:effects(g);break;case 5:seq(g);break;default:presets(g);
         }bottom(g);

@@ -29,6 +29,26 @@ bool interfaceCheck(j::File dir){
             panel.p().slot[0].kind=i;auto image=panel.createComponentSnapshot(panel.getLocalBounds());check(image.isValid());
         }
         panel.chooseSound(0);
+        panel.building=true;panel.recipe="warm wide pad";panel.planRecipe();
+        check(panel.proposal && panel.proposal->peak>0 && panel.state.sound.name=="Felt and Glass");
+        {
+            auto image=panel.createComponentSnapshot(panel.getLocalBounds());
+            j::FileOutputStream out(dir.getChildFile("Build.png"));
+            check(out.openedOk());out.setPosition(0);out.truncate();check(j::PNGImageFormat().writeImageToStream(image,out));
+        }
+        panel.endRecipe(false);check(panel.state.sound.name=="Felt and Glass");
+        panel.building=true;panel.recipe="dry wet bass";panel.planRecipe();
+        check(!panel.proposal && panel.recipeError.isNotEmpty());panel.recipe="bright short bell";panel.planRecipe();
+        check(panel.proposal && panel.proposal->peak>0);panel.endRecipe(true);check(panel.p().slot[0].kind==Operators);
+        panel.changeTime(false);check(panel.state.sound.name=="Felt and Glass");
+        auto locked=panel.state.sound;locked.locks=1;
+        auto edited=design(locked,0,"soft wide");
+        check(edited.error.isEmpty() && edited.candidate.patch.slot[0].level==locked.patch.slot[0].level);
+        log+="PASS local vocabulary, audible preview, refusal of conflicting words, cancel, source lock and undo\n";
+        panel.refreshPersonal();
+        panel.reuse(dir.getChildFile("Arpeggio.vsg"));
+        if(dir.getChildFile("Arpeggio.vsg").existsAsFile())check(panel.state.song.count==30 && panel.state.sound.defined==15);
+        panel.chooseSound(0);
         auto& l=panel.live;l.engine.prepare(48000);
         float buffer[2][256]{};float* ptrs[]={buffer[0],buffer[1]};
         auto block=[&](){l.audioDeviceIOCallbackWithContext(nullptr,0,ptrs,2,256,{});};
