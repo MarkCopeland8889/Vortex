@@ -1,4 +1,4 @@
-param([string]$Name='Vortex-0.4.0')
+param([string]$Name='Vortex-0.5.0')
 $ErrorActionPreference='Stop'
 Set-Location (Split-Path -Parent $PSScriptRoot)
 if ($Name -notmatch '^Vortex(?:-[a-zA-Z0-9.]+)?$') { throw 'Use a versioned name under out' }

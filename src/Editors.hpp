@@ -49,7 +49,9 @@ inline void Studio::drawRoll(Graphics& g,Box b){
  button(g,{282,top,94,25},"Quantize Q",[this]{quantize();},true,violet,"Apply quantization");
  button(g,{380,top,80,25},gridName(quantGrid)+"  "+String::charToString(0x25be),[this]{chooseGrid(quantGrid);},false,violet,"Quantize resolution");
  button(g,{464,top,80,25},number(quantStrength*100,0)+"%   ...",[this]{quantOptions();},false,violet,"Strength, swing, starts, ends and scope");
- if(edgeX>=825)button(g,{557,top,108,25},"Transpose notes",[this]{
+ if(edgeX>=913||edgeX<825)button(g,{671,top,82,25},"Legato",[this]{legato();},false,mint,"Join selected notes or all notes in this region");
+ if(edgeX>=825&&edgeX<913)button(g,{557,top,108,25},"Notes / Legato",[this]{int i=menu({"Legato","Transpose"});if(i==0)legato();if(i==1)transpose(input("Semitones","0").getIntValue(),notes.empty());});
+ if(edgeX>=913)button(g,{557,top,108,25},"Transpose notes",[this]{
   int i=notes.empty()?0:menu({"Entire region","Selected notes"});if(i<0)return;
   auto value=input("Transpose by semitones","0");if(value.isNotEmpty())transpose(value.getIntValue(),i==0);
  });
@@ -66,7 +68,7 @@ inline void Studio::drawRoll(Graphics& g,Box b){
   button(g,{edgeX-115,top,69,25},"Fit",[this]{fitRoll();},tails,mint,"Fit every note, including muted parts past the clip edges");
   button(g,{edgeX-42,top,29,25},"+",[this]{zoomRoll((edgeX+74)/2,1.5);});
  }
- if(edgeX>1150)label(g,{683,top,edgeX-840,25},(quantAll||notes.empty()?"All notes":String(notes.size())+" selected")+String("   /   ")+StringArray{"Starts","Ends","Starts + ends"}[quantMode]+"   /   Swing "+number(50+quantSwing*50,0)+"%",12,quiet);
+ if(edgeX>1150)label(g,{761,top,edgeX-918,25},(quantAll||notes.empty()?"All notes":String(notes.size())+" selected")+String("   /   ")+StringArray{"Starts","Ends","Starts + ends"}[quantMode]+"   /   Swing "+number(50+quantSwing*50,0)+"%",12,quiet);
  b.removeFromTop(64);auto ruler=b.removeFromTop(20);
  int y=b.getY(),h=14,keyW=74;int rows=b.getHeight()/h;
  auto field=b.withTrimmedLeft(keyW);double step=field.getWidth()*rollZoom/c.len;

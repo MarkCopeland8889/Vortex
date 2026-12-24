@@ -130,6 +130,7 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
  void gainBar(Graphics&,Box,int,RGB);
  void magnet(Graphics&,Box,bool&);
  void quantize();
+ void legato(int mode=-1);
  void transpose(int,bool);
  void quantOptions();
  void changeOctave(int);
@@ -219,7 +220,7 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
  String message="Ready",filter,lastHint;
  double messageAt=0;
  File lastPath;
- vector<File> recent;
+ vector<File> recent;std::set<String> oldProjects;int recentPage=0;
  LibraryPane shelf;
  void placeShelf(){
   if(home||!showFiles){if(shelf.isVisible())shelf.hide();return;}
@@ -423,16 +424,12 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
  String title(){return (safeMode?String("Safe   "):missingPlugins()?String("Repair   "):String{})+song.name+(doc.dirty?" *":"");}
  static File projects(){return dataRoot().getChildFile("Projects");}
  void refreshFiles(){
-  recent.clear();
-  auto list=[&](File root,String pattern,vector<File>& dest){
-   if(!root.isDirectory()||root.isSymbolicLink())return;
-   for(auto f:root.findChildFiles(File::findFiles,false,pattern))if(!f.isSymbolicLink())dest.push_back(f);
-   for(auto folder:root.findChildFiles(File::findDirectories,false))if(!folder.isSymbolicLink())
-    for(auto f:folder.findChildFiles(File::findFiles,false,pattern))if(!f.isSymbolicLink())dest.push_back(f);
-  };
-  list(projects(),"*.vtxsong",recent);list(dataRoot().getChildFile("Recovery"),"*.vtxsong",recent);
-  auto known=dataRoot().getChildFile("Recent.txt");
-  if(known.existsAsFile()){StringArray a;a.addLines(known.loadFileAsString());for(auto& v:a)if(File::isAbsolutePath(v)&&v.endsWithIgnoreCase(".vtxsong")&&File(v).existsAsFile()&&std::find(recent.begin(),recent.end(),File(v))==recent.end())recent.push_back(File(v));}
+  recent.clear();oldProjects.clear();recentPage=0;
+  recentSongs(dataRoot(),recent);
+  if(!verify){
+   vector<File> old;recentSongs(previousData(),old);
+   for(auto& f:old){oldProjects.insert(f.getFullPathName());if(std::find(recent.begin(),recent.end(),f)==recent.end())recent.push_back(f);}
+  }
   std::sort(recent.begin(),recent.end(),[](auto& a,auto& b){return a.getLastModificationTime()>b.getLastModificationTime();});
   if(shelf.isVisible()&&shelf.current.kind==Place::directory&&shelf.current.path.isAChildOf(dataRoot().getChildFile("Library")))
    shelf.go(shelf.current,false);
@@ -452,7 +449,7 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
    if(!fc.browseForFileToSave(true))return;
    f=fc.getResult().withFileExtension("vtxsong");
   }
-  require(f!=protectedSource,"Choose another name to keep the original intact");
+  require(f!=protectedSource&&!f.isAChildOf(previousData())&&(!f.existsAsFile()||!previousSong(f)),"Choose another name to keep the original intact");
   if(f.existsAsFile()){
    auto backup=f.getSiblingFile("Backups");backup.createDirectory();
    require(f.copyFileTo(backup.getChildFile(f.getFileNameWithoutExtension()+"-"+String(Time::currentTimeMillis())+".vtxbackup")),"Cannot create backup");
@@ -465,10 +462,10 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
   }
   if(!discard())return;
   bool backup=f.hasFileExtension("vtxbackup");
-  auto s=SessionIO::read(f);bool recovery=f.getFileName()=="Autosave.vtxsong"||backup;
+  bool legacy=false;auto s=SessionIO::read(f,&legacy);legacy|=!verify&&previousSong(f);bool recovery=f.getFileName()=="Autosave.vtxsong"||backup;
   loadCatalog();
   int moved=suspended?0:reconnect(s,catalog);
-  const bool copy=recovery||suspended;
+  const bool copy=recovery||suspended||legacy;
   if(copy)s.uid=Uuid().toString();
   if(suspended)s.name=s.name.substring(0,136)+" (safe copy)";
   activate(std::move(s),copy?File{}:f,suspended,true);
@@ -477,7 +474,7 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
    say("Repair copy   /   "+String(int(engine.newest->unavailable.size()))+" offline. Use Repair plug-ins to reconnect.");
   }else if(copy){
    protectedSource=f;doc.dirty=true;
-   say(suspended?"Plug-ins offline. Scan missing files and use Enable plug-ins in the project menu.":"Recovered a copy. Save to a new project.");
+   say(suspended?"Plug-ins offline. Scan missing files and use Enable plug-ins in the project menu.":legacy?"Opened a 0.4 copy. Save to a new 0.5 project.":"Recovered a copy. Save to a new project.");
   }else{if(!verify)remember(f);if(moved){doc.dirty=true;say("Reconnected moved plug-ins   /   Save to remember the new locations");}}
  }
  void make(int kind){

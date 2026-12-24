@@ -332,6 +332,21 @@ inline void Studio::quantOptions(){
  int i=pop.show();if(!i)return;
  if(i<=10)quantStrength=.1*i;else if(i<=16)quantSwing=.1*(i-11);else if(i<=22)quantMode=i-20;else if(i==30)chooseGrid(quantGrid);else quantAll=i==31;
 }
+inline void Studio::legato(int mode){
+ require(region()&&!region()->audio,"Choose a MIDI region");
+ if(mode<0)mode=menu({"Same pitch   /   next note in each row","Any pitch   /   next chord or note"});
+ if(mode<0)return;
+ timingEdit(mode?"Legato across pitches":"Legato by pitch",[&](Song& s){
+  auto& data=s.track(selected)->clip(focused)->notes;
+  std::array<vector<double>,129> starts;
+  for(auto& n:data)starts[mode?128:n.pitch].push_back(n.at);
+  for(auto& v:starts)std::sort(v.begin(),v.end());
+  for(auto& n:data)if(notes.empty()||notes.count(n.id)){
+   auto& v=starts[mode?128:n.pitch];auto it=std::upper_bound(v.begin(),v.end(),n.at+.0000009);
+   if(it!=v.end()){n.len=std::min(100000.,*it-n.at);n.tie=0;}
+  }
+ });
+}
 inline void Studio::quantize(){
  require(region()&&!region()->audio,"Select a MIDI region");
  auto align=[&](double v){

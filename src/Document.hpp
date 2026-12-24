@@ -145,18 +145,19 @@ struct SessionIO {
  }
  static void write(File path,Song& song,int revision=1){
   song.validate();auto folder=path.getParentDirectory();require(folder.createDirectory().wasOk(),"Cannot create song folder");
-  SessionIO io{folder};XmlElement xml("vortex-session");xml.setAttribute("version",3);xml.setAttribute("revision",revision);io.visit(xml,song);
+  SessionIO io{folder};XmlElement xml("vortex-session");xml.setAttribute("version",4);xml.setAttribute("revision",revision);io.visit(xml,song);
   TemporaryFile work(path);
   require(xml.writeTo(work.getFile())&&work.getFile().getSize()<64000000,"Project write failed. Check free space and permissions.");
   auto check=parseXML(work.getFile());
   require(check&&check->isEquivalentTo(&xml,true),"Incomplete project write. Original preserved.");
   require(work.overwriteTargetFileWithTemporary(),"Cannot commit project. Check permissions.");
  }
- static Song read(File path){
+ static Song read(File path,bool* earlier=nullptr){
   require(path.getSize()>0&&path.getSize()<64000000,"Missing or oversized project");
   auto txt=path.loadFileAsString();require(!txt.containsIgnoreCase("<!DOCTYPE")&&!txt.containsIgnoreCase("<!ENTITY"),"Invalid project contents");
   require(txt.contains("<vortex-session")&&!txt.containsChar(0x1a),"Incomplete project");
-  auto xml=parseXML(txt);require(xml&&xml->hasTagName("vortex-session")&&(xml->getIntAttribute("version")==3||(path.hasFileExtension("vtxsound")&&xml->getIntAttribute("version")==2)),"Open earlier songs in their original Vortex version. This build uses song format 3.");
+  auto xml=parseXML(txt);require(xml&&xml->hasTagName("vortex-session")&&(xml->getIntAttribute("version")==4||xml->getIntAttribute("version")==3||(path.hasFileExtension("vtxsound")&&xml->getIntAttribute("version")==2)),"Expected a Vortex 0.4 or 0.5 project.");
+  if(earlier)*earlier=xml->getIntAttribute("version")==3;
   auto dir=path.getParentDirectory();
   if(path.hasFileExtension("vtxbackup")&&dir.getFileName()=="Backups")dir=dir.getParentDirectory();
   SessionIO io{dir,true};Song s;io.visit(*xml,s);s.validate();return s;

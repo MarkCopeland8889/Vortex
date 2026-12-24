@@ -82,7 +82,7 @@ void makeOrder(Run& r){
  auto append=[&](int n){if(n>=0&&n<length&&r.orderCount<96&&r.notes[n%r.count]+n/r.count*12<=127)r.sequence[r.orderCount++]=n;};
  if(!o.empty()){
   for(int x:o)append(x-1);
-  if(!arp)for(int i=0;i<length;++i)if(std::find(o.begin(),o.end(),i+1)==o.end())append(i);
+  if(!arp||r.manual)for(int i=0;i<length;++i)if(std::find(o.begin(),o.end(),i+1)==o.end())append(i);
  }
  if(!r.orderCount){
   for(int i=0;i<length;++i)append(dir==1?length-1-i:i);
@@ -131,6 +131,15 @@ void handleKey(Action a){
     if(r.source/128!=src/128)continue;
     int i=0;while(i<r.count&&r.notes[i]!=key)++i;
     if(i==r.count||!r.pressed[i])continue;
+    if(r.mode==1&&r.count>1){
+     for(int j=i+1;j<r.count;++j){r.notes[j-1]=r.notes[j];r.levels[j-1]=r.levels[j];}
+     --r.count;r.pressed[r.count]=false;
+     if(!r.starting){int last=r.tones[0].key;r.slot=manualSlot(r);makeOrder(r);
+      if(options().direction==0&&options().lines[r.line%options().lines.size()][r.pass%options().lines[r.line%options().lines.size()].size()].empty())
+       while(r.index+1<r.orderCount&&r.notes[r.sequence[r.index]%r.count]+12*(r.sequence[r.index]/r.count)<=last)++r.index;
+     }
+     continue;
+    }
     r.pressed[i]=false;
     if(!pedalDown&&r.mode!=1)silence(r,i);
     if(std::any_of(r.pressed.begin(),r.pressed.begin()+r.count,[](bool x){return x;}))continue;
@@ -154,9 +163,16 @@ void handleKey(Action a){
  int mode=legacy?1:raw||!track->t.pitched()||style==3?0:style?style:rateA.load()?1:rateS.load()?2:0;
  bool manual=!assigned&&mode!=0;
  if(manual&&!revoice)for(auto& r:runs)
-  if(r.dest==dest&&r.starting&&r.manual&&r.source/128==src/128&&r.mode==mode&&r.count<16&&r.down&&r.due>=playClock){
-   int i=r.count++;while(i>0&&r.notes[i-1]>key){r.notes[i]=r.notes[i-1];r.levels[i]=r.levels[i-1];--i;}
-   r.notes[i]=key;r.pressed[r.count-1]=true;r.levels[i]=velocity(a.vel);return;
+  if(r.dest==dest&&r.manual&&r.source/128==src/128&&r.mode==mode&&r.down&&
+      ((r.starting&&r.due>=playClock)||mode==1)){
+   if(mode==1){
+    for(int j=0;j<r.count;++j)if(r.notes[j]==key){r.levels[j]=velocity(a.vel);r.pressed[j]=true;return;}
+   }
+   if(r.count==16)continue;
+   int i=r.count++;while(i>0&&r.notes[i-1]>key){r.notes[i]=r.notes[i-1];r.levels[i]=r.levels[i-1];r.pressed[i]=r.pressed[i-1];--i;}
+   r.notes[i]=key;r.pressed[i]=true;r.levels[i]=velocity(a.vel);
+   if(!r.starting){int next=r.index;r.slot=manualSlot(r);makeOrder(r);r.index=next%std::max(1,r.orderCount);}
+   return;
   }
  for(auto& r:runs)if(r.dest&&r.source==src&&!r.manual){
   if(revoice&&r.down&&r.mode==0&&!mode&&r.dest==dest&&(!chord||chord->count)){

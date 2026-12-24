@@ -77,7 +77,7 @@ struct Checks {
   auto file=dir.getChildFile("Violet Hours.vtxsong");
   d.save(file);auto restored=SessionIO::read(file);ok(restored.uid==d.song.uid&&restored.tracks[1].side==d.song.tracks[4].id,"Reopen and retain key routing");
   auto bad=dir.getChildFile("broken.vtxsong");bad.replaceWithText("<invalid/>");reject([&]{SessionIO::read(bad);},"Reject damaged project");
-  bad.replaceWithText(file.loadFileAsString().replace("version=\"3\"","version=\"44\""));reject([&]{SessionIO::read(bad);},"Reject future schema");
+  bad.replaceWithText(file.loadFileAsString().replace("version=\"4\"","version=\"44\""));reject([&]{SessionIO::read(bad);},"Reject future schema");
   d.edit("split",[](Song& s){auto& t=s.tracks[0];s.split(t,t.clips[0].id,1);});
   ok(d.song.tracks[0].clips.size()==5&&d.song.tracks[0].clips.back().at==1,"Split region including held notes");
   d.history(false);

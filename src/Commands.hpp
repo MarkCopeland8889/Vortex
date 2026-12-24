@@ -54,6 +54,7 @@ inline void Studio::timerCallback(){
 }
 inline void Studio::loadCatalog(){
  stockCatalog(catalog);
+ if(!verify&&previousData().isDirectory()&&!previousData().isSymbolicLink()&&!previousData().getParentDirectory().isSymbolicLink())readRegistrations(catalog,previousData().getChildFile("Plug-ins"));
  if(registrations!=File{})readRegistrations(catalog,registrations);
 }
 inline void Studio::scan(bool){
@@ -130,7 +131,7 @@ inline void Studio::fileMenu(){
  case 8:bounceMenu();break;
  case 10:audioSettings();break;
  case 11:split=255;bottom=400;heights.clear();zoom=1;scrollY=0;leftBeat=0;showLibrary(false);dock=piano;break;
- case 12:AlertWindow::showMessageBox(MessageBoxIconType::InfoIcon,"Vortex","Version 0.4.0  /  Windows preview\n\nSpace    Play or stop\nX    Mixer     R    Record     S    Split\nCtrl+D    Duplicate selection\nDouble-click an empty lane to draw a region.\nRight-click a track or clip for more actions.\n\nAudio tools by JUCE, Granite and Airwindows.","Done",this);break;
+ case 12:AlertWindow::showMessageBox(MessageBoxIconType::InfoIcon,"Vortex","Version 0.5.0  /  Windows preview\n\nSpace    Play or stop\nX    Mixer     R    Record     S    Split\nCtrl+D    Duplicate selection\nDouble-click an empty lane to draw a region.\nRight-click a track or clip for more actions.\n\nAudio tools by JUCE, Granite and Airwindows.","Done",this);break;
  case 13:JUCEApplication::getInstance()->systemRequestedQuit();break;
  case 15:openFile({},true);break;
  case 17:repairMenu();break;

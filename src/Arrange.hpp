@@ -66,18 +66,25 @@ inline void Studio::dashboard(Graphics& g){
   bind(b,"Create a project",[this,i]{make(i+1);});
  }
  y+=97;label(g,{x,y,w-290,30},"Recent projects",20,white,true);
- button(g,{x+w-224,y,120,28},filter.isEmpty()?"Search songs":"Clear search",[this]{filter=filter.isEmpty()?input("Find a project",{}):String();});
+ button(g,{x+w-224,y,120,28},filter.isEmpty()?"Search songs":"Clear search",[this]{recentPage=0;filter=filter.isEmpty()?input("Find a project",{}):String();});
  button(g,{x+w-96,y,96,28},"Refresh",[this]{refreshFiles();});
  y+=42;rule(g,x,y,w,1);
- int found=0;
+ int found=0,skip=0,perPage=std::max(1,(height-55-y)/48);
+ int matches=int(std::count_if(recent.begin(),recent.end(),[&](const File& f){return f.getFullPathName().containsIgnoreCase(filter);}));
+ recentPage=std::clamp(recentPage,0,std::max(0,(matches-1)/perPage));
+ if(matches>perPage){
+  button(g,{x+w-414,y-42,82,28},"Previous",[this]{recentPage=std::max(0,recentPage-1);});
+  button(g,{x+w-325,y-42,81,28},"Next",[this]{++recentPage;});
+ }
  for(auto f:recent){
   if(!f.getFullPathName().containsIgnoreCase(filter))continue;
+  if(skip++<recentPage*perPage)continue;
   if(y+48>height-55)break;
   String title=f.getFileNameWithoutExtension();
   if(title=="Autosave")title="Recovery   /   "+f.getParentDirectory().getFileName().substring(0,8);
   Box b{x,y,w,47};if(b.contains(mouse))box(g,b,deck);
   icon(g,{x+6,y+14,18,18},waveIcon,mint);label(g,{x+36,y,w/3,47},title,15,white,true);
-  label(g,{x+w/3+40,y,w/3,47},f.getParentDirectory().getFileName(),14,quiet);
+  label(g,{x+w/3+40,y,w/3,47},(oldProjects.count(f.getFullPathName())?String("0.4   /   "):String{})+f.getParentDirectory().getFileName(),14,quiet);
   label(g,{x+w-245,y,233,47},f.getLastModificationTime().formatted("%b %d, %Y    %H:%M"),14,quiet,false,Justification::centredRight);
   bind(b,f.getFullPathName(),[this,f]{openFile(f,shift);});++found;y+=48;rule(g,x,y,w,1);
  }
