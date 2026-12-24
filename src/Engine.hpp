@@ -152,7 +152,32 @@ inline float automatedGain(const Envelope* curve,double pos,float raw){
 inline float automatedPan(const Envelope* curve,double pos,float raw){
  return curve&&curve->enabled&&!curve->points.empty()?2*curve->at(pos)-1:raw;
 }
+struct SignatureVoice {
+ sg::Engine engine;
+ std::array<sg::Setup,3> patches;int front=0,back=2;std::atomic<int> middle{1};
+ int bpm=120;
+ SignatureVoice(const sg::Sound& sound,double sr,double tempo){
+  bpm=std::clamp(roundToInt(tempo),40,240);engine.prepare(float(sr));publish(sound);sync();
+ }
+ void publish(const sg::Sound& s){
+  auto& p=patches[back];p=s;p.patch.transpose=0;p.patch.bpm=bpm;
+  back=middle.exchange(back|4)&3;
+ }
+ void sync(){if(middle.load()&4){front=middle.exchange(front)&3;engine.configure(patches[front].patch);}}
+ void note(const Event& e){
+  if(!e.vel){engine.up(e.uid);return;}
+  auto& a=e.expression;
+  sg::Hit hit{e.uid,e.gesture,e.key,a.count>1?a.root:e.key,a.count>1?a.root:e.key,a.role,a.rank,a.count,a.order,a.pass,0,e.vel};
+  engine.down(patches[front],hit);
+ }
+ void render(Buffer& b,int start,int end){
+  for(int k=start;k<end;++k){auto y=engine.sample(patches[front]);b.setSample(0,k,y.l);b.setSample(1,k,y.r);}
+ }
+};
 struct Strip {
+ shared_ptr<SignatureVoice> signature;
+ void perform(Event e,double sr){if(signature)signature->note(e);else synth.event(t,e,sr);}
+ void generate(double sr,int pos,int end){if(signature)signature->render(bus,pos,end);else synth.render(t,bus,sr,pos,end);}
  Modulation mod;
  const Envelope *level=nullptr,*balance=nullptr;
  float gainAt(double at)const{return toGain(automatedGain(level,at,db.load())+automationAt(t.curve,at));}
@@ -181,7 +206,7 @@ struct Strip {
   vector<Event> events;
   for(auto& onset:performance(t,[&](double beat){return s.frame(beat,rate);})){
    auto n=onset.note;n.pitch=s.pitchFor(t,n.pitch);if(n.pitch<0||n.pitch>127||(t.sound==kit&&!t.padActive(n.pitch-36)))continue;
-   events.push_back({onset.start,n.pitch,n.vel,n.id,onset.until});
+   events.push_back({onset.start,n.pitch,n.vel,n.id,onset.until,0,n.expression});
    events.push_back({onset.until,n.pitch,0,n.id});
   }
   std::sort(events.begin(),events.end(),[](auto a,auto b){return a.time<b.time||(a.time==b.time&&a.vel<b.vel);});
@@ -236,7 +261,9 @@ struct Strip {
     if(it->uid==uid&&it->key==key&&it->vel>0&&it->until>=at)return true;
    return false;
   };
-  if(instrument){
+  if(signature){
+   for(auto& e:sounding)if(e.vel>0&&!stays(e.time,e.uid,e.key)){signature->engine.up(e.uid);e={};}
+  }else if(instrument){
    for(auto& e:sounding)if(e.vel>0&&!stays(e.time,e.uid,e.key)){
     midiAttack(e.key,0,0);e={};
    }
@@ -248,8 +275,12 @@ struct Strip {
  bool audible=true,direct=true;
  std::atomic<float> peak{0},reduction{0},db,pan;
  explicit Strip(Track& track):t(track),db(t.db),pan(t.pan){midi.ensureSize(65536);}
- void reset(){synth.voices={};voicesByKey={};before.clear();after.clear();if(duck)duck->reset();}
+ void reset(){if(signature)signature->engine.panic();synth.voices={};voicesByKey={};before.clear();after.clear();if(duck)duck->reset();}
  void prepare(const Song& s,double rate,bool offline,const Catalog& trusted,bool suspended,Strip* previous,const EditorLink* link,LoadFailures* missing){
+  if(t.sound==singularity){
+   if(previous&&previous->signature&&previous->t.signature==t.signature&&previous->synth.bpm==s.bpm)signature=previous->signature;
+   else signature=make_shared<SignatureVoice>(*t.signature,rate,s.bpm);
+  }
   synth.bpm=s.bpm;parent=s.index(t.parent);sendIdx=s.index(t.sendBus);keyIndex=s.index(t.side);
   for(auto id=t.parent;id;id=s.tracks[s.index(id)].parent)++depth;
   if(!suspended&&t.sound==external){
@@ -276,6 +307,12 @@ struct Strip {
    catch(const std::exception& ex){if(!missing)throw;(*missing)[t.id]=ex.what();}
   }
  }
+ void signatureEvent(Event ev){
+  if(ev.vel>0){
+   for(auto& v:sounding)if(!v.vel||!signature->engine.find(v.uid)){v=ev;break;}
+  }else for(auto& v:sounding)if(v.uid==ev.uid){v={};break;}
+  signature->note(ev);
+ }
  void chase(Frame start,double rate){
   needChase=false;
   if(!start||!t.midi()||t.sound==kit||(t.sound>=kick&&t.sound<=hats)||t.sound==sampler
@@ -289,7 +326,9 @@ struct Strip {
    // on the audio callback. Exact-boundary starts are handled by source().
    for(int i=0;i<32&&next!=positions.begin();++i){
     const auto& ev=events[*--next];if(ev.until<=start)continue;
-    if(instrument){
+    if(signature){
+     if(!signature->engine.find(ev.uid))signatureEvent(ev);
+    }else if(instrument){
      if(midi.getNumEvents()>=1500)break;
      if(std::none_of(sounding.begin(),sounding.end(),[&](auto& v){return v.vel&&v.uid==ev.uid;}))scoreNote(ev,0);
     }else{
@@ -300,7 +339,7 @@ struct Strip {
   }
  }
  void source(const Song& s,double rate,Frame start,int n,bool running,const ClockInfo& clock,int monitor=0){
-  bus.clear();int offset=0;
+  bus.clear();int offset=0;if(signature)signature->sync();
   if(middle.load()&4){
    reading=middle.exchange(reading)&3;
    releaseMoved(playingEvents(),start,rate);needChase=true;
@@ -329,10 +368,10 @@ struct Strip {
       scoreNote(*it,k);
      }
     }
-    else {if(k>offset)synth.render(t,bus,rate,offset,k);offset=k;synth.event(t,*it,rate);}
+    else {if(k>offset)generate(rate,offset,k);offset=k;if(signature)signatureEvent(*it);else perform(*it,rate);}
    }
   }
-  if(instrument)instrument->process(bus,midi,n,clock);else synth.render(t,bus,rate,offset,n);
+  if(instrument)instrument->process(bus,midi,n,clock);else generate(rate,offset,n);
   midi.clear();bus.applyGain(0,n,toGain(t.trim)*(t.polarity?-1.f:1.f));
   if(monitor!=1)fx.run(bus,midi,n,clock);
   if(!monitor)before.run(bus,n);
@@ -434,6 +473,7 @@ struct Renderer {
   for(auto& strip:strips){
    int prev=old.song.index(strip->t.id);if(prev<0)continue;
    auto& last=*old.strips[prev];
+   if(strip->signature&&strip->signature==last.signature){strip->sounding=last.sounding;strip->releaseMoved(strip->events,at,rate);continue;}
    if(strip->instrument&&strip->instrument==last.instrument){
     strip->sounding=last.sounding;strip->voicesByKey=last.voicesByKey;
     strip->releaseMoved(strip->events,at,rate);
@@ -452,15 +492,16 @@ struct Renderer {
    }
   }
  }
- void live(int id,int note,float vel,int uid=0){
+ void live(int id,int note,float vel,int uid=0,Articulation art={}){
   auto* r=strip(id);if(!r||!r->t.midi()||((r->t.sound==external||r->t.sound==bankSound)&&!r->instrument))return;
   if(r->instrument)r->midiAttack(note,vel,0);
-  else r->synth.event(r->t,{0,note,vel,uid?uid:-note-1},rate);
+  else r->perform({0,note,vel,uid?uid:-note-1,0,0,art},rate);
  }
  void panic(int keep=0){
   for(auto& r:strips){
    if(r->t.id==keep)continue;
    r->needChase=true;
+   if(r->signature)r->signature->engine.panic();
    r->synth.voices={};r->sounding={};r->voicesByKey={};r->midi.clear();if(r->instrument){r->midi.addEvent(MidiMessage::allNotesOff(1),0);r->midi.addEvent(MidiMessage::allSoundOff(1),0);}
   }
  }

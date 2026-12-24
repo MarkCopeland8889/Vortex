@@ -1,5 +1,6 @@
 #pragma once
 #include "Ink.hpp"
+#include "../singularity/Panel.hpp"
 #include "Scanner.hpp"
 #include "LibraryPane.hpp"
 namespace va {
@@ -129,6 +130,7 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
  void pickTarget(int);
  void gainBar(Graphics&,Box,int,RGB);
  void magnet(Graphics&,Box,bool&);
+ void openSignature();
  void quantize();
  void legato(int mode=-1);
  void transpose(int,bool);

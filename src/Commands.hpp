@@ -148,8 +148,8 @@ inline void Studio::addTrack(int type){
  String instrumentId;
  if(type<0){
   StringArray items=sounds;items.set(external,"VST3 instrument...");
-  type=menu(items);
-  if(type<0)return;
+  items.remove(singularity);items.insert(0,sounds[singularity]);type=menu(items);
+  if(type<0)return;type=type?type-1:singularity;
  }
  if(type==bankSound){pickBank(true);return;}
  if(type==sampler){importFile({},true);return;}

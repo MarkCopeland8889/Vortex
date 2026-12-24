@@ -29,6 +29,9 @@ struct Panel final:j::Component,j::Timer,j::FileDragAndDropTarget{
     Str recipe="warm wide pad",recipeError;
     std::unique_ptr<Proposal> proposal;
     j::Array<j::File> personal;
+    std::function<void(const Sound&)> monitorPatch;
+    std::function<void(int,float)> hostNote;
+    std::function<void()> applyPatch,hostPlay;
     Skin skin;Session state;Sound compare;std::vector<Sound> sounds=factory();
     std::deque<Session> history,future;bool alternate=false,connected=false;
     Live live;j::AudioDeviceManager device;std::unique_ptr<j::MidiInput> input;
@@ -63,6 +66,7 @@ struct Panel final:j::Component,j::Timer,j::FileDragAndDropTarget{
     void say(Str s){message=s;msgAt=j::Time::getMillisecondCounterHiRes();repaint();}
     array<float,16> lastMacro{};
     void publish(){
+        if(monitorPatch){monitorPatch(state.sound);repaint();return;}
         live.box.publish(state);
         for(int i=0;i<16;++i)if(lastMacro[i]!=p().macro[i]){
             lastMacro[i]=p().macro[i];live.send({Command::MacroMove,i,lastMacro[i]});
@@ -79,11 +83,13 @@ struct Panel final:j::Component,j::Timer,j::FileDragAndDropTarget{
         p().transpose=offset;p().bpm=tempo;slot=env=0;publish();say(state.sound.description);
     }
     void stop(){
+        if(hostNote){releaseKeys();return;}
         for(int i=0;i<256;++i)if(playing[i])suppressed[i]=true;
         live.send({Command::Stop});playing.fill(0);shift=false;mouseNote=0;
     }
     void listen(int i=-1){stop();live.send({Command::Play,i});}
     void timerCallback()override{
+        if(monitorPatch){if(!typing&&hasKeyboardFocus(false))poll();repaint();return;}
         if(live.ready.load(std::memory_order_acquire)){
             if(live.capture.count>0){remember();state.song=live.capture;state.song.sort();selected=-1;publish();say("Captured "+Str(state.song.count)+" notes. Open Sequencer to edit.");}
             live.ready.store(false,std::memory_order_release);
@@ -98,6 +104,7 @@ struct Panel final:j::Component,j::Timer,j::FileDragAndDropTarget{
         return down && !suppressed[code] && !playing[code];
     }
     void poll(){
+        if(hostNote){for(int i=0;keyboard[i];++i){int c=keyboard[i];bool down=j::KeyPress::isKeyCurrentlyDown(c);if(!playing[c]&&down){playing[c]=12*(octave+1)+i;hostNote(playing[c],.78f);}else if(!down&&playing[c])hostNote(std::exchange(playing[c],0),0);}return;}
         auto down=[](int key){return j::KeyPress::isKeyCurrentlyDown(key);};
         auto mods=j::ModifierKeys::getCurrentModifiersRealtime();
         if(shift!=mods.isShiftDown()){shift=!shift;live.send({Command::Pedal,0,shift?1.f:0.f});}
@@ -122,6 +129,7 @@ struct Panel final:j::Component,j::Timer,j::FileDragAndDropTarget{
         Hit h;h.key=h.trigger=h.root=n;h.id=h.gesture=serial++;live.send({Command::Down,0,0,h});return h.id;
     }
     void releaseKeys(){
+        if(hostNote){for(int& n:playing)if(n)hostNote(std::exchange(n,0),0);if(mouseNote)hostNote(std::exchange(mouseNote,0),0);return;}
         for(int i=0;i<256;++i)if(int id=std::exchange(playing[i],0)){
             if(i=='Z'||i=='X'||i=='C'||i=='V')releaseChord(id);else live.send({Command::Up,id});
         }
@@ -133,6 +141,7 @@ struct Panel final:j::Component,j::Timer,j::FileDragAndDropTarget{
         if(typing)return false;
         if(building && key.getKeyCode()==j::KeyPress::escapeKey){endRecipe(false);return true;}
         if(building && key.getModifiers().isCtrlDown())return true;
+        if(monitorPatch&&key.getKeyCode()==j::KeyPress::spaceKey){hostPlay();return true;}
         if(key.getKeyCode()==j::KeyPress::spaceKey){if(live.running||live.rec)stop();else listen();return true;}
         if(key.getKeyCode()==j::KeyPress::escapeKey){stop();return true;}
         if(key.getModifiers().isCtrlDown()){
@@ -217,6 +226,7 @@ struct Panel final:j::Component,j::Timer,j::FileDragAndDropTarget{
         held.move(sat((pt.x-r.getX())/r.getWidth()),sat((pt.y-r.getY())/r.getHeight()));
     }
     void mouseUp(const j::MouseEvent&)override{
+        if(hostNote&&mouseNote)hostNote(std::exchange(mouseNote,0),0);
         if(mouseNote){if(mouseNote<0)releaseChord(-mouseNote);else live.send({Command::Up,mouseNote});mouseNote=0;}
         held={};repaint();
     }
@@ -287,17 +297,18 @@ struct Panel final:j::Component,j::Timer,j::FileDragAndDropTarget{
         button(g,{767,16,62,34},"Redo",[this]{changeTime(true);});
         button(g,{845,16,85,34},"Open",[this]{load();});
         button(g,{936,16,84,34},"Save",[this]{save(false);});
-        button(g,{1026,16,130,34},"Bounce WAV",[this]{save(true);},true,mint);
+        if(applyPatch)button(g,{1026,16,130,34},"Apply to track",applyPatch,true,mint);else button(g,{1026,16,130,34},"Bounce WAV",[this]{save(true);},true,mint);
         const Words tabs{"Synth","Source editor","Modulation","Routing","Effects","Sequencer","Presets"};
         float left=24;
-        for(int i=0;i<tabs.size();++i){
+        for(int i=0;i<tabs.size();++i){if(monitorPatch&&i==5)continue;
             float width=i==1||i==2?133.f:i==5?123.f:94.f;
             Rect r{left,73,width,40};label(g,r,tabs[i],16,page==i?ink:grey,0,true);
             if(page==i)box(g,{left+10,111,width-20,3},violet,2);
             hit(r,tabs[i],[this,i]{page=i;});left+=width+3;
         }
+        if(!monitorPatch)control(g,{968,77,188,31},"Transpose",p().transpose,-24,24,violet);
         button(g,{847,77,111,31},p().roles?"Roles on":"Roles off",[this]{remember();p().roles^=1;publish();},p().roles,mint);
-        control(g,{968,77,188,31},"Transpose",p().transpose,-24,24,violet);
+        if(monitorPatch)label(g,{968,77,188,31},"Vortex project pitch",15,grey,0);
         line(g,24,116,1156,116,edge);
     }
     void cycleSound(int step){
@@ -677,6 +688,7 @@ struct Panel final:j::Component,j::Timer,j::FileDragAndDropTarget{
     void audition(bool useNew){
         if(useNew&&!proposal)return;
         stop();candidateActive=useNew;
+        if(monitorPatch){monitorPatch(useNew?proposal->candidate:state.sound);return;}
         if(useNew){
             auto temp=std::make_unique<Session>(state);temp->sound=proposal->candidate;live.box.publish(*temp);
         }else live.box.publish(state);
@@ -689,7 +701,7 @@ struct Panel final:j::Component,j::Timer,j::FileDragAndDropTarget{
             if(result.error.isNotEmpty())recipeError=result.error;
             else proposal=std::make_unique<Proposal>(std::move(result));
         }catch(...){recipeError="Could not validate that sound.";}
-        if(proposal)audition(true);else{stop();live.box.publish(state);candidateActive=false;}
+        if(proposal)audition(true);else{stop();if(monitorPatch)monitorPatch(state.sound);else live.box.publish(state);candidateActive=false;}
     }
     void endRecipe(bool apply){
         stop();
@@ -768,6 +780,10 @@ struct Panel final:j::Component,j::Timer,j::FileDragAndDropTarget{
             control(g,{135+i*128.5f,532,121.5f,44},"M "+Str(index+1),p().macro[index],0,1,violet);
         }
         box(g,{24,593,1132,152},card,10);
+        if(hostNote){
+            button(g,{39,607,138,33},"Play / Stop",hostPlay);
+            label(g,{190,607,934,33},"Live preview through Vortex. Apply to track saves the patch. Closing cancels.",16,mint);
+        }else{
         button(g,{39,607,108,33},live.running?"Stop":"Play take",[this]{if(live.running)stop();else listen();},live.running,mint);
         button(g,{155,607,94,33},live.rec?"Finish":"Record",[this]{if(live.rec)live.send({Command::Finish});else{stop();live.send({Command::Record});}},live.rec,rose);
         button(g,{257,607,88,33},"Panic",[this]{stop();});
@@ -778,6 +794,7 @@ struct Panel final:j::Component,j::Timer,j::FileDragAndDropTarget{
         label(g,{690,607,131,33},shift?"Sustaining":"Shift sustain",14,shift?mint:grey,0,true);
         for(int i=0;i<4;++i){
             button(g,{825+79.f*i,607,72,33},Words{"Z   C","X   G/B","C   Am","V   F"}[i],[this,i]{mouseNote=-harmony(i);},playing["ZXCV"[i]]!=0,shades[i],true);
+        }
         }
         float width=1098.f/21;
         for(int black=0;black<2;++black){
@@ -791,12 +808,13 @@ struct Panel final:j::Component,j::Timer,j::FileDragAndDropTarget{
                     box(g,r,heldNow?mint:black?bg:Color(0xffe1e1ec),4);
                     if(i<16)label(g,r.removeFromBottom(25),Str::charToString(keyboard[i]),14,black&&!heldNow?ink:bg,0,true);
                     r.setHeight(black?49.f:78.f);
-                    hit(r,pitchLabel(key),[this,key]{mouseNote=trigger(key);},true);
+                    hit(r,pitchLabel(key),[this,key]{if(hostNote){hostNote(key,.78f);mouseNote=key;}else mouseNote=trigger(key);},true);
                 }
                 if(!isBlack)++white;
             }
         }
         label(g,{24,750,723,32},message,14,grey);
+        if(monitorPatch)return;
         label(g,{752,750,291,32},live.online?Str(live.sr.load())+" Hz    "+Str(live.buffer.load())+" frames    "+Str(live.active.load())+" voices":"Listening study   /   Offline",14,grey,2);
         box(g,{1056,764,100,5},edge);box(g,{1056,764,100*std::sqrt(peak),5},mint);
     }

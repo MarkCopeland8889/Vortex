@@ -273,7 +273,7 @@ inline void Studio::applySound(SoundChoice opt,bool add){
 inline void Studio::chooseSound(){
  if(!tr())return;
  if(tr()->sound==external){pluginWindow();return;}
- PopupMenu choose;
+ PopupMenu choose;choose.addItem(1+singularity,sounds[singularity]);choose.addSeparator();
  for(int i=keys;i<=lead;++i){
   PopupMenu sub;sub.addItem(i+1,sounds[i]);
   int n=0;for(auto& patch:patches){if(patch.kind==i)sub.addItem(100+n,patch.name,true,tr()->patchName==patch.name);++n;}
@@ -329,7 +329,14 @@ inline void Studio::drawSynth(Graphics& g,Box b){
  if(edgeX>hx+785)button(g,{hx+683,y,92,29},"Presets",[this]{presets(0);});
  if(edgeX>hx+900)button(g,{hx+781,y,108,29},"Reset to T1",[this]{resetTimes();});
  y+=40;int cw=(edgeX-450)/3;
- if(t.sound==bankSound){
+ if(t.sound==singularity){
+  button(g,{17,y,206,30},"VORTEX Singularity",[this]{openSignature();},true,mint);
+  button(g,{233,y,206,30},t.patchName,[this]{
+   StringArray choices;for(auto& sound:signatureSounds())choices.add(sound.name);
+   int n=menu(choices);if(n>=0)edit("Singularity preset",[&](Song& s){s.track(selected)->setSignature(signatureSounds()[n]);});
+  });
+  label(g,{452,y,edgeX-470,30},"Open the editor or choose a sound",14,quiet);
+ }else if(t.sound==bankSound){
   button(g,{17,y,177,30},"Browse sounds",[this]{pickBank(false);},true,color);
   label(g,{207,y,edgeX-510,30},t.soundFile,14,quiet);
  }else if(t.sound==external){
@@ -594,4 +601,23 @@ inline void Studio::drawAudio(Graphics& g,Box b){
   rule(g,j+view.getX(),view.getCentreY()-h,1,h*2,col);}
  bind(view,"Seek inside audio",[this,view]{seek(region()->at+region()->len*(mouse.x-view.getX())/view.getWidth());});
 }
+}
+
+inline void va::Studio::openSignature(){
+ auto* channel=engine.newest->strip(selected);if(!channel||!channel->signature||!tr()->signature)return;
+ auto voice=channel->signature;auto original=tr()->signature;int id=selected;
+ auto panel=make_unique<sg::Panel>(dataRoot().getChildFile("Singularity"),false);
+ auto* ui=panel.get();ui->state.sound=*original;ui->compare=*original;ui->message="Type A W S E D F to play";
+ ui->hostNote=[this,id](int n,float v){engine.send({Action::trigger,id,n,v});};
+ ui->monitorPatch=[voice](const sg::Sound& s){voice->publish(s);};
+ ui->hostPlay=[this]{playStop();};
+ ui->applyPatch=[ui]{if(auto* d=ui->findParentComponentOfClass<DialogWindow>())d->exitModalState(1);};
+ ui->startTimerHz(24);releaseKeys();
+ auto bounds=Desktop::getInstance().getDisplays().getPrimaryDisplay()->userArea;
+ auto scale=std::min({1.f,(bounds.getWidth()-60.f)/1180,(bounds.getHeight()-90.f)/790});
+ ui->setSize(int(1180*scale),int(790*scale));
+ auto result=DialogWindow::showModalDialog("VORTEX Singularity",ui,this,back,true,true,true);
+ ui->releaseKeys();voice->publish(*original);
+ if(result==1&&song.track(id)&&song.track(id)->signature==original)
+  edit("Applied Singularity sound",[&](Song& s){s.track(id)->setSignature(ui->state.sound);});
 }

@@ -123,6 +123,18 @@ struct SessionIO {
     FIELD(z,t,decay);FIELD(z,t,sustain);FIELD(z,t,drive);
    }
    FIELD(z,t,tone);FIELD(z,t,attack);FIELD(z,t,release);FIELD(z,t,detune);FIELD(z,t,blend);FIELD(z,t,sub);
+   if(t.sound==singularity){
+    auto state=std::make_unique<sg::Session>();
+    if(loading){
+     MemoryOutputStream bytes;auto data=z.getStringAttribute("singularity");
+     require(data.length()<22000000&&Base64::convertFromBase64(bytes,data),"Bad Singularity state");
+     MemoryInputStream input(bytes.getData(),bytes.getDataSize(),false);sg::Fields{nullptr,&input}.visit(*state);
+     t.setSignature(state->sound);
+    }else{
+     state->sound=*t.signature;MemoryOutputStream bytes;sg::Fields{&bytes,nullptr}.visit(*state);
+     z.setAttribute("singularity",Base64::toBase64(bytes.getData(),bytes.getDataSize()));
+    }
+   }
    if(t.sound==bankSound){FIELD(z,t,soundFile);FIELD(z,t,program);}envelopes(z,t.lanes);
    if(!loading||z.hasAttribute("padSide")){FIELD(z,t,padSide);FIELD(z,t,factory);FIELD(z,t,unpitched);}
    FIELD(z,t,root);FIELD(z,t,instrument);FIELD(z,t,voiceState);audio(z,t.sample);chain(z,t.inserts);
@@ -138,7 +150,12 @@ struct SessionIO {
    seq(z,"region",t.clips,[&](XmlElement& y,Region& c){
     FIELD(y,c,id);FIELD(y,c,name);FIELD(y,c,at);FIELD(y,c,len);FIELD(y,c,offset);FIELD(y,c,reverse);
     FIELD(y,c,gain);FIELD(y,c,fadeIn);FIELD(y,c,fadeOut);audio(y,c.audio);
-    seq(y,"note",c.notes,[&](XmlElement& w,Note& n){FIELD(w,n,id);FIELD(w,n,pitch);FIELD(w,n,at);FIELD(w,n,len);FIELD(w,n,vel);if(!loading||w.hasAttribute("tie")){FIELD(w,n,tie);}});
+    seq(y,"note",c.notes,[&](XmlElement& w,Note& n){FIELD(w,n,id);FIELD(w,n,pitch);FIELD(w,n,at);FIELD(w,n,len);FIELD(w,n,vel);if(!loading||w.hasAttribute("tie")){FIELD(w,n,tie);}
+     auto& a=n.expression;
+     if(loading?w.hasAttribute("role"):a.count!=1||a.role||a.pass){
+      FIELD(w,a,role);FIELD(w,a,root);FIELD(w,a,count);FIELD(w,a,rank);FIELD(w,a,order);FIELD(w,a,pass);
+     }
+    });
    });
   });
 #undef FIELD

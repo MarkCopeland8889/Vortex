@@ -1,7 +1,7 @@
 #pragma once
 #include "Document.hpp"
 namespace va {
-struct Event {Frame time=0;int key=0;float vel=0;int uid=0;Frame until=0;int gesture=0;};
+struct Event {Frame time=0;int key=0;float vel=0;int uid=0;Frame until=0;int gesture=0;Articulation expression{};};
 struct Voice {
  int key=0,uid=0,kind=0;Frame offset=0;
  double phase=0,phase2=0,sub=0,pos=0,step=0,drift=0,sampleSpeed=0;

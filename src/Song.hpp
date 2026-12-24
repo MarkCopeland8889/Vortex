@@ -1,5 +1,6 @@
 #pragma once
 #include "Plugins.hpp"
+#include "../singularity/Session.hpp"
 namespace va {
 
 struct BankEntry {const char* group;const char* name;const char* sha;};
@@ -59,7 +60,11 @@ inline void saveAudio(const Audio& a,File dest){
  {auto w=soundWriter(tmp.getFile(),a.rate,32);require(w->writeFromAudioSampleBuffer(a.b,0,a.b.getNumSamples()),"Audio write failed");}
  require(tmp.overwriteTargetFileWithTemporary(),"Unable to commit audio");
 }
-struct Note {int pitch=60; double at=0,len=.5;float vel=.8f;Id id=0,tie=0;};
+struct Articulation {
+ int root=60,role=0,rank=0,count=1,order=0,pass=0;
+};
+inline const vector<sg::Sound>& signatureSounds(){static const auto data=sg::factory();return data;}
+struct Note {int pitch=60; double at=0,len=.5;float vel=.8f;Id id=0,tie=0;Articulation expression{};};
 struct Point {double at;float db;float bend=0;};
 struct Envelope {
  String target,name;
@@ -123,8 +128,8 @@ struct Fx {
  // Remember manual panel values by stable parameter ID over the opaque preset.
  std::map<String,float> settings;
 };
-enum Sound {keys,bass,pad,pluck,lead,kick,snare,hats,wave,sampler,kit,external,group,bankSound};
-inline const StringArray sounds{"Velvet keys","Sub bass","Halo pad","Glass pluck","Saw lead","Kick","Snare","Hi-hat","Audio","Sampler","Sampler Pad","VST3","Group","Sound library..."};
+enum Sound {keys,bass,pad,pluck,lead,kick,snare,hats,wave,sampler,kit,external,group,bankSound,singularity};
+inline const StringArray sounds{"Velvet keys","Sub bass","Halo pad","Glass pluck","Saw lead","Kick","Snare","Hi-hat","Audio","Sampler","Sampler Pad","VST3","Group","Sound library...","VORTEX Singularity"};
 inline const uint32 palette[]={0xffad96ff,0xff52ccba,0xff669ff0,0xfff6ae65,0xffec859b,0xff75bcf6,0xff9ed57c,0xffd88bdf,0xff7891ef,0xffc49cff};
 struct Patch {
  const char* name;
@@ -161,6 +166,7 @@ inline constexpr Patch patches[]{
 inline const StringArray padLabels{"Kick","Rim","Snare","Clap","Snare 2","Low tom","Closed hat","Mid tom","Pedal","High tom","Open hat","Conga","Clave","Crash","Shaker","Ride"};
 #include "Programs.hpp"
 struct Track {
+ shared_ptr<const sg::Sound> signature;
  Id id=0;String name;int colour=0,sound=keys,parent=0;
  float db=0,pan=0,tone=.65f,attack=.008f,release=.32f,detune=.09f,blend=.25f,sub=.15f;
  bool mute=false,solo=false,ghost=false,polarity=false,postKey=false,preSend=false;
@@ -182,9 +188,14 @@ struct Track {
  Automation lanes;
  bool midi()const{return sound!=wave&&sound!=group;}
  Region* clip(int idToFind){for(auto& c:clips)if(c.id==idToFind)return &c;return nullptr;}
+ void setSignature(const sg::Sound& value){
+  signature=make_shared<const sg::Sound>(value);patchName=String(value.name).substring(0,128);
+ }
  void preset(int type){
+  signature.reset();
   oscA=oscB=interval=mode=0;patchName={};noise=resonance=env=wobble=drive=0;width=.32f;decay=.4f;sustain=1;
   unpitched=false;sound=type;attack=.006f;release=.22f;tone=.68f;blend=.24f;sub=.1f;detune=.06f;
+  if(type==singularity)setSignature(signatureSounds().front());
   if(type==pad){attack=.16f;release=.6f;tone=.43f;blend=.52f;detune=.12f;}
   if(type==bass){attack=.004f;release=.08f;tone=.36f;sub=.52f;detune=0;}
   if(type==pluck){attack=.002f;release=.12f;tone=.78f;blend=.46f;}
@@ -349,7 +360,7 @@ inline void Song::validate()const{
  for(auto& t:tracks){
   checkId(t.id);checkFX(t.inserts);t.lanes.check();
   if(t.sound==bankSound)require(t.soundFile.isNotEmpty()&&t.soundFile.length()<420&&!t.soundFile.contains("..")&&!t.soundFile.containsAnyOf(":\\")&&!t.soundFile.startsWith("/")&&t.program>=0&&t.program<65536,"Invalid instrument reference");
-  require(t.name.isNotEmpty()&&t.name.length()<=128&&t.colour>=0&&t.colour<10&&t.sound>=keys&&t.sound<=bankSound&&t.root>=0&&t.root<=127&&
+  require(t.name.isNotEmpty()&&t.name.length()<=128&&t.colour>=0&&t.colour<10&&t.sound>=keys&&t.sound<=singularity&&(t.sound!=singularity||t.signature)&&t.root>=0&&t.root<=127&&
    (t.sound!=external||pluginKey(t.instrument))&&t.voiceState.length()<=8000000,"Invalid track");
   require(t.oscA>=0&&t.oscA<=5&&t.oscB>=0&&t.oscB<=5&&t.interval>=-24&&t.interval<=24&&t.mode>=0&&t.mode<=2&&
    finite(t.noise,0,1)&&finite(t.resonance,0,1)&&finite(t.env,-1,1)&&finite(t.wobble,0,1)&&finite(t.width,.05,.95)&&finite(t.decay,0,4)&&finite(t.sustain,0,1)&&finite(t.drive,0,1)&&t.patchName.length()<129,"Invalid synth patch");
@@ -364,7 +375,8 @@ inline void Song::validate()const{
   for(auto& c:t.clips){
    checkId(c.id);require(t.sound!=group && (bool)c.audio==(t.sound==wave)&&c.name.length()<=128&&finite(c.at,0,100000)&&finite(c.len,.00001,100000)&&finite(c.offset,0,10000)&&finite(c.fadeIn,0,10000)&&finite(c.fadeOut,0,10000)&&finite(c.gain,0,100),"Invalid region");
    if(c.audio)require(c.notes.empty()&&c.offset+duration(c)<c.audio->seconds()+.001,"Region exceeds source");
-   for(auto n:c.notes){checkId(n.id);require(n.pitch>=0&&n.pitch<128&&finite(n.vel,0,1)&&finite(n.at,-100000,100000)&&finite(n.len,.000001,100000),"Invalid MIDI note");}
+   for(auto n:c.notes){checkId(n.id);auto& a=n.expression;
+    require(a.root>=0&&a.root<128&&a.role>=0&&a.role<=6&&a.count>0&&a.count<=16&&a.rank>=0&&a.rank<a.count&&a.order>=0&&a.order<a.count&&a.pass>=0&&a.pass<16,"Invalid note articulation");require(n.pitch>=0&&n.pitch<128&&finite(n.vel,0,1)&&finite(n.at,-100000,100000)&&finite(n.len,.000001,100000),"Invalid MIDI note");}
   }
  }
 }

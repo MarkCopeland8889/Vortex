@@ -32,10 +32,19 @@ void clearRuns(){
  soundingCount.fill(0);pedalDown=physicalPedal=shiftDown=false;
 }
 void eventLog(const Run& r,const ActiveTone& tone,float v){
- live->live(r.dest,tone.sound,v,-tone.id);
+ Articulation art;
+ if(!r.manual&&r.count>1){
+  art.root=r.source%128;art.count=r.count;art.pass=r.tab;
+  for(int k=0;k<r.count;++k)if(r.notes[k]==tone.key)art.rank=k;
+  if(r.mode&&r.index>0)art.rank=r.sequence[r.index-1]%r.count;
+  art.order=r.mode?std::max(0,r.index-1)%r.count:art.rank;
+  int interval=(tone.key-art.root+132)%12;
+  art.role=interval==0?sg::Root:interval==3||interval==4?sg::Third:interval==7?sg::Fifth:interval==10||interval==11?sg::Seventh:sg::Extension;
+ }
+ live->live(r.dest,tone.sound,v,-tone.id,art);
  auto& count=soundingCount[tone.sound];count=std::max(0,count+(v>0?1:-1));lit[tone.sound]=count>0;
  if(!capturing||take.audio||lead)return;
- if(take.events.size()<65000)take.events.push_back({take.used,tone.key,v,tone.id,0,r.group});
+ if(take.events.size()<65000)take.events.push_back({take.used,tone.key,v,tone.id,0,r.group,art});
  else{take.full=true;overflow=true;}
 }
 void silence(Run& r,int i){

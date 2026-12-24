@@ -45,7 +45,7 @@ struct Take {
     if(end<=e.time)return;
     double at=song.beatAt(start+e.time,rate),length=song.beatAt(start+end,rate)-at;
     at=std::max(0.,at-origin+offsets[e.gesture]);
-    song.note(c,e.key,at,length,e.vel);c.len=std::max(c.len,at+length);
+    song.note(c,e.key,at,length,e.vel);c.notes.back().expression=e.expression;c.len=std::max(c.len,at+length);
    };
    for(auto e:events){
     if(e.vel>0){
