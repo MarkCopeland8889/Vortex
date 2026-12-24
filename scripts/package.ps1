@@ -8,8 +8,8 @@ if(Test-Path -LiteralPath $dest){throw "Folder already exists. Use -Name Vortex-
 $exe=Join-Path $root 'build\Release\Vortex.exe'
 $artifacts=Join-Path $root 'build\Release\verification'
 $build=(Get-Item -LiteralPath $exe)
-if ($build.VersionInfo.ProductName -ne 'Vortex' -or $build.VersionInfo.OriginalFilename -ne 'Vortex.exe'){throw 'Incorrect app identity'}
-foreach($file in @('results.txt','bank.txt','interface.txt','live-editor.txt','library.txt','browser.txt','performance.txt','release04.txt')){
+if ($build.VersionInfo.ProductVersion -ne '0.5.0' -or $build.VersionInfo.ProductName -ne 'Vortex' -or $build.VersionInfo.OriginalFilename -ne 'Vortex.exe'){throw 'Incorrect app identity'}
+foreach($file in @('results.txt','bank.txt','interface.txt','live-editor.txt','library.txt','browser.txt','performance.txt','release04.txt','release05.txt')){
  $result=Get-Item -LiteralPath (Join-Path $artifacts $file)
  $last=Get-Content -LiteralPath $result.FullName -Tail 1
  if($build.LastWriteTimeUtc -gt $result.LastWriteTimeUtc -or $last -notmatch '^[1-9].*passed$'){throw "Re-run Release -Test first. $file is missing a current pass."}
@@ -50,15 +50,15 @@ Copy-Item -LiteralPath 'third_party/granite/LICENSE' -Destination (Join-Path $de
 Copy-Item -LiteralPath 'third_party/fst/LICENSE' -Destination (Join-Path $dest 'Notices\FST.txt')
 Copy-Item -LiteralPath 'third_party/JUCE/modules/juce_audio_processors_headless/format_types/VST3_SDK/LICENSE.txt' -Destination (Join-Path $dest 'Notices\VST3.txt')
 Copy-Item -LiteralPath 'scripts/bank.csv' -Destination (Join-Path $dest 'Notices\Effects.csv')
-foreach($asset in @('Violet Hours.wav','Violet Hours.vtxsong','score.mid','Library.vtxsong','Library.wav','Surge.vtxsong','Surge.wav')){
+foreach($asset in @('Singularity05.vtxsong','Singularity05.wav','Violet Hours.wav','Violet Hours.vtxsong','score.mid','Library.vtxsong','Library.wav','Surge.vtxsong','Surge.wav')){
  Copy-Item -LiteralPath (Join-Path $artifacts $asset) -Destination (Join-Path $dest 'Examples')
 }
-foreach($check in @('bank.txt','results.txt','interface.txt','stock.txt','sounds.txt','live-editor.txt','library.txt','browser.txt','performance.txt','release04.txt')){
+foreach($check in @('bank.txt','results.txt','interface.txt','stock.txt','sounds.txt','live-editor.txt','library.txt','browser.txt','performance.txt','release04.txt','release05.txt')){
  Copy-Item -LiteralPath (Join-Path $artifacts $check) -Destination (Join-Path $dest 'Checks')
 }
-foreach($view in @('Start','Arrange','Synth','Mixer','Filter','Pads','Voicing','Automation','Inserts','Piano','Library','AI','Edit','Pattern1','Pattern2','Pattern3')){
+foreach($view in @('Start','Arrange','Synth','Mixer','Filter','Pads','Voicing','Automation','Inserts','Piano','Library','AI','Edit','Pattern1','Pattern2','Pattern3','EQ','Dynamics','Singularity','Inserts05','Projects05')){
  Copy-Item -LiteralPath "build/Release/views/$view.png" -Destination (Join-Path $dest 'Previews')
 }
 python "$PSScriptRoot/manifest.py" $Name
 if($LASTEXITCODE){throw 'Portable build does not match the tested inputs'}
-Write-Output "Prepared $dest\Vortex.exe with $($bank.Count) Airwindows effects and 200 stock VST3 classes."
+Write-Output "Prepared $dest\Vortex.exe with Singularity, EQ, Dynamics, $($bank.Count) Airwindows effects and 200 stock VST3 classes."

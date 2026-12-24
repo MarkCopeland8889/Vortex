@@ -1,17 +1,32 @@
-# Vortex 0.4.0 for Windows x64
+# Vortex 0.5.0 for Windows x64
 
-Run Vortex.exe from the writable out/Vortex-0.4.0 folder. Keep the entire folder together, including Sounds, Processors, Airwindows, the two DLLs and Notices. This is a personal preview. No installer or account is needed.
+Run Vortex.exe from the writable out/Vortex-0.5.0 folder. Keep the entire folder together, including Sounds, Processors, Airwindows, the two DLLs and Notices. This is a personal preview. No installer or account is needed.
 
-## Start here in 0.4.0
+## Open a 0.4 song
 
-Use this build for new songs. The 0.3.3 executable stays separate for earlier work.
+Keep Vortex-0.4.0 beside Vortex-0.5.0. On the Projects screen, look for 0.4 beside the folder name. Use Refresh, Search songs or Next as needed. If your portable folder has a different name or location, use Open song and select the .vtxsong directly.
+
+Opening a 0.4 song makes a new unsaved session. Ctrl+S saves a 0.5 project with its own identity. Keep the earlier folder intact. The new build also reads the adjacent 0.4 plug-in registrations and global performance presets. A 0.5 song needs 0.5 to reopen it. If a VST3 has moved, check Repair plug-ins before saving.
+
+## Try the new instruments and effects
+
+- Choose Add track > VORTEX Singularity. In Instrument, open VORTEX Singularity, try a patch in the sound browser and play A W S E D F. Space controls the song. Apply to track saves the sound in your song. Closing the editor discards the preview. The session carries the patch, including imported sound data. Map a macro in Modulation, then choose Macro 1 through Macro 16 under Synth / VORTEX Singularity in the track automation picker.
+- Open Examples/Singularity05.vtxsong for a short two-track sound check. It has a silent trigger track feeding VORTEX Dynamics after VORTEX EQ. Play the WAV alongside the project for reference.
+- Turn Chords off and Arp on. Hold C and G, then add E. They now share the same pulse. The default runs low to high. An advanced order such as 3, 1 starts with the highest note of that triad, moves to C and then plays the remaining E. Each assigned chord trigger keeps its own Times.
+- In Piano roll, select notes or leave the selection empty for the entire region. Click Legato. Same pitch joins notes on each row. Any pitch ends each group at the next later start across the keyboard. A final note with no next start keeps its length. On a narrow panel look under Notes / zoom or Notes / Legato.
+- Choose Inserts > + Insert effect > VORTEX EQ, then Open VORTEX EQ. Click to add up to 20 points. Drag a point to set frequency and gain, scroll for width or right-click to bypass. Join on the left point shapes the connection to the next active point. Click the filter name for shelves and pass filters. Visualizer shows the current insert input.
+- Add VORTEX Dynamics to the track you want to turn down. In Inserts, click Key / Self and pick the trigger track. Open VORTEX Dynamics. Choose Volume for broad ducking, Overlap EQ for shared frequencies, or both. Start with Max duck at 4 dB. Lower Threshold until the reduction meter moves. Release sets how quickly the sound returns. Key trim changes detector sensitivity. Output adjusts the result.
+- Use Pencil range and drag across the graph. Drag an edge to resize. Each section has its own controls. Click the filter name to cycle through range gain, pass filters and shelves. The newest section wins in overlapping ranges. All bands edits the full-band detector and uncovered frequencies. In Limiter mode with Volume on, Ceiling caps the sample peak.
+- In either insert, use Space to play, Original to compare, Apply to commit or Cancel to discard. The main Inserts view also has an automatable Wet mix. Each active EQ or Dynamics adds 2,048 samples of processing delay, about 43 ms at 48 kHz. Use Direct while playing live if that feels slow. Exports compensate for the delay.
+
+## Keyboard and performance controls
 
 1. Choose Keys & voice. The typing keyboard starts on. Play A, S and D. Hold Shift to sustain. Esc releases the keys and switches typing off for commands. K brings it back. In Piano roll, F2 switches Select and Edit even while playing.
 2. In Piano roll turn on Chords, then choose Advanced. Select C4 on the lower keyboard. Use the voicing menu at right, or clear the notes and click the upper keys to draw your own. A purple mark identifies the editable notes. Mint shows what is sounding. Right-click a trigger to work silently.
 3. Click + beside Times to add T2. Choose a different voicing. Play C, D and C. The second C recalls T2. An assigned key remembers its own place, including when another key shares a note. Reset to T1 affects all keys in the chosen generator. All three resets every generator.
 4. Turn on Strum. At 120 BPM try 1/16 for a 125 ms gap per note. Play a handful of keys with Chords off, or hold a single chord trigger. Hold Shift as you lift the keys to finish the sweep. For Arp, lifting the keys stops new attacks. Sustain keeps already sounding notes until you release Shift.
 5. Click Edit next to Arp or Strum. Select note positions in the order you want to hear them. Click a step to remove it. Clear order restores automatic direction. T1 through T16 can have independent orders. Arp offers Per run, Per press, or Timelines. Timelines cycle passes during a hold. A new press starts the next timeline at T1. The last timeline wraps to the first.
-6. In Advanced Chords, choose the performance style per assignment. The order editors control speed, swing and optional divisions. Arp also has octave range and gate. Strum has a focus note for an accent. Manually played chords are gathered over 20 ms when either pattern is enabled. With both off, individual notes play immediately.
+6. In Advanced Chords, choose the performance style per assignment. The order editors control speed, swing and optional divisions. Arp also has octave range and gate. Strum has a focus note for an accent. Strum collects manual chords over 20 ms. Arp starts with the same interval and keeps accepting notes while keys are held. With both off, individual notes play immediately.
 7. Save preset writes both to This project and Global. Presets > Search all presets searches the performance and pad presets, native sounds and included sound libraries. Selecting an instrument sound here adds a track. Clear resets the current pattern. The project browser retains its saved copies.
 8. Before recording, use Rec Q and the adjacent division to snap each performed pattern by its first note. With Rec Q off the played starts are preserved. Playback uses the printed MIDI and ignores further changes to live order presets.
 
@@ -54,7 +69,7 @@ Right-click a pad for clipboard actions. Drag a pad to an audio lane for a rende
 
 Select the channel you want to hear and click Low latency in Piano roll or Instrument. Open the adjacent menu for Direct, Track FX and buffer size. In a narrow window the control reads LL.
 
-- Direct plays the selected instrument or audio lane. Track FX adds its inserts. Both skip other channels, sends, sidechains, delay compensation, master inserts and the master limiter. The master level still applies. Start with a comfortable monitoring volume. Click Low latency in the top toolbar to hear the full mix again. Offline export always uses the normal mix.
+- Direct plays the selected instrument or audio lane. Track FX adds its inserts. Both skip other channels, sends, external sidechains, delay compensation, master inserts and the master limiter. Track FX retains the latency of its own inserts. The master level still applies. Start with a comfortable monitoring volume. Click Low latency in the top toolbar to hear the full mix again. Offline export always uses the normal mix.
 - If the selected channel is the only one playing, turn Low latency off. If a processor stops responding, use the project menu > Reload audio engine. This restores the full mix and reloads saved plug-in settings. It can interrupt tails. Seeking into held notes replays them from their attack. Drum hits and one-shot samples wait for the next hit.
 - Buffer choices start at 32 samples. The driver decides which hardware sizes are available. A processing-only choice splits Vortex's work into smaller blocks inside the current device buffer. The status bar reports the actual device size. Changing device buffers may interrupt playback. Use a larger size if you hear crackles. Disable the mode before recording a mix or another track's output.
 
@@ -103,7 +118,7 @@ Use 0.3.3 for older projects. This preview writes and reads version 3 songs. Kee
 
 1. Choose Open demo song on the Violet Hours screen, or press Enter.
 2. Press Space. The eight bars repeat while Cycle is on. Press Home to return to the beginning. If you hear nothing, use the gear to select an output under Audio & MIDI.
-3. Press X for the mixer. On Sub bass, click Key Kick and turn the sidechain off. Listen for the difference at each kick. Ctrl+Z restores the setting. Shift+X opens the mixer in a separate window.
+3. On Sub bass, open Inserts, click 0.4 Duck and turn the original sidechain off. Listen for the difference at each kick. Ctrl+Z restores the setting. Shift+X opens the mixer in a separate window.
 4. Double-click a colored region, drag a note and press Space to audition the change. Press Ctrl+Shift+S to keep your version in its own folder.
 
 Examples contains a rendered stereo WAV, a Vortex song and a MIDI score. The built-in demo opens a new copy. You can also open the song from disk with Ctrl+O.
@@ -133,7 +148,7 @@ Capture uses RAM. Keep audio takes under four minutes or 32 million frames, whic
 ## Mix and use plug-ins
 
 - X opens the docked mixer. Adjust level and pan or use M and S on each channel. Choose Routing for trim, polarity and a pre- or post-fader send to a group.
-- On the receiving channel, choose Sidechain and pick a source. Adjust Key trim in Inserts. Use the source channel's silent-key option if it should drive the detector without reaching the mix. The Master strip has independent Granite limiter controls for drive and ceiling.
+- On the receiving channel, insert VORTEX Dynamics and choose a source with Key / Self. Adjust Key trim in its editor. Use the source channel's silent-key option if it should drive the detector without reaching the mix. The Master strip has independent Granite limiter controls for drive and ceiling.
 - Click + Insert to choose one of 100 included Airwindows effects. Right-click an existing insert for order, copy, duplication and removal.
 - For another installed instrument or effect, choose Scan plug-ins and select a trusted VST3 file or bundle. Then use Add track for instruments or Inserts for effects. Scanning uses a child process. Playback loads trusted processors in the app. Native editor changes are audible as you make them. Leave installed plug-ins available when reopening a song.
 
@@ -143,7 +158,7 @@ Ctrl+S saves. Ctrl+Shift+S saves a new copy. Back up the whole project folder, i
 
 An unavailable plug-in opens a repair copy. Working channels remain playable. A missing instrument stays silent and a missing insert is skipped, so the mix can sound different. The original is protected. Choose Repair plug-ins in the project menu to see the track, the unavailable slot and its load error. Restore the file or rescan, then retry. Save the recovered mix under a new name after listening. Audio export waits for repair or an explicit bypass or removal. MIDI export is available.
 
-Songs saved by 0.4.0 remember each plug-in's name, maker, class and role. Vortex can reconnect a moved class if exactly one installed registration matches. If a plug-in crashes on load, choose Open safe copy on the home screen or use Ctrl+Shift+O. This deliberately suspends all external instruments and inserts. Use Enable plug-ins after fixing the problem.
+Songs saved by 0.4.0 and 0.5.0 remember each plug-in's name, maker, class and role. Vortex can reconnect a moved class if exactly one installed registration matches. If a plug-in crashes on load, choose Open safe copy on the home screen or use Ctrl+Shift+O. This deliberately suspends all external instruments and inserts. Use Enable plug-ins after fixing the problem.
 
 If the app detects a changed WAV, restore the matching original recording from a backup. New saves store a SHA-256 checksum for each recording.
 
