@@ -49,6 +49,9 @@ bool interfaceCheck(j::File dir){
         panel.reuse(dir.getChildFile("Arpeggio.vsg"));
         if(dir.getChildFile("Arpeggio.vsg").existsAsFile())check(panel.state.song.count==30 && panel.state.sound.defined==15);
         panel.chooseSound(0);
+        panel.playing['A']=123;panel.stop();check(!panel.mayStrike('A',true));
+        check(!panel.mayStrike('A',false));check(panel.mayStrike('A',true));
+        log+="PASS panic waits for held typing keys to be released before retriggering\n";
         auto& l=panel.live;l.engine.prepare(48000);
         float buffer[2][256]{};float* ptrs[]={buffer[0],buffer[1]};
         auto block=[&](){l.audioDeviceIOCallbackWithContext(nullptr,0,ptrs,2,256,{});};

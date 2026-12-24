@@ -61,6 +61,12 @@ inline bool verify(j::File dir,bool reopen){
             expect(full.count==maxNotes && full.notes.back().hit.pass==15,"Bounded 16-pass arpeggio");
             auto bad=dir.getChildFile("Bad.vsg");bad.replaceWithText("Invalid");
             expect(!loadSession(bad,*song) && song->sound.name=="Felt and Glass","Reject corrupt session without replacing current work");
+            j::MemoryBlock payload;check(file.loadFileAsData(payload));
+            auto* raw=static_cast<char*>(payload.getData());raw[payload.getSize()-1]^=1;
+            check(bad.replaceWithData(payload.getData(),payload.getSize()));
+            expect(!loadSession(bad,*song) && song->song.count==30,"Reject damaged end marker without replacing take");
+            check(bad.replaceWithData(payload.getData(),payload.getSize()/2));
+            expect(!loadSession(bad,*song) && song->sound.name=="Felt and Glass","Reject truncated embedded recording without replacing patch");
             Engine engine;engine.prepare(48000);
             auto& sound=song->sound;auto& p=sound.patch;
             auto play=[&](int framesToPlay){
@@ -100,9 +106,38 @@ inline bool verify(j::File dir,bool reopen){
             }
             p.slot[0].frequencyMod=1;
             expect(tone(a)!=audio.back() && play(12000)>.00001,"FM differs from phase modulation");
+            for(int index=0;index<4;++index){
+                bool all=true;
+                for(int kind=0;kind<8;++kind){
+                    p=Patch{};p.fx.bypass=1;p.slot[0].level=0;p.slot[index].kind=kind;p.slot[index].level=.64f;
+                    engine.panic();engine.configure(p);engine.down(sound,a);
+                    all&=play(16000)>.00001 && engine.samples==16000;
+                }
+                expect(all,"All eight methods audible in slot "+j::String(index+1));
+            }
+            p=Patch{};engine.panic();engine.configure(p);engine.down(sound,a);
+            for(int i=0;i<8;++i){
+                for(int j=0;j<4;++j){p.slot[j].kind=(i+j)%8;p.slot[j].level=.33f;p.slot[j].bus=j;}
+                p.bus[i%4].resonance=1;p.fx.feedback=.94f;p.fx.size=.98f;
+                engine.configure(p);check(play(8192)>.00001 && engine.find(a.id));
+            }
+            expect(engine.samples==65536,"Held note through eight four-engine configurations and maximum feedback");
+            auto renderByBlock=[&](int size){
+                Engine reader;reader.prepare(48000);reader.configure(p);Player sequence;sequence.start(48000);
+                std::vector<float> output(96000);int pos=0;
+                while(pos<int(output.size())){
+                    reader.configure(p);
+                    for(int j=0;j<size && pos<int(output.size());++j){
+                        sequence.tick(reader,sound,song->song);
+                        output[pos++]=reader.sample(sound).l;
+                    }
+                }
+                return output;
+            };
+            expect(renderByBlock(32)==renderByBlock(480),"32 and 480 frame partitions produce identical left samples");
             p=Patch{};p.poly=2;engine.panic();engine.configure(p);
             engine.down(sound,a);play(3000);engine.down(sound,b);play(4000);engine.up(b.id);play(500);
-            engine.down(sound,ref);expect(engine.steals==1 && !engine.find(b.id),"Steal released note first");
+            ref.id=7;engine.down(sound,ref);expect(engine.steals==1 && !engine.find(b.id),"Steal released note first");
             p.poly=128;p.slot[0].unison=16;engine.configure(p);
             expect(engine.budget()<16 && p.slot[0].unison==16,"Voice budget leaves requested settings intact");
         }

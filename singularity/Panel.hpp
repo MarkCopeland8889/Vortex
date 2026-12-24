@@ -41,7 +41,7 @@ struct Panel final:j::Component,j::Timer,j::FileDragAndDropTarget{
     bool phases=false,showAll=false,shift=false;
     Str message="Hold Z and X together to compare the two G4 voices.",query,port="MIDI input";
     float scale=1,peak=0,xOffset=0,yOffset=0;double msgAt=0;
-    array<int,256> playing{};array<int,4> passes{};int serial=5000000,octave=4;
+    array<bool,256> suppressed{};array<int,256> playing{};array<int,4> passes{};int serial=5000000,octave=4;
     int mouseNote=0;int dragged=-1;Str hover;
     static constexpr int W=1180,H=790;
     static constexpr const char* keyboard="AWSEDFTGYHUJKOLP";
@@ -78,7 +78,10 @@ struct Panel final:j::Component,j::Timer,j::FileDragAndDropTarget{
         stop();remember();int offset=p().transpose,tempo=p().bpm;state.sound=sounds[size_t(i)];
         p().transpose=offset;p().bpm=tempo;slot=env=0;publish();say(state.sound.description);
     }
-    void stop(){live.send({Command::Stop});playing.fill(0);shift=false;mouseNote=0;}
+    void stop(){
+        for(int i=0;i<256;++i)if(playing[i])suppressed[i]=true;
+        live.send({Command::Stop});playing.fill(0);shift=false;mouseNote=0;
+    }
     void listen(int i=-1){stop();live.send({Command::Play,i});}
     void timerCallback()override{
         if(live.ready.load(std::memory_order_acquire)){
@@ -90,18 +93,22 @@ struct Panel final:j::Component,j::Timer,j::FileDragAndDropTarget{
         if(!typing && hasKeyboardFocus(false))poll();
         repaint();
     }
+    bool mayStrike(int code,bool down){
+        if(!down)suppressed[code]=false;
+        return down && !suppressed[code] && !playing[code];
+    }
     void poll(){
         auto down=[](int key){return j::KeyPress::isKeyCurrentlyDown(key);};
         auto mods=j::ModifierKeys::getCurrentModifiersRealtime();
         if(shift!=mods.isShiftDown()){shift=!shift;live.send({Command::Pedal,0,shift?1.f:0.f});}
         bool allow=!mods.isCtrlDown()&&!mods.isAltDown();
         for(int k=0;keyboard[k];++k){
-            int code=keyboard[k];if(allow&&down(code)&&!playing[code])playing[code]=trigger(12*(octave+1)+k);
+            int code=keyboard[k];if(mayStrike(code,down(code))&&allow)playing[code]=trigger(12*(octave+1)+k);
             if(!down(code)&&playing[code])live.send({Command::Up,std::exchange(playing[code],0)});
         }
         for(int j=0;j<4;++j){
             int code="ZXCV"[j];
-            if(allow&&down(code)&&!playing[code])playing[code]=harmony(j);
+            if(mayStrike(code,down(code))&&allow)playing[code]=harmony(j);
             if(!down(code)&&playing[code])releaseChord(std::exchange(playing[code],0));
         }
     }
