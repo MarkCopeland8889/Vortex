@@ -11,7 +11,7 @@ const Color bg(0xff101117),card(0xff1b1c25),tile(0xff252734),edge(0xff363845),in
 const Color shades[]={mint,violet,gold,rose};
 const Words modes{"Wavetable","Analog","Sample","Multisample","Granular","Spectral","Additive","Phase mod"};
 const Words roleNames{"All notes","Root","Third","Fifth","Seventh","Extension","Custom","Bottom","Top"};
-inline Str pitchLabel(int n){return j::MidiMessage::getMidiNoteName(n,true,true,3);}
+inline Str pitchLabel(int n){return j::MidiMessage::getMidiNoteName(n,true,true,4);}
 inline Str letter(int n){return Str::charToString(char('A'+n));}
 struct Skin:j::LookAndFeel_V4{
     Skin(){
@@ -53,7 +53,14 @@ struct Panel final:j::Component,j::Timer,j::FileDragAndDropTarget{
     }
     Patch& p(){return state.sound.patch;}
     void say(Str s){message=s;msgAt=j::Time::getMillisecondCounterHiRes();repaint();}
-    void publish(){live.box.publish(state);repaint();}
+    array<float,16> lastMacro{};
+    void publish(){
+        live.box.publish(state);
+        for(int i=0;i<16;++i)if(lastMacro[i]!=p().macro[i]){
+            lastMacro[i]=p().macro[i];if(live.rec)live.send({Command::MacroMove,i,lastMacro[i]});
+        }
+        repaint();
+    }
     void remember(){if(history.size()>=30)history.pop_front();history.push_back(state);future.clear();}
     void changeTime(bool redo){
         auto& from=redo?future:history;auto& to=redo?history:future;if(from.empty())return;
@@ -122,7 +129,7 @@ struct Panel final:j::Component,j::Timer,j::FileDragAndDropTarget{
     void box(G& g,Rect r,Color c,float rad=6){g.setColour(c);g.fillRoundedRectangle(r,rad);}
     void line(G& g,float x,float y,float x2,float y2,Color c,float width=1){g.setColour(c);g.drawLine(x,y,x2,y2,width);}
     void label(G& g,Rect r,Str s,float size=15,Color c=ink,int align=1,bool bold=false){
-        g.setColour(c);g.setFont(j::Font(j::FontOptions("Segoe UI",size,bold?j::Font::bold:j::Font::plain)));
+        g.setColour(c);g.setFont(j::Font(j::FontOptions("Segoe UI",size*1.095f,bold?j::Font::bold:j::Font::plain)));
         g.drawText(s,r,align==1?j::Justification::centredLeft:align==2?j::Justification::centredRight:j::Justification::centred,true);
     }
     void hit(Rect r,Str name,Fn fn,bool key=false){areas.push_back({r,name,std::move(fn),{},{},key});}
@@ -160,9 +167,9 @@ struct Panel final:j::Component,j::Timer,j::FileDragAndDropTarget{
         });
     }
     template<class T>void control(G& g,Rect r,Str title,T& value,float lo=0,float hi=1,Color accent=mint,bool log=false){
-        float t=log?std::log(float(value)/lo)/std::log(hi/lo):(float(value)-lo)/(hi-lo);
+        float t=hi<=lo?0:log?std::log(float(value)/lo)/std::log(hi/lo):(float(value)-lo)/(hi-lo);
         box(g,r,tile,5);label(g,r.reduced(9,0).withTrimmedRight(48),title,14,grey);
-        label(g,r.reduced(9,0),Str(double(value),std::is_integral_v<T>?0:(hi>100?0:hi>1?2:3)),14,ink,2,true);
+        label(g,r.reduced(9,0),Str(double(value),std::is_integral_v<T>?0:(hi>100?0:log&&value<1?3:hi>1?2:3)),14,ink,2,true);
         auto bar=r.withHeight(3).withY(r.getBottom()-3).reduced(4,0);box(g,bar,edge,1);
         box(g,bar.withWidth(bar.getWidth()*sat(t)),accent,1);
         auto set=[this,&value,lo,hi](float v){
@@ -319,7 +326,8 @@ struct Panel final:j::Component,j::Timer,j::FileDragAndDropTarget{
         control(g,pos(4),"Unison",s.unison,1,16,c);control(g,pos(5),"Detune",s.detune,0,1,c);
         control(g,pos(6),"Width",s.width,0,1,c);control(g,pos(7),"Drift",s.drift,0,1,c);
         control(g,pos(8),"Tracking",s.track,0,2,c);
-        if(s.kind==Sample||s.kind==Multi||s.kind==Granular||s.kind==Spectral)control(g,pos(9),"Root",s.root,0,127,c);
+        if(s.kind==Multi)control(g,pos(9),"Zone root",state.sound.assets.zones[slot].root,0,127,c);
+        else if(s.kind==Sample||s.kind==Granular||s.kind==Spectral)control(g,pos(9),"Root",s.root,0,127,c);
         else control(g,pos(9),"Phase",s.phase,0,1,c);
         if(s.kind==Sample||s.kind==Multi)pick(g,pos(10),"",s.mode,{"Once","Loop","Reverse","Ping-pong"},c);
         else if(s.kind==Analog&&s.wave!=5)control(g,pos(10),"Gain",s.level,0,1,c);
@@ -508,6 +516,14 @@ struct Panel final:j::Component,j::Timer,j::FileDragAndDropTarget{
         button(g,{745,142,173,31},"Load example",[this]{stop();remember();state.song=example(48000,p().bpm);selected=-1;publish();});
         button(g,{928,142,207,31},"Play selected note",[this]{if(selected>=0)listen(selected);else say("Select a note first.");});
         int lo=127,hi=0;for(int i=0;i<song.count;++i){int key=song.notes[i].hit.key;lo=std::min(lo,key);hi=std::max(hi,key);}
+        button(g,{519,142,211,31},"Export written MIDI",[this]{
+            choose("Export written MIDI","*.mid",true,home.getChildFile("Performance.mid"),[this](auto f){
+                say(exportMidi(f.withFileExtension(".mid"),state)?"Saved MIDI notes. Keep the VSG for roles and expression.":"MIDI export failed. Check the file and note overlap.");
+            });
+        });
+        if(song.moves>0)button(g,{342,142,163,31},"Clear automation",[this]{
+            stop();remember();state.song.moves=0;publish();say("Take now follows the live controls.");
+        });
         if(!song.count)return;
         int range=std::max(12,hi-lo+1);
         float row=218.f/range,xStep=1030.f/float(song.end());

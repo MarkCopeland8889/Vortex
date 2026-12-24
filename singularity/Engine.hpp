@@ -31,7 +31,7 @@ struct Voice{
             }
         }
     }
-    float source(int id,const Patch& p,float t,const Expression& ex)const{
+    float source(int id,const Patch& p,float t,const Expression& ex,const array<float,16>& automation)const{
         const float fraction=1.f/std::max(1,hit.count-1);
         switch(id){
             case Velocity:return hit.velocity;case Key:return hit.key/127.f;
@@ -49,13 +49,13 @@ struct Voice{
         if(id>=RandomHold && id<MultiCurve){
             uint32_t v=unsigned(hit.id)*3931u+unsigned(t*p.randomRate[id-RandomHold])*46131u+37;return noise(v);
         }
-        if(id>=Macro)return p.macro[id-Macro];
+        if(id>=Macro){int i=id-Macro;return automation[i]>=0?automation[i]:p.macro[i];}
         int index=id<RandomHold?id-Sequence:id-MultiCurve+4;
         auto& c=p.curve[index];float step=t*c.rate*p.bpm/60.f;
         int a=int(step)%c.steps;
         return index<4?c.value[a]:mix(c.value[a],c.value[(a+1)%c.steps],wrap(step));
     }
-    void tick(const Patch& p,float rate,const Expression& ex){
+    void tick(const Patch& p,float rate,const Expression& ex,const array<float,16>& automation){
         float t=float(age)/rate;bool active=false;
         for(int i=0;i<8;++i){
             auto e=p.env[i];
@@ -66,7 +66,7 @@ struct Voice{
         if(tail && !active){on=false;last={};return;}
         if(!(age&15)){
             modulation.fill(0);
-            for(auto& m:p.link)if(m.amount!=0)modulation[m.dest]+=m.amount*source(m.source,p,t,ex);
+            for(auto& m:p.link)if(m.amount!=0)modulation[m.dest]+=m.amount*source(m.source,p,t,ex,automation);
         }
         ++age;if(tail)++tail;
         if(note!=target)note=p.glide>0?mix(note,target,std::min(1.f,5/(p.glide*rate))):target;
@@ -77,9 +77,9 @@ struct Voice{
         if(role==8)return hit.rank==hit.count-1;
         return role==hit.role;
     }
-    void run(const Setup& setup,float sr,const Expression& ex,array<Stereo,5>& buses,int unisonMax){
+    void run(const Setup& setup,float sr,const Expression& ex,array<Stereo,5>& buses,int unisonMax,const array<float,16>& automation){
         auto& p=setup.patch;
-        tick(p,sr,ex);if(!on)return;
+        tick(p,sr,ex,automation);if(!on)return;
         float pitch=note+p.transpose+ex.bend*p.bendRange+12*modulation[Pitch];
         float t=float(age)/sr,gain=std::clamp(1+modulation[Gain],0.f,2.f)*.26f;
         Stereo current{};
@@ -124,6 +124,7 @@ class Engine{
     std::vector<Voice> voices{128};
     array<FilterPair,4> filters{};
     array<Expression,16> expression{};
+    array<float,16> automation{};
     array<bool,16> sustain{},sost{};
     Rack rack;float rate=48000,previous=-1,filterMod=0,protect=1;
     int limit=32,maxUnison=16;
@@ -133,7 +134,7 @@ public:
     void prepare(float sr){rate=sr;rack.prepare(sr);panic();}
     void panic(){
         for(auto& v:voices)v.on=false;
-        expression={};sustain={};sost={};filters={};rack.reset();
+        expression={};automation.fill(-1);sustain={};sost={};filters={};rack.reset();
         previous=-1;filterMod=0;protect=1;steals=0;samples=0;
     }
     void configure(const Patch& p){
@@ -170,10 +171,18 @@ public:
         }
     }
     Expression& control(int channel){return expression[channel];}
+    void automate(int id,float value){
+        if(id<16){automation[id]=value;return;}
+        auto& channel=expression[(id-16)/4];
+        switch(id%4){
+            case 0:channel.wheel=value;break; case 1:channel.pressure=value;break;
+            case 2:channel.slide=value;break; case 3:channel.bend=value;break;
+        }
+    }
     Stereo sample(const Setup& s){
         auto& p=s.patch;array<Stereo,5> buses{};float fm=0;int n=0;
         for(auto& v:voices)if(v.on){
-            v.run(s,rate,expression[v.hit.channel],buses,maxUnison);fm+=v.modulation[Filter];++n;
+            v.run(s,rate,expression[v.hit.channel],buses,maxUnison,automation);fm+=v.modulation[Filter];++n;
         }
         filterMod=mix(filterMod,n?fm/n:0,.006f);
         float factor=std::exp2(std::clamp(filterMod*4.f,-9.f,9.f));Stereo main{},wet{};
@@ -193,19 +202,22 @@ public:
 // Score time is kept in the original capture clock. Playback never reruns a generator.
 struct Player{
     struct Off{int id=0;int64_t frame=0;};
-    array<Off,128> pending{};int count=0,next=0;int64_t frame=0;int rate=48000,solo=-1;bool running=false;
-    void start(int sr,int isolate=-1){count=next=0;frame=0;rate=sr;solo=isolate;running=true;}
+    array<Off,128> pending{};int count=0,next=0,move=0;int64_t frame=0;int rate=48000,solo=-1;bool running=false;
+    void start(int sr,int isolate=-1){count=next=move=0;frame=0;rate=sr;solo=isolate;running=true;}
     void tick(Engine& engine,const Setup& setup,const Score& song){
         if(!running)return;
         for(int i=count-1;i>=0;--i)if(pending[i].frame<=frame){engine.up(pending[i].id);pending[i]=pending[--count];}
         auto at=[&](int64_t x){return (x*rate+song.rate/2)/song.rate;};
+        while(move<song.moves && at(song.motion[move].frame)<=frame){
+            auto& m=song.motion[move++];engine.automate(m.id,m.value);
+        }
         while(next<song.count && at(song.notes[next].start)<=frame){
             int index=next++;if(solo>=0 && index!=solo)continue;
             auto& n=song.notes[index];
             if(count==int(pending.size())){engine.up(pending[0].id);pending[0]=pending[--count];}
             engine.down(setup,n.hit);pending[count++]={n.hit.id,std::max(frame+1,at(n.start+n.length))};
         }
-        ++frame;running=count>0 || next<song.count;
+        ++frame;running=count>0 || next<song.count || move<song.moves;
     }
 };
 }

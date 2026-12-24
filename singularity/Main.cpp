@@ -4,6 +4,8 @@ namespace sg {
 bool interfaceCheck(j::File dir){
     dir.createDirectory();Str log;
     try{
+        check(pitchLabel(60)=="C4" && pitchLabel(67)=="G4");
+        log+="PASS middle C is C4 and same-pitch test shows G4\n";
         auto app=std::make_unique<Panel>(dir,false);
         auto& panel=*app;
         for(int i=0;i<7;++i){
@@ -24,10 +26,18 @@ bool interfaceCheck(j::File dir){
         auto block=[&](){l.audioDeviceIOCallbackWithContext(nullptr,0,ptrs,2,256,{});};
         l.send({Command::Record});int c=panel.harmony(0);block();int b=panel.harmony(1);block();
         check(l.active==6 && l.level>0);
+        panel.p().macro[1]=.75f;panel.publish();
+        l.handleIncomingMidiMessage(nullptr,j::MidiMessage::pitchWheel(2,12288));
         panel.releaseChord(c);block();panel.releaseChord(b);block();
         l.send({Command::Finish});block();check(l.ready && l.capture.count==6);
         panel.timerCallback();check(panel.state.song.count==6 && panel.state.song.notes[2].length==512);
         check(panel.state.song.notes[5].hit.role==Root);
+        check(panel.state.song.moves==18 && panel.state.song.motion[16].id==1 && panel.state.song.motion[17].id==23);
+        check(saveSession(dir.getChildFile("Performance.vsg"),panel.state));
+        check(loadSession(dir.getChildFile("Performance.vsg"),panel.state));
+        check(panel.state.song.moves==18 && panel.state.song.motion[17].frame==512);
+        panel.listen();block();block();block();check(l.engine.control(1).bend==.5f);
+        log+="PASS macro and channel bend capture, persistence and timed playback\n";
         panel.changeTime(false);check(panel.state.song.count==30);
         panel.changeTime(true);check(panel.state.song.count==6);
         log+="PASS two held chord triggers, recorded releases, undo and redo in simulated output callback\n";

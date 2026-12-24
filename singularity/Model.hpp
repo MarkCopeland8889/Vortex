@@ -31,7 +31,12 @@ struct Hit {
     bool operator==(const Hit&) const=default;
 };
 struct Note {Hit hit; int64_t start=0, length=1;};
+// Stable IDs 0..15 are macros. 16..79 are four controls per MIDI channel.
+struct Motion {int64_t frame=0;int id=0;float value=0;};
+constexpr int maxMotion=4096;
 struct Score {
+    int moves=0;
+    array<Motion,maxMotion> motion{};
     int count=0,rate=48000;
     array<Note,maxNotes> notes{};
     int64_t end()const{int64_t e=0;for(int i=0;i<count;++i)e=std::max(e,notes[i].start+notes[i].length);return e;}

@@ -31,7 +31,7 @@ template<class T,int N>struct Queue{
     }
 };
 struct Command{
-    enum What{Down,Up,Pedal,Sostenuto,Wheel,Pressure,Slide,Bend,Play,Stop,Record,Finish,Reset} type;
+    enum What{Down,Up,Pedal,Sostenuto,Wheel,Pressure,Slide,Bend,Play,Stop,Record,Finish,Reset,MacroMove} type;
     int index=0;float value=0;Hit hit{};
 };
 struct Live final:j::AudioIODeviceCallback,j::MidiInputCallback{
@@ -83,6 +83,12 @@ struct Live final:j::AudioIODeviceCallback,j::MidiInputCallback{
         finish();engine.panic();transport.running=false;
         for(auto& k:held)k.used=false;pedal.fill(false);sostenuto.fill(false);keys={};
     }
+    void move(int id,float v){
+        if(id>=16)engine.automate(id,v);
+        if(!recording)return;
+        if(capture.moves>=maxMotion){overflow=true;return;}
+        capture.motion[capture.moves++]={int64_t(engine.samples),id,v};
+    }
     void act(Command c,const Snapshot::Data& data,bool external){
         int ch=c.index;
         switch(c.type){
@@ -117,12 +123,16 @@ struct Live final:j::AudioIODeviceCallback,j::MidiInputCallback{
                 }
                 break;
             }
-            case Command::Wheel:engine.control(ch).wheel=c.value;break;
-            case Command::Bend:engine.control(ch).bend=c.value;break;
-            case Command::Slide:engine.control(ch).slide=c.value;break;
-            case Command::Pressure:engine.control(ch).pressure=c.value;break;
+            case Command::Wheel:move(16+ch*4,c.value);break;
+            case Command::Pressure:move(17+ch*4,c.value);break;
+            case Command::Slide:move(18+ch*4,c.value);break;
+            case Command::Bend:move(19+ch*4,c.value);break;
+            case Command::MacroMove:move(ch,c.value);break;
             case Command::Play:stop();playback=data.score;transport.start(rate,c.index);break;
-            case Command::Record:stop();if(!ready){recording=true;capture.count=0;capture.rate=rate;rec=true;}break;
+            case Command::Record:stop();if(!ready){
+                recording=true;capture.count=capture.moves=0;capture.rate=rate;rec=true;
+                for(int i=0;i<16;++i)move(i,data.setup.patch.macro[i]);
+            }break;
             case Command::Finish:finish();break;
             case Command::Stop:case Command::Reset:stop();break;
         }

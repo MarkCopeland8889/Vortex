@@ -17,6 +17,16 @@ inline bool verify(j::File dir,bool reopen){
             auto sounds=factory();song->sound=sounds[0];song->song=example();
             expect(saveSession(file,*song),"Persist patch, sample data and performance");
             expect(wav(dir.getChildFile("Felt.wav"),*song),"Bounce the listening phrase");
+            auto midi=dir.getChildFile("Written.mid");expect(exportMidi(midi,*song),"Write standard MIDI");
+            j::MidiFile read;auto input=midi.createInputStream();expect(input && read.readFrom(*input) && read.getNumTracks()==1,"Read back MIDI");
+            int keys=0,firstG=0,secondG=0;
+            auto* track=read.getTrack(0);
+            for(int i=0;i<track->getNumEvents();++i){
+                auto& ev=track->getEventPointer(i)->message;
+                if(!ev.isNoteOn())continue;++keys;
+                if(ev.getNoteNumber()==67){if(!firstG)firstG=ev.getChannel();else if(!secondG)secondG=ev.getChannel();}
+            }
+            expect(keys==30 && firstG && secondG && firstG!=secondG,"Separate simultaneous G4 MIDI channels");
             auto bad=dir.getChildFile("Bad.vsg");bad.replaceWithText("Invalid");
             expect(!loadSession(bad,*song) && song->sound.name=="Felt and Glass","Reject corrupt session without replacing current work");
             Engine engine;engine.prepare(48000);

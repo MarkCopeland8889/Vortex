@@ -56,7 +56,7 @@ struct Fields{
     }
     void visit(Session& session){
         auto& f=*this;auto& s=session.sound;auto& song=session.song;
-        int magic=0x31475356;f(magic,0x31475356,0x31475356);
+        int magic=0x32475356;f(magic,0x31475356,0x32475356);check(magic==0x31475356 || magic==0x32475356);
         text(s.name);text(s.category);text(s.description);patch(s.patch);
         for(auto& frame:s.wave.amp)for(auto& x:frame)f(x,-1,1);
         for(auto& frame:s.wave.phase)for(auto& x:frame)f(x,-1,1);
@@ -79,6 +79,14 @@ struct Fields{
             else{n.start=in->readInt64();n.length=in->readInt64();}
             check(n.start>=0 && n.length>0 && n.start<song.rate*600LL && n.length<=song.rate*600LL);
             for(int j=0;j<i;++j)check(song.notes[j].hit.id!=n.hit.id);
+        }
+        if(magic==0x32475356){
+            f(song.moves,0,maxMotion);
+            for(int i=0;i<song.moves;++i){
+                auto& m=song.motion[i];if(out)out->writeInt64(m.frame);else m.frame=in->readInt64();
+                check(m.frame>=0 && m.frame<=song.rate*600LL && (!i||song.motion[i-1].frame<=m.frame));
+                f(m.id,0,79);f(m.value,m.id>=16 && m.id%4==3?-1.f:0.f,1.f);
+            }
         }
         int finish=0x21444e45;f(finish,0x21444e45,0x21444e45);
         if(in){check(in->isExhausted());s.rebuild();song.sort();}
@@ -113,6 +121,31 @@ inline std::shared_ptr<const SampleData> importClip(const j::File& f,int key){
         d->audio[i]=x;
     }
     analyse(*d,key);return d;
+}
+// Type 0 interchange keeps written pitch and timing. Channel separation preserves overlapping
+// note-offs for the same pitch. Role, rank and macro metadata remain in the native file.
+inline bool exportMidi(const j::File& path,const Session& s){
+    j::MidiMessageSequence events;
+    auto& score=s.song;if(!score.count)return false;
+    constexpr int division=960;int bpm=s.sound.patch.bpm;
+    double factor=double(division)*bpm/(60*score.rate);
+    events.addEvent(j::MidiMessage::tempoMetaEvent(int(std::round(60000000./bpm))));
+    array<array<int64_t,16>,128> finish{};
+    for(int i=0;i<score.count;++i){
+        auto& n=score.notes[i];auto& h=n.hit;int channel=h.channel;
+        int64_t start=std::llround(n.start*factor),end=std::max<int64_t>(start+1,std::llround((n.start+n.length)*factor));
+        int tries=0;
+        while(finish[h.key][channel]>start){
+            if(++tries>=16)return false;
+            channel=(channel+1)%16;
+        }
+        finish[h.key][channel]=end;
+        events.addEvent(j::MidiMessage::noteOn(channel+1,h.key,std::max(h.velocity,1.f/127)).withTimeStamp(double(start)));
+        events.addEvent(j::MidiMessage::noteOff(channel+1,h.key).withTimeStamp(double(end)));
+    }
+    events.sort();j::MidiFile file;file.setTicksPerQuarterNote(division);file.addTrack(events);
+    j::MemoryOutputStream data;if(!file.writeTo(data,0))return false;
+    return path.replaceWithData(data.getData(),data.getDataSize());
 }
 inline bool wav(const j::File& file,const Session& state,int solo=-1,int sr=48000){
     if(!state.song.count)return false;
