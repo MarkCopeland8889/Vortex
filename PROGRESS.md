@@ -1,6 +1,12 @@
-# Vortex 0.4.0
+# Vortex 0.5.0
 
-The independent [Singularity instrument study](docs/SingularityStudy.md) has its own checks. Workstation release status is unchanged.
+[Launch](out/Vortex-0.5.0/Vortex.exe) / [Quick start](START-HERE.md) / [Release guide](docs/Release05.md) / [Test evidence](docs/Verification.md) / [Remaining limits](KNOWN_ISSUES.md)
+
+This release hosts the Singularity instrument with 16 macro lanes. It adds two modes of Legato, one held-set Arp sequence per manual input, VORTEX EQ and VORTEX Dynamics. It keeps the earlier route for legacy ducking and opens format-3 songs as protected copies. Application source 624d0c4. Guide and package inputs 18c19bc.
+
+All six Debug and Release test groups passed. The [private ZIP](out/Vortex-0.5.0-Windows-x64.zip) passed verification on 7,353 entries. A fresh extraction passed 13 test commands. The packaged executable found the earlier project and recovery metadata. The 0.4 demo matched its original stereo WAV after a save and reopen. Two fresh processes reproduced the generated mix, MIDI and stems. Hardware latency, long-session reliability and final flagship acceptance are open.
+
+## Vortex 0.4.0 history
 
 Personal Windows x64 preview, December 23, 2026. [Launch](out/Vortex-0.4.0/Vortex.exe) / [ZIP](out/Vortex-0.4.0-Windows-x64.zip) / [Quick guide](START-HERE.md) / [Verification](docs/Verification.md) / [Limits](KNOWN_ISSUES.md)
 
@@ -11,7 +17,7 @@ Use this build for new songs. Keep 0.3.3 for earlier material. The new version s
 - Add a blank Sampler Pad, edit its sample range and envelopes, resize the grid without losing sounds, and drag edited or original audio to the arrangement.
 - Drop tracks onto folders or the group Instrument panel, edit curves per segment, move or copy inserts with their own automation, drag a cycle over bar numbers and seek from either ruler.
 
-Both build configurations passed. All 15 checks ran successfully from a fresh extraction, including a 16-bar save and reopen rehearsal and two separate Vital processes. A prior Debug timeout during loss of power passed on repeat. The first minute of the 32-track offline endurance run logged 102 blocks over 10 ms out of 6,000 with zero silent blocks. The measurement includes processing and owner cleanup. The [long test](build/endurance04k/session.txt) was running at the time of this update. Hardware playing and listening still need musician review.
+Both build configurations passed. All 15 checks ran successfully from a fresh extraction, including a 16-bar save and reopen rehearsal and two separate Vital processes. A prior Debug timeout during loss of power passed on repeat. The first minute of the 32-track offline endurance run logged 102 blocks over 10 ms out of 6,000 with zero silent blocks. The measurement includes processing and owner cleanup. The [0.4 endurance result](build/endurance04k/result.txt) subsequently recorded a stop after 41 minutes when AC power disconnected. Hardware playing and listening still need musician review.
 
 ## Earlier releases
 

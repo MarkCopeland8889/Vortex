@@ -1,24 +1,26 @@
 # Vortex
 
-[Launch Vortex](out/Vortex-0.4.0/Vortex.exe) · [Portable ZIP](out/Vortex-0.4.0-Windows-x64.zip) · [Quick start](START-HERE.md) · [Hear the example](out/Vortex-0.4.0/Examples/Violet%20Hours.wav) · [See the mixer](out/Vortex-0.4.0/Previews/Mixer.png)
+[Launch Vortex](out/Vortex-0.5.0/Vortex.exe) · [Portable ZIP](out/Vortex-0.5.0-Windows-x64.zip) · [Quick start](START-HERE.md) · [Hear the example](out/Vortex-0.5.0/Examples/Violet%20Hours.wav) · [See the mixer](out/Vortex-0.5.0/Previews/Mixer.png)
 
-**Vortex 0.4.0** is a personal Windows x64 preview for new songs. Keep the full portable folder together. Open your earlier songs in [0.3.3](out/Vortex-0.3.3/Vortex.exe). Each build has separate local data and plug-in registrations.
+**Vortex 0.5.0** is a personal Windows x64 workstation. Keep the full portable folder together. Placing it beside [0.4.0](out/Vortex-0.4.0/Vortex.exe) makes those songs appear under Recent projects. Open a song to work on a new copy. Save it under a different name. Use [0.3.3](out/Vortex-0.3.3/Vortex.exe) for pre-0.4 material.
+
+[What's new](docs/Release05.md) covers the [Singularity instrument](out/Vortex-0.5.0/Previews/Singularity.png), [20-point EQ](out/Vortex-0.5.0/Previews/EQ.png), [Dynamics](out/Vortex-0.5.0/Previews/Dynamics.png), held-note Arp, and Legato by pitch or next onset. [Listen to the sound check](out/Vortex-0.5.0/Examples/Singularity05.wav) or [open the editable example](out/Vortex-0.5.0/Examples/Singularity05.vtxsong).
 
 Try Keys & voice. Hold A, then hold Shift and release A. Release Shift to lift the pedal. Press F2 to switch between Select and Edit while the keyboard is active. Esc exits typing for single-letter commands. K turns typing back on.
 
-Open [Advanced Chords](out/Vortex-0.4.0/Previews/Pattern1.png) and give a key a second voicing with +. Try separate [Arp](out/Vortex-0.4.0/Previews/Pattern2.png) and [Strum](out/Vortex-0.4.0/Previews/Pattern3.png) orders. The recorded notes stay editable when you switch presets. Dynamic transpose changes pitched playback and exports across the song. Audio tracks, pads and drums keep their pitch and assignments.
+Open [Advanced Chords](out/Vortex-0.5.0/Previews/Pattern1.png) and give a key a second voicing with +. Try separate [Arp](out/Vortex-0.5.0/Previews/Pattern2.png) and [Strum](out/Vortex-0.5.0/Previews/Pattern3.png) orders. The recorded notes stay editable when you switch presets. Dynamic transpose changes pitched playback and exports across the song. Audio tracks, pads and drums keep their pitch and assignments.
 
-Add a [Sampler Pad](out/Vortex-0.4.0/Previews/Pads.png), drop a sound onto a square and drag the waveform edges to trim it. Drag it back to an audio lane to keep the edits, or Alt+drag for the original. [The guide](START-HERE.md) covers envelopes, groups, automation, insert copying and the rulers.
+Add a [Sampler Pad](out/Vortex-0.5.0/Previews/Pads.png), drop a sound onto a square and drag the waveform edges to trim it. Drag it back to an audio lane to keep the edits, or Alt+drag for the original. [The guide](START-HERE.md) covers envelopes, groups, automation, insert copying and the rulers.
 
-Open Violet Hours and press **B** for the [Library](out/Vortex-0.4.0/Previews/Library.png). Files opens on the sound catalog. Click a sound to preview it, click blank space to stop and pin any accessible folder with +. Browser opens Splice with a bookmark bar in a separate WebView2 profile. AI shows Coming soon.
+Open Violet Hours and press **B** for the [Library](out/Vortex-0.5.0/Previews/Library.png). Files opens on the sound catalog. Click a sound to preview it, click blank space to stop and pin any accessible folder with +. Browser opens Splice with a bookmark bar in a separate WebView2 profile. AI shows Coming soon.
 
 Enable **Anchor** next to Import and click the ruler. Space now returns to that beat when stopping. With typing on in Instrument, hold **A** and move the dot. The dot stays silent on its own. Toggle **Build** to retain the octave root as you add sevenths and higher tones.
 
 A missing plug-in opens a protected repair copy with healthy channels available. Use **Repair plug-ins** in the project menu. A fresh ZIP can import registrations by rescanning a trusted earlier StudioData/Plug-ins folder. The [guide](START-HERE.md) covers recovery and restarting the full mix.
 
-Press Space to play. Drag a note in the [piano roll](out/Vortex-0.4.0/Previews/Piano.png) while it plays. Use Fit to see muted parts outside the clip. Exit typing with Esc, then press A for automation, X for the mixer or Shift+X for a second mixer window. Open a native editor and use its Play keys strip to audition sounds.
+Press Space to play. Drag a note in the [piano roll](out/Vortex-0.5.0/Previews/Piano.png) while it plays. Use Fit to see muted parts outside the clip. Exit typing with Esc, then press A for automation, X for the mixer or Shift+X for a second mixer window. Open a native editor and use its Play keys strip to audition sounds.
 
-[Browse 938 sounds](out/Vortex-0.4.0/Sound%20catalog.csv) · [200 stock VST3 classes](docs/NativeCatalog.csv) · [100 Airwindows effects](scripts/bank.csv) · [Source inventory and limits](docs/SoundLibrary.md) · [Hear the orchestra and drums](out/Vortex-0.4.0/Examples/Library.wav) · [Hear Surge with LSP](out/Vortex-0.4.0/Examples/Surge.wav)
+[Browse 938 sounds](out/Vortex-0.5.0/Sound%20catalog.csv) · [200 stock VST3 classes](docs/NativeCatalog.csv) · [100 Airwindows effects](scripts/bank.csv) · [Source inventory and limits](docs/SoundLibrary.md) · [Hear the orchestra and drums](out/Vortex-0.5.0/Examples/Library.wav) · [Hear Surge with LSP](out/Vortex-0.5.0/Examples/Surge.wav)
 
 Keep the complete folder together. The portable files and personal data stay outside source control.
 

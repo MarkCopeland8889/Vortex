@@ -1,10 +1,10 @@
 # Vortex development handoff
 
-## Independent Singularity study
+## Vortex 0.5.0
 
-Read [the listening guide](singularity/README.md) and [the new evidence ledger](docs/SingularityStudy.md). The authorized flagship work has a private test instrument under singularity with a separate CMake entry. Start build/Singularity/Vortex.exe only when a listening session is wanted. Keep the running DAW, its user data and older previews separate. No 0.4 project understands the study format. Continue with workstation D5 through D7, listening review and isolated DSP tests. Never report a native slot, a model session or an accepted bank from study tests.
+Application source 624d0c4 and packaging 18c19bc. The owner requested Singularity in the standard workstation, two native inserts, held-note Arp, two Legato commands and compatibility with 0.4. The earlier D7 integration restriction was superseded for this personal preview. Read [the feature guide](docs/Release05.md), [evidence](docs/Verification.md), [risks](KNOWN_ISSUES.md) and [remaining tasks](TASKS.md). Never infer musician review, device timing or acceptance of all flagship goals from automated tests.
 
-The owner completed plan review and requested implementation. The Vortex 0.4.0 personal preview is at application source checkpoint 44a1e8e. The previous 0.3.3 preview stays separate. Start with [the quick guide](START-HERE.md), [results](PROGRESS.md), [current gaps](KNOWN_ISSUES.md) and [remaining tasks](TASKS.md). The review PDF captures the earlier planning phase.
+The separate [Singularity study](singularity/README.md) and [its listening evidence](docs/SingularityStudy.md) are still useful for isolated comparisons. Keep its own session format and output directory intact. Hosted sound state is stored inside a version-4 workstation song.
 
 ## Keep separate
 
@@ -12,7 +12,7 @@ Work only in this project. Never inspect, copy, scan or migrate the original pro
 
 ## Use this build
 
-Launch [Vortex 0.4.0](out/Vortex-0.4.0/Vortex.exe) from the full writable portable folder. Audio starts with output only. Local data and user plug-in registrations start fresh beside this executable. The ZIP also excludes StudioData. Use Scan plug-ins to register trusted third-party instruments. Open 0.3.3 projects in that earlier build. See the [manifest](out/Vortex-0.4.0/Files.csv), [notices](out/Vortex-0.4.0/Notices) and [test procedure](TESTING.md).
+Launch [Vortex 0.5.0](out/Vortex-0.5.0/Vortex.exe) in its writable portable folder. The adjacent 0.4.0 folder is the read source for previous project metadata, plug-in registrations and performance presets. New projects and recovery writes use the new directory. Users can open a format-3 song directly from another location. Never create a new build over a previous package. [Manifest](out/Vortex-0.5.0/Files.csv), [notices](out/Vortex-0.5.0/Notices) and [test procedure](TESTING.md).
 
 ## Build and repeat the checks
 
@@ -43,13 +43,13 @@ if ($preview.ExitCode -ne 0) { throw 'Snapshot generation failed' }
 ./scripts/archive.ps1 -Name Vortex-new
 ```
 
-Pick a fresh package name each time. Packaging intentionally refuses to overwrite an existing folder. Results are in build/Debug/verification and build/Release/verification. Require bank.txt, results.txt, interface.txt, performance.txt, release04.txt, live-editor.txt, library.txt, browser.txt, sounds.txt and stock.txt to have current passes. The stock report must pass 200 entries. Verify a staged folder again with python scripts/manifest.py Vortex-new. Compare them with the [reported evidence](docs/Verification.md).
+Pick a fresh package name each time. Packaging intentionally refuses to overwrite an existing folder. Results are in build/Debug/verification and build/Release/verification. Require bank.txt, results.txt, interface.txt, performance.txt, release04.txt, release05.txt, live-editor.txt, library.txt, browser.txt, sounds.txt and stock.txt to have current passes. The stock report must pass 200 entries. Verify a staged folder again with python scripts/manifest.py Vortex-new. Compare them with the [reported evidence](docs/Verification.md).
 
-The GUI executable has hidden test modes. Pass an absolute, separate output folder as the second argument. Use Start-Process with -WindowStyle Hidden, -Wait and -PassThru to check the exit code. Run --host with a third argument of bank, then --verify, --gui-test, --performance-test and --release-test. Also run --rehearse and --reopen04 as separate processes in the same disposable output directory. Run the clean checks against the extracted ZIP. See [results](docs/Verification.md) for exact folders. The optional --splice-test checks the public website with a dedicated browser profile in the test directory. It needs network access. Use separate output folders for repeated runs. The optional --device-check runs a short callback test on default stereo output, lists the driver sizes, subdivides the Direct pass into 32-sample blocks, outputs silent frames for this test and requests no input. The optional --native-session takes an output folder and two explicitly trusted absolute paths, first an installed VST3 instrument and then an effect. These third-party binaries remain external.
+The GUI executable has hidden test modes. Pass an absolute, separate output folder as the second argument. Use Start-Process with -WindowStyle Hidden, -Wait and -PassThru to check the exit code. Run --host with a third argument of bank, then --verify, --gui-test, --performance-test, --release-test and --release05. Also run --rehearse and --reopen04 as separate processes in the same disposable output directory. Run the clean checks against the extracted ZIP. See [results](docs/Verification.md) for exact folders. The 0.5 package reports are in build/TestPackage05/reports. build/LegacyCheck05/reports covers the earlier example songs, and build/clean05/reports covers the clean extraction. The optional --splice-test checks the public website with a dedicated browser profile in the test directory. It needs network access. Use separate output folders for repeated runs. The optional --device-check runs a short callback test on default stereo output, lists the driver sizes, subdivides the Direct pass into 32-sample blocks, outputs silent frames for this test and requests no input. The optional --native-session takes an output folder and two explicitly trusted absolute paths, first an installed VST3 instrument and then an effect. These third-party binaries remain external.
 
 ## Resume
 
-Use --vital-test and --vital-reopen as described in [Testing](TESTING.md) with a trusted local registration directory. Recheck failure isolation before changing live renderer or slot handling. The original Vital dropout was reproduced in the sustained-note fixture. The specific reason for a missing registration in the reported song remains uncertain.
+Use --vital-test and --vital-reopen as described in [Testing](TESTING.md) with a trusted local registration directory. Recheck failure isolation before changing live renderer or slot handling. The original Vital dropout was reproduced in the sustained-note fixture. Both the initial and restarted Vital checks passed on the 0.5 package. The specific reason for a missing registration in the reported song remains uncertain.
 
 Since 0.3.2, stopped timing edits keep the current renderer and mark edited tracks for preparation on Play or Record. Use --performance-test for edge drags, control gestures, MIDI recording and channel isolation. Run --live-editor after a plug-in change. Preserve the parameter ID adjustments when importing new saves. Keep a saved copy before opening projects in earlier builds. Measure real device latency separately from internal block size.
 
