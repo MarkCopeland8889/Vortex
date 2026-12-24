@@ -48,8 +48,13 @@ inline void Studio::presets(int kind){
   vector<shared_ptr<Song>> list;vector<File> files;
   auto show=[&](String title,bool local){
    if(local)list=song.saved;
-   else if(presetRoot!=File{}&&presetRoot.isDirectory()){
-    for(auto file:presetRoot.findChildFiles(File::findFiles,false,"*.vtxpreset"))if(!file.isSymbolicLink())files.push_back(file);
+   else if(presetRoot!=File{}){
+    auto append=[&](File dir){
+     if(!dir.isDirectory()||dir.isSymbolicLink()||dir.getParentDirectory().isSymbolicLink())return;
+     for(auto file:dir.findChildFiles(File::findFiles,false,"*.vtxpreset"))if(!file.isSymbolicLink())files.push_back(file);
+    };
+    append(presetRoot);
+    if(!verify&&!previousData().getParentDirectory().isSymbolicLink())append(previousData().getChildFile("Presets04"));
     std::sort(files.begin(),files.end(),[](auto& a,auto& b){return a.getLastModificationTime()>b.getLastModificationTime();});
    }
    m.addSectionHeader(title);int found=0;
@@ -68,6 +73,11 @@ inline void Studio::presets(int kind){
   if(all&&query.isNotEmpty()){
    PopupMenu instruments;int matches=0;
    int index=0;
+   for(auto& sound:signatureSounds()){
+    String text="VORTEX Singularity   /   "+String(sound.name);
+    if(text.containsIgnoreCase(query)){instruments.addItem(1500000+index,text);++matches;}++index;
+   }
+   index=0;
    for(auto& patch:patches){
     if(String(patch.name).containsIgnoreCase(query)){instruments.addItem(1000000+index,patch.name);++matches;}
     ++index;
@@ -89,6 +99,7 @@ inline void Studio::presets(int kind){
   if(i>=1000000){
    Track voice;
    if(i>=2000000){auto saved=SessionIO::read(sounds.at(i-2000000));require(saved.tracks.size()==1&&saved.tracks[0].midi()&&saved.tracks[0].sound!=external,"Invalid native sound");voice=saved.tracks[0];}
+   else if(i>=1500000){voice.preset(singularity);voice.setSignature(signatureSounds().at(i-1500000));voice.name=voice.patchName;}
    else{auto& patch=patches[i-1000000];voice.loadPatch(patch);voice.name=patch.name;}
    int id=0;edit("Added instrument preset",[&](Song& s){
     auto& t=s.add(voice.sound);id=t.id;voice.id=id;voice.clips.clear();voice.lanes={};voice.inserts.clear();voice.sendBus=voice.parent=voice.side=0;t=voice;

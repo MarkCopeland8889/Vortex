@@ -55,7 +55,8 @@ struct SpectrumWindow final:Component,Timer {
   return true;
  }
  int xpos(float f)const{return graph.getX()+roundToInt(CurveFX::axis(f)*graph.getWidth());}
- int ypos(float db)const{return graph.getCentreY()-roundToInt(std::clamp(db,-24.f,24.f)*graph.getHeight()/48.f);}
+ float curveY(float db)const{return graph.getCentreY()-std::clamp(db,-24.f,24.f)*graph.getHeight()/48.f;}
+ int ypos(float db)const{return roundToInt(curveY(db));}
  float freq(int x)const{return std::clamp(CurveFX::hzAt(std::clamp(float(x-graph.getX())/graph.getWidth(),0.f,1.f)),20.f,20000.f);}
  float gain(int y)const{return std::clamp(float(graph.getCentreY()-y)*48.f/graph.getHeight(),-24.f,24.f);}
  static String hz(float f){return f>=1000?number(f*.001,2)+" kHz":number(f,0)+" Hz";}
@@ -107,7 +108,7 @@ struct SpectrumWindow final:Component,Timer {
     auto& z=config.zones[i];int x=xpos(z.low),r=xpos(z.high);auto col=!z.enabled?dim:i==zone?mint:violet;
     box(g,{x,88,r-x,287},col.withAlpha(i==zone?.16f:.07f));
     rule(g,x,88,2,287,col);rule(g,r,88,2,287,col);
-    label(g,{x+6,91,r-x-8,23},String(i+1)+(z.enabled?"":"   Off"),14,col,true);
+    if(r-x>=22)label(g,{x+6,91,r-x-8,23},String(i+1)+(z.enabled?"":"   Off"),14,col,true);
    }
    if(strokeStart>=0)box(g,{std::min(strokeStart,strokeEnd),88,std::abs(strokeEnd-strokeStart),287},sun.withAlpha(.22f));
   }
@@ -128,7 +129,7 @@ struct SpectrumWindow final:Component,Timer {
    int x=graph.getX()+i;float f=freq(x);
    float db=fx->dynamics?config.staticGain(f):config.gain(f);
    int k=std::clamp(roundToInt(f*SpectrumProcessor::size/fx->sr),0,SpectrumProcessor::bins-1);
-   float y=float(ypos(db)),z=float(ypos(db-fx->reduction[k].load(std::memory_order_relaxed)));
+   float y=curveY(db),z=curveY(db-fx->reduction[k].load(std::memory_order_relaxed));
    if(!i){curve.startNewSubPath(float(x),y);activity.startNewSubPath(float(x),z);}
    else{curve.lineTo(float(x),y);activity.lineTo(float(x),z);}
   }

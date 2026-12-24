@@ -36,16 +36,16 @@ inline void Studio::insertAction(int op,int choice){
  if(moving)require(cutProject==song.uid,"Paste the cut insert within its original project");
  edit(moving?"Moved insert":"Pasted insert",[&](Song& s){
   auto fx=*copiedFX;auto lanes=copiedLanes;
-  if(fx.name==dynamicsID){
-   auto p=CurveFX::decode(fx.state);
-   if(p.key&&(cutProject!=s.uid||p.key==owner||!s.track(p.key))){p.key=0;fx.bypass=true;fx.state=p.encode();}
-  }
   if(moving){
    auto& v=list(s,cutOwner);auto f=std::find_if(v.begin(),v.end(),[&](auto& a){return a.id==fx.id&&a.name==fx.name;});
    require(f!=v.end(),"Cut source changed");fx=*f;lanes.clear();
    for(auto& a:automations(s,cutOwner).lanes)if(a.target.startsWith("fx."+String(fx.id)+"."))lanes.push_back(a);
    drop(s,cutOwner,fx.id);
   }else fx.id=s.next++;
+  if(fx.name==dynamicsID){
+   auto p=CurveFX::decode(fx.state);
+   if(p.key&&(cutProject!=s.uid||p.key==owner||!s.track(p.key))){p.key=0;fx.bypass=true;fx.state=p.encode();}
+  }
   auto& chain=list(s,owner);target=int(chain.size());chain.push_back(fx);
   for(auto a:lanes){a.target="fx."+String(fx.id)+"."+a.target.fromFirstOccurrenceOf(".",false,false).fromFirstOccurrenceOf(".",false,false);automations(s,owner).lanes.push_back(a);}
  });

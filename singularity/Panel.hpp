@@ -32,7 +32,8 @@ struct Panel final:j::Component,j::Timer,j::FileDragAndDropTarget{
     std::function<void(const Sound&)> monitorPatch;
     std::function<void(int,float)> hostNote;
     std::function<void(bool)> hostSustain;
-    std::function<void()> applyPatch,hostPlay;
+    std::function<void()> readHost;
+    std::function<void()> applyPatch,hostPlay,hostReset,hostPanic;
     Skin skin;Session state;Sound compare;std::vector<Sound> sounds=factory();
     std::deque<Session> history,future;bool alternate=false,connected=false;
     Live live;j::AudioDeviceManager device;std::unique_ptr<j::MidiInput> input;
@@ -90,7 +91,7 @@ struct Panel final:j::Component,j::Timer,j::FileDragAndDropTarget{
     }
     void listen(int i=-1){stop();live.send({Command::Play,i});}
     void timerCallback()override{
-        if(monitorPatch){if(!typing&&hasKeyboardFocus(false))poll();repaint();return;}
+        if(monitorPatch){if(readHost)readHost();if(!typing&&hasKeyboardFocus(false))poll();repaint();return;}
         if(live.ready.load(std::memory_order_acquire)){
             if(live.capture.count>0){remember();state.song=live.capture;state.song.sort();selected=-1;publish();say("Captured "+Str(state.song.count)+" notes. Open Sequencer to edit.");}
             live.ready.store(false,std::memory_order_release);
@@ -105,7 +106,8 @@ struct Panel final:j::Component,j::Timer,j::FileDragAndDropTarget{
         return down && !suppressed[code] && !playing[code];
     }
     void poll(){
-        if(hostSustain)hostSustain(j::ModifierKeys::getCurrentModifiersRealtime().isShiftDown());
+        if(hostSustain){shift=j::ModifierKeys::getCurrentModifiersRealtime().isShiftDown();hostSustain(shift);}
+        if(hostNote&&j::ModifierKeys::getCurrentModifiersRealtime().isCtrlDown()){releaseKeys();return;}
         if(hostNote){for(int i=0;keyboard[i];++i){int c=keyboard[i];bool down=j::KeyPress::isKeyCurrentlyDown(c);if(!playing[c]&&down){playing[c]=12*(octave+1)+i;hostNote(playing[c],.78f);}else if(!down&&playing[c])hostNote(std::exchange(playing[c],0),0);}return;}
         auto down=[](int key){return j::KeyPress::isKeyCurrentlyDown(key);};
         auto mods=j::ModifierKeys::getCurrentModifiersRealtime();
@@ -131,7 +133,7 @@ struct Panel final:j::Component,j::Timer,j::FileDragAndDropTarget{
         Hit h;h.key=h.trigger=h.root=n;h.id=h.gesture=serial++;live.send({Command::Down,0,0,h});return h.id;
     }
     void releaseKeys(){
-        if(hostSustain)hostSustain(false);
+        if(hostSustain){shift=false;hostSustain(false);}
         if(hostNote){for(int& n:playing)if(n)hostNote(std::exchange(n,0),0);if(mouseNote)hostNote(std::exchange(mouseNote,0),0);return;}
         for(int i=0;i<256;++i)if(int id=std::exchange(playing[i],0)){
             if(i=='Z'||i=='X'||i=='C'||i=='V')releaseChord(id);else live.send({Command::Up,id});
@@ -592,7 +594,9 @@ struct Panel final:j::Component,j::Timer,j::FileDragAndDropTarget{
         button(g,r(0,5),f.bypass?"Dry only":"Effects on",[this,&f]{remember();f.bypass^=1;publish();},!f.bypass,mint);
         control(g,r(1,0),"Delay",f.delay,0,1,violet);control(g,r(1,1),"Beats",f.time,.03125f,4,violet);
         control(g,r(1,2),"Feedback",f.feedback,0,.94f,violet);control(g,r(1,3),"Room",f.room,0,1,violet);
-        control(g,r(1,4),"Decay",f.size,0,.98f,violet);control(g,r(1,5),"BPM",p().bpm,40,240,violet);
+        control(g,r(1,4),"Decay",f.size,0,.98f,violet);
+        if(monitorPatch)label(g,r(1,5),"Synced to Vortex tempo",15,mint);
+        else control(g,r(1,5),"BPM",p().bpm,40,240,violet);
         control(g,r(2,0),"Tilt",f.colour,0,1,gold);control(g,r(2,1),"Drive",f.drive,0,1,gold);
         control(g,r(2,2),"Compression",f.compress,0,1,gold);control(g,r(2,3),"Output",f.output,0,1.5f,gold);
         label(g,r(2,4),"Peak protection always on",15,grey);button(g,r(2,5),"Morph",[this]{morphPage=true;},true,gold);
@@ -601,7 +605,7 @@ struct Panel final:j::Component,j::Timer,j::FileDragAndDropTarget{
         control(g,r(3,2),"Pitch bend",p().bendRange,1,48,rose);
         label(g,r(3,3),"Unison limit   "+Str(live.budget.load())+" per slot",16,ink);
         label(g,r(3,4),Str(live.stolen.load())+" voice steals",15,grey);
-        button(g,r(3,5),"Reset Times",[this]{passes.fill(0);say("Next chord triggers start at T1.");});
+        button(g,r(3,5),"Reset Times",[this]{if(hostReset)hostReset();passes.fill(0);say("Next chord triggers start at T1.");});
     }
     void pattern(G& g){
         auto& pat=state.sound.pattern;box(g,{24,130,1132,386},card,10);
@@ -785,7 +789,12 @@ struct Panel final:j::Component,j::Timer,j::FileDragAndDropTarget{
         box(g,{24,593,1132,152},card,10);
         if(hostNote){
             button(g,{39,607,138,33},"Play / Stop",hostPlay);
-            label(g,{190,607,934,33},"Live preview through Vortex. Apply to track saves the patch. Closing cancels.",16,mint);
+            if(hostPanic)button(g,{185,607,88,33},"Panic",[this]{releaseKeys();hostPanic();});
+            button(g,{285,607,41,33},"-",[this]{octave=std::max(0,octave-1);});
+            label(g,{327,607,76,33},"Oct "+Str(octave),15,ink,0,true);
+            button(g,{404,607,41,33},"+",[this]{octave=std::min(7,octave+1);});
+            label(g,{455,607,140,33},shift?"Sustaining":"Shift sustain",14,shift?mint:grey,0,true);
+            label(g,{603,607,538,33},"Apply to track saves this sound. Closing cancels.",15,mint);
         }else{
         button(g,{39,607,108,33},live.running?"Stop":"Play take",[this]{if(live.running)stop();else listen();},live.running,mint);
         button(g,{155,607,94,33},live.rec?"Finish":"Record",[this]{if(live.rec)live.send({Command::Finish});else{stop();live.send({Command::Record});}},live.rec,rose);
@@ -807,7 +816,7 @@ struct Panel final:j::Component,j::Timer,j::FileDragAndDropTarget{
                 bool isBlack=j::MidiMessage::isMidiNoteBlack(key);
                 if(isBlack==bool(black) && key<=127){
                     Rect r{40+white*width-(black?width*.32f:0),653,black?width*.62f:width-2,black?49.f:78.f};
-                    bool heldNow=i<16&&playing[keyboard[i]];
+                    bool heldNow=(i<16&&playing[keyboard[i]]==key)||(hostNote&&mouseNote==key);
                     box(g,r,heldNow?mint:black?bg:Color(0xffe1e1ec),4);
                     if(i<16)label(g,r.removeFromBottom(25),Str::charToString(keyboard[i]),14,black&&!heldNow?ink:bg,0,true);
                     r.setHeight(black?49.f:78.f);

@@ -641,6 +641,10 @@ inline void va::Studio::openSignature(){
  auto panel=make_unique<sg::Panel>(dataRoot().getChildFile("Singularity"),false);
  auto* ui=panel.get();ui->state.sound=*original;ui->compare=*original;ui->message="Type A W S E D F to play";
  ui->hostNote=[this,id](int n,float v){engine.send({Action::trigger,id,n,v});};
+ ui->hostReset=[this]{engine.send({Action::resetTimes,0,7});};
+ ui->hostPanic=[this]{engine.send({Action::panic});};
+ ui->octave=std::clamp(octave,0,7);
+ ui->readHost=[voice,ui]{ui->live.budget=voice->budget.load();ui->live.stolen=voice->steals.load();};
  ui->monitorPatch=[voice](const sg::Sound& s){voice->publish(s);};
  ui->hostPlay=[this]{playStop();};
  ui->hostSustain=[this](bool b){shiftSustain(b);};

@@ -429,14 +429,17 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
  }
  String title(){return (safeMode?String("Safe   "):missingPlugins()?String("Repair   "):String{})+song.name+(doc.dirty?" *":"");}
  static File projects(){return dataRoot().getChildFile("Projects");}
- void refreshFiles(){
+ void collectProjects(File current,File previous){
   recent.clear();oldProjects.clear();recentPage=0;
-  recentSongs(dataRoot(),recent);
-  if(!verify){
-   vector<File> old;recentSongs(previousData(),old);
+  recentSongs(current,recent);
+  if(previous!=File{}){
+   vector<File> old;recentSongs(previous,old);
    for(auto& f:old){oldProjects.insert(f.getFullPathName());if(std::find(recent.begin(),recent.end(),f)==recent.end())recent.push_back(f);}
   }
   std::sort(recent.begin(),recent.end(),[](auto& a,auto& b){return a.getLastModificationTime()>b.getLastModificationTime();});
+ }
+ void refreshFiles(){
+  collectProjects(dataRoot(),verify?File{}:previousData());
   if(shelf.isVisible()&&shelf.current.kind==Place::directory&&shelf.current.path.isAChildOf(dataRoot().getChildFile("Library")))
    shelf.go(shelf.current,false);
  }

@@ -173,6 +173,8 @@ public:
     }
     Expression& control(int channel){return expression[channel];}
     void clearAutomation(){automation.fill(-1);}
+    void applyMacros(const array<float,16>& values){automation=values;}
+    const array<float,16>& macroOverrides()const{return automation;}
     void automate(int id,float value){
         if(id<16){automation[id]=value;return;}
         auto& channel=expression[(id-16)/4];

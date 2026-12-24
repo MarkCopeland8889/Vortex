@@ -33,8 +33,20 @@ inline int verify05(File dir){
    vector<File> files;recentSongs(earlier,files);
    check(files.size()==3&&previousSong(outside,earlier)&&previousSong(f,earlier)&&!SessionIO::currentVersion(f),"0.4 local, external recent and recovery discovery with deduplication");
    auto before=f.loadFileAsString();bool legacy=false;auto prior=SessionIO::read(f,&legacy);
-   u.recent={f};u.oldProjects.insert(f.getFullPathName());u.home=true;u.setSize(1280,830);capture(u,"Projects05");
+   u.collectProjects(File(),earlier);
+   check(u.oldProjects.size()==3&&u.recent.size()==3,"All three generated 0.4 entries enter the common project list");
+   u.home=true;u.setSize(1280,830);capture(u,"Projects05");
    check(std::any_of(u.hits.begin(),u.hits.end(),[&](auto& h){return h.tip==f.getFullPathName();}),"Legacy project is clickable on the unfiltered Projects screen");
+   if(previousData().isDirectory()){
+    u.collectProjects(dataRoot(),previousData());
+    u.setSize(1440,1000);auto view=u.createComponentSnapshot(u.getLocalBounds());
+    int hits=0,songs=0,recoveries=0;
+    for(auto& name:u.oldProjects){
+     if(File(name).isAChildOf(previousData().getChildFile("Recovery")))++recoveries;else ++songs;
+     if(std::any_of(u.hits.begin(),u.hits.end(),[&](auto& h){return h.tip==name;}))++hits;
+    }
+    log.appendText("Adjacent 0.4 data, metadata only. Songs "+String(songs)+", recoveries "+String(recoveries)+", selectable on first page "+String(hits)+"\n");
+   }
    u.openFile(f);render(256);
    check(legacy&&u.song.uid!=prior.uid&&u.doc.file==File{}&&u.doc.dirty&&u.protectedSource==f,"0.4 opens as an unsaved copy with its own identity");
    auto next=root.getChildFile("Projects/Reopened.vtxsong");u.doc.save(next);
@@ -141,17 +153,18 @@ inline int verify05(File dir){
    key.zones[1].depth=11;d->config=key;d->zone=1;d->publish();feed(*dyn,key);d->timerCallback();capture(*d,"Dynamics");
   }
   {
-   Song s;s.bpm=100;s.limit=false;
+   Song s;s.name="Singularity   /   Two voices";s.bpm=100;s.limit=false;
    auto& t=s.add(singularity,"Singularity");int id=t.id;
    auto& c=s.region(t,0,4,"Motion");s.note(c,60,0,2);s.note(c,64,0,2);
    c.notes[0].expression={60,sg::Root,0,2,0,0};c.notes[1].expression={60,sg::Third,1,2,1,0};
-   auto& from=s.add(keys,"Key");int source=from.id;from.ghost=true;
+   auto& from=s.add(keys,"Silent keys");int source=from.id;from.ghost=true;
    auto& keyPart=s.region(from,0,4,"Trigger");s.note(keyPart,60,0,1);
    CurveFX k;k.key=source;k.spectral=true;k.whole.threshold=-60;
    k.sections=1;k.zones[0]={250,1300};k.zones[0].depth=3;
    CurveFX p;p.count=1;p.bands[0]={440,3,1};
    s.track(id)->inserts.push_back({eqID,p.encode(),false,s.next++});
    s.track(id)->inserts.push_back({dynamicsID,k.encode(),false,s.next++});
+   s.track(id)->lanes.get("singularity.macro.16","Macro 16").insert(0,.37f);
    auto f=dir.getChildFile("Singularity05.vtxsong");SessionIO::write(f,s);auto saved=SessionIO::read(f);
    auto* t2=saved.track(id);
    check(t2&&t2->sound==singularity&&t2->signature&&t2->signature->name==s.track(id)->signature->name&&t2->clips[0].notes[1].expression.role==sg::Third,"Embedded Singularity patch and note roles survive save and reopen");
@@ -165,13 +178,46 @@ inline int verify05(File dir){
     for(int j=0;j<256;++j)for(int ch=0;ch<2;++ch)diff=std::max(diff,std::abs(first->mix.getSample(ch,j)-second->mix.getSample(ch,j)));
    }
    check(peak>.001f&&duck>1&&diff<.00001f,"Audible keyed Singularity render is independent of track order after recall");
+   auto& controls=second->strip(id)->mod.targets;
+   check(std::count_if(controls.begin(),controls.end(),[](auto& t){return t.key.startsWith("singularity.macro.");})==16&&
+         std::abs(second->strip(id)->signature->engine.macroOverrides()[15]-.37f)<.0001f,"All 16 Singularity macros are selectable and the saved lane drives the synth");
    auto demo=dir.getChildFile("Singularity05.wav");auto offline=make_unique<Renderer>(saved,48000,Catalog{},true);
    bounce(*offline,demo,4.,.5);auto audio=readSound(demo);check(audio->b.getMagnitude(0,audio->b.getNumSamples())>.001f,"WAV export contains the processed instrument");
    u.activate(s);render(128);u.select(id);u.press(60);check(render(20000)>.001f,"Hosted Singularity responds to live keyboard input");u.releaseKeys();render(128);
    auto panel=make_unique<sg::Panel>(dir.getChildFile("Panel05"),false);
    panel->state.sound=*s.track(id)->signature;panel->monitorPatch=[](const sg::Sound&){};panel->applyPatch=[]{};
-   panel->setSize(1180,790);capture(*panel,"Singularity");
-   u.home=false;u.dock=Studio::effects;u.fxIndex=1;capture(u,"Inserts05");
+   panel->hostNote=[](int,float){};panel->hostSustain=[](bool){};panel->hostPanic=[]{};panel->hostPlay=[]{};
+   panel->message="Type A W S E D F to play";panel->setSize(1180,790);capture(*panel,"Singularity");
+   u.home=false;u.dock=Studio::effects;u.fxIndex=1;u.setSize(1280,830);capture(u,"Inserts05");
+   u.insertAction(1);u.select(source);u.insertAction(5);render(64);
+   auto& moved=u.song.track(source)->inserts;
+   check(moved.size()==1&&moved.front().bypass&&!CurveFX::decode(moved.front().state).key,"Moving Dynamics to its key track clears the reference and bypasses the effect");
+  }
+  {
+   Song s;s.limit=false;auto& t=s.add(keys);int child=t.id;
+   auto& c=s.region(t,0,4,"Chord");s.note(c,60,0,1);s.note(c,67,1,1);
+   auto bus=s.add(group,"Parent").id;auto aux=s.add(group,"Send").id;
+   s.track(child)->parent=bus;s.track(child)->sendBus=aux;s.track(child)->sendDb=-8;
+   auto other=s.add(keys,"Direct").id;auto& c2=s.region(*s.track(other),0,4,"Third");s.note(c2,64,0,2);
+   auto dry=make_unique<Renderer>(s,48000,Catalog{},true);
+   s.track(bus)->inserts.push_back({eqID,{},false,s.next++});
+   s.track(aux)->inserts.push_back({eqID,{},false,s.next++});
+   s.track(aux)->inserts.push_back({eqID,{},false,s.next++});
+   s.inserts.push_back({eqID,{},false,s.next++});
+   auto processed=make_unique<Renderer>(s,48000,Catalog{},true);
+   Buffer reference(2,32768);float error=0,peak=0;
+   for(int x=0;x<32768;x+=256){
+    dry->render(x,256,true);processed->render(x,256,true);
+    for(int ch=0;ch<2;++ch){
+     reference.copyFrom(ch,x,dry->mix,ch,0,256);
+     for(int j=0;j<256;++j){
+      auto index=x+j-processed->lag;
+      float expect=index<0?0:reference.getSample(ch,index),actual=processed->mix.getSample(ch,j);
+      peak=std::max(peak,std::abs(expect));error=std::max(error,std::abs(actual-expect));
+     }
+    }
+   }
+   check(processed->lag==6144&&peak>.01f&&error<.00002f,"Neutral inserts on group, unequal send and master preserve aligned playback against a direct track");
   }
   log.appendText(String(checks)+" passed\n");return 0;
  }catch(const std::exception& ex){log.appendText("FAIL "+String(ex.what())+"\n");return 1;}

@@ -186,6 +186,7 @@ inline float automatedPan(const Envelope* curve,double pos,float raw){
 }
 struct SignatureVoice {
  sg::Engine engine;
+ std::atomic<int> budget{1},steals{0};
  std::array<sg::Setup,3> patches;int front=0,back=2;std::atomic<int> middle{1};
  int bpm=120;
  SignatureVoice(const sg::Sound& sound,double sr,double tempo){
@@ -204,10 +205,22 @@ struct SignatureVoice {
  }
  void render(Buffer& b,int start,int end){
   for(int k=start;k<end;++k){auto y=engine.sample(patches[front]);b.setSample(0,k,y.l);b.setSample(1,k,y.r);}
+  budget=engine.budget();steals=engine.steals;
  }
 };
 struct Strip {
  shared_ptr<SignatureVoice> signature;
+ std::array<float,16> macroValues{};
+ void bindMacros(){
+  if(!signature)return;
+  macroValues.fill(-1.f);
+  for(int i=0;i<16;++i){
+   Target info{"singularity.macro."+String(i+1),"Macro "+String(i+1),"Synth / VORTEX Singularity",t.signature->patch.macro[i]};
+   mod.targets.push_back(info);
+   auto* a=t.lanes.find(info.key);
+   if(a&&a->enabled&&!a->points.empty())mod.writes.push_back({info,a,&macroValues[i]});
+  }
+ }
  void perform(Event e,double sr){if(signature)signature->note(e);else synth.event(t,e,sr);}
  void generate(double sr,int pos,int end){if(signature)signature->render(bus,pos,end);else synth.render(t,bus,sr,pos,end);}
  Modulation mod;
@@ -316,7 +329,7 @@ struct Strip {
  void reset(){if(signature)signature->engine.panic();synth.voices={};voicesByKey={};before.clear();after.clear();fx.resetStudy();instrumentDelay.clear();directAlign.clear();sendAlign.clear();stemAlign.clear();if(duck)duck->reset();}
  void prepare(const Song& s,double rate,bool offline,const Catalog& trusted,bool suspended,Strip* previous,const EditorLink* link,LoadFailures* missing){
   if(t.sound==singularity){
-   if(previous&&previous->signature&&previous->t.signature==t.signature&&previous->synth.bpm==s.bpm)signature=previous->signature;
+   if(previous&&previous->signature&&previous->t.signature==t.signature)signature=previous->signature;
    else signature=make_shared<SignatureVoice>(*t.signature,rate,s.bpm);
   }
   synth.bpm=s.bpm;parent=s.index(t.parent);sendIdx=s.index(t.sendBus);keyIndex=s.index(t.side);
@@ -378,7 +391,7 @@ struct Strip {
   }
  }
  void source(const Song& s,double rate,Frame start,int n,bool running,const ClockInfo& clock,int monitor=0){
-  bus.clear();int offset=0;if(signature){signature->sync();signature->patches[signature->front].patch.bpm=std::clamp(roundToInt(synth.bpm),40,240);}
+  bus.clear();int offset=0;if(signature){signature->sync();signature->engine.applyMacros(macroValues);signature->patches[signature->front].patch.bpm=std::clamp(roundToInt(synth.bpm),40,240);}
   if(middle.load()&4){
    reading=middle.exchange(reading)&3;
    releaseMoved(playingEvents(),start,rate);needChase=true;
@@ -473,7 +486,7 @@ struct Renderer {
   for(auto& t:song.tracks){
    auto r=make_unique<Strip>(t);auto* prev=previous&&!offline&&previous->rate==rate&&previous->song.uid==song.uid?previous->strip(t.id):nullptr;
    r->prepare(song,rate,offline,catalog,suspended,prev,link,missing);
-   r->mod.prepare(t.lanes,t.db,t.pan,&t,t.inserts,r->fx,r->instrument.get());
+   r->mod.prepare(t.lanes,t.db,t.pan,&t,t.inserts,r->fx,r->instrument.get());r->bindMacros();
    r->level=t.lanes.find("volume");r->balance=t.lanes.find("pan");
    if(r->duck)maxDuck=std::max(maxDuck,(int)r->duck->latency());
    bool solo=t.solo;
