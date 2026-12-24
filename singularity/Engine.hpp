@@ -20,7 +20,7 @@ struct Voice{
         auto old=on?last:Stereo{};
         *this={};hit=h;keyDown=on=true;steal=old;fade=std::max(8,int(sr*.003f));
         target=float(hit.key);note=s.patch.mono && s.patch.glide>0 && previous>=0?previous:target;
-        seed=uint32_t(h.id)*2654435761u+73u;if(!seed)seed=7;
+        seed=uint32_t(std::abs(h.id))*2654435761u+73u;if(!seed)seed=7;
         chance=noise(seed);
         for(int a=0;a<4;++a){
             auto& slot=s.patch.slot[a];auto& z=s.assets.zones[a];int vel=int(h.velocity*127+.5f);
@@ -47,7 +47,7 @@ struct Voice{
         }
         if(id<Sequence)return envelope[id-Env];
         if(id>=RandomHold && id<MultiCurve){
-            uint32_t v=unsigned(hit.id)*3931u+unsigned(t*p.randomRate[id-RandomHold])*46131u+37;return noise(v);
+            uint32_t v=unsigned(std::abs(hit.id))*3931u+unsigned(t*p.randomRate[id-RandomHold])*46131u+37;return noise(v);
         }
         if(id>=Macro){int i=id-Macro;return automation[i]>=0?automation[i]:p.macro[i];}
         int index=id<RandomHold?id-Sequence:id-MultiCurve+4;
@@ -171,6 +171,7 @@ public:
         }
     }
     Expression& control(int channel){return expression[channel];}
+    void clearAutomation(){automation.fill(-1);}
     void automate(int id,float value){
         if(id<16){automation[id]=value;return;}
         auto& channel=expression[(id-16)/4];
@@ -215,7 +216,7 @@ struct Player{
             int index=next++;if(solo>=0 && index!=solo)continue;
             auto& n=song.notes[index];
             if(count==int(pending.size())){engine.up(pending[0].id);pending[0]=pending[--count];}
-            engine.down(setup,n.hit);pending[count++]={n.hit.id,std::max(frame+1,at(n.start+n.length))};
+            auto h=n.hit;h.id=-h.id;engine.down(setup,h);pending[count++]={h.id,std::max(frame+1,at(n.start+n.length))};
         }
         ++frame;running=count>0 || next<song.count || move<song.moves;
     }

@@ -70,7 +70,7 @@ struct Op{float ratio=1,index=0,feedback=0,decay=0;int target=0;};
 struct Slot{
     int kind=Analog,role=0,bus=0,wave=0,unison=1,root=60,mode=1,env=0;
     float level=0,pan=0,coarse=0,fine=0,detune=.1f,width=.5f,phase=0,track=1,velocity=.75f;
-    float colour=.3f,grain=.11f,spray=.1f,drift=0,begin=0,end=1,bias=0;
+    float colour=.3f,grain=.11f,spray=.1f,drift=0,begin=0,end=1,frequencyMod=0;
     array<Warp,3> warp{};
     array<Op,6> op{{{1,1,0,0,0},{2,.55f,0,2,1},{3,0,0,0,2},{4,0,0,0,1},{5,0,0,0,4},{6,0,0,0,1}}};
     array<float,harmonics> partial{{1,0,.35f,0,.15f,0,.08f}};

@@ -84,7 +84,7 @@ struct Live final:j::AudioIODeviceCallback,j::MidiInputCallback{
         for(auto& k:held)k.used=false;pedal.fill(false);sostenuto.fill(false);keys={};
     }
     void move(int id,float v){
-        if(id>=16)engine.automate(id,v);
+        if(id>=16 || !recording)engine.automate(id,v);
         if(!recording)return;
         if(capture.moves>=maxMotion){overflow=true;return;}
         capture.motion[capture.moves++]={int64_t(engine.samples),id,v};
@@ -156,7 +156,9 @@ struct Live final:j::AudioIODeviceCallback,j::MidiInputCallback{
             for(int k=0;k<channels;++k)if(out[k])out[k][i]=channels==1?.5f*(x.l+x.r):k==0?x.l:k==1?x.r:0;
         }
         if(recording && engine.samples>=uint64_t(rate)*590)finish();
-        active=engine.active();budget=engine.budget();stolen=engine.steals;level=peak;running=transport.running;
+        active=engine.active();
+        if(!transport.running && active==0)engine.clearAutomation();
+        budget=engine.budget();stolen=engine.steals;level=peak;running=transport.running;
         position=recording?int64_t(engine.samples):transport.frame;
     }
 };

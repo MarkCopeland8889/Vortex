@@ -66,6 +66,8 @@ inline bool verify(j::File dir,bool reopen){
                 p.slot[0].kind=i;auto v=tone(a);bool distinct=std::find(audio.begin(),audio.end(),v)==audio.end();
                 audio.push_back(v);expect(distinct && play(12000)>.00001,"Distinct audible source "+j::String(i+1));
             }
+            p.slot[0].frequencyMod=1;
+            expect(tone(a)!=audio.back() && play(12000)>.00001,"FM differs from phase modulation");
             p=Patch{};p.poly=2;engine.panic();engine.configure(p);
             engine.down(sound,a);play(3000);engine.down(sound,b);play(4000);engine.up(b.id);play(500);
             engine.down(sound,ref);expect(engine.steals==1 && !engine.find(b.id),"Steal released note first");

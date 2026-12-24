@@ -9,7 +9,7 @@ using Fn=std::function<void()>;using Words=j::StringArray;
 const Color bg(0xff101117),card(0xff1b1c25),tile(0xff252734),edge(0xff363845),ink(0xfff2f2fa),
     grey(0xffa7a9ba),violet(0xffb8a0ff),mint(0xff7be2ca),gold(0xfff1c278),rose(0xfffa96aa);
 const Color shades[]={mint,violet,gold,rose};
-const Words modes{"Wavetable","Analog","Sample","Multisample","Granular","Spectral","Additive","Phase mod"};
+const Words modes{"Wavetable","Analog","Sample","Multisample","Granular","Spectral","Additive","FM / PM"};
 const Words roleNames{"All notes","Root","Third","Fifth","Seventh","Extension","Custom","Bottom","Top"};
 inline Str pitchLabel(int n){return j::MidiMessage::getMidiNoteName(n,true,true,4);}
 inline Str letter(int n){return Str::charToString(char('A'+n));}
@@ -57,7 +57,7 @@ struct Panel final:j::Component,j::Timer,j::FileDragAndDropTarget{
     void publish(){
         live.box.publish(state);
         for(int i=0;i<16;++i)if(lastMacro[i]!=p().macro[i]){
-            lastMacro[i]=p().macro[i];if(live.rec)live.send({Command::MacroMove,i,lastMacro[i]});
+            lastMacro[i]=p().macro[i];live.send({Command::MacroMove,i,lastMacro[i]});
         }
         repaint();
     }
@@ -383,6 +383,9 @@ struct Panel final:j::Component,j::Timer,j::FileDragAndDropTarget{
             bars(g,{40,236,766,176},ptr,harmonics,table&&phases,table,c);
             trace(g,{816,236,322,176},s,slot,c);
         }else if(s.kind==Operators){
+            button(g,{761,144,209,30},s.frequencyMod?"Frequency modulation":"Phase modulation",[this,&s]{
+                remember();s.frequencyMod=s.frequencyMod>0?0.f:1.f;publish();
+            },s.frequencyMod!=0,c);
             for(int i=0;i<6;++i){
                 float y=190+i*38.f;auto& op=s.op[i];label(g,{40,y,64,31},"Op "+Str(i+1),15,c,1,true);
                 control(g,{106,y,179,31},"Ratio",op.ratio,.01f,32,c,true);

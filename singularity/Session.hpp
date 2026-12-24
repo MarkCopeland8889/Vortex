@@ -30,7 +30,7 @@ struct Fields{
             f(a.kind,0,7);f(a.role,0,8);f(a.bus,0,4);f(a.wave,0,5);f(a.unison,1,16);
             f(a.root,0,127);f(a.mode,0,3);f(a.env,0,7);f(a.level);f(a.pan,-1,1);f(a.coarse,-48,48);
             f(a.fine,-100,100);f(a.detune,0,2);f(a.width);f(a.phase);f(a.track,0,2);f(a.velocity);
-            f(a.colour);f(a.grain,.005f,1);f(a.spray);f(a.drift);f(a.begin);f(a.end);check(a.end>a.begin);f(a.bias,-1,1);
+            f(a.colour);f(a.grain,.005f,1);f(a.spray);f(a.drift);f(a.begin);f(a.end);check(a.end>a.begin);f(a.frequencyMod);
             for(auto& w:a.warp){f(w.type,0,6);f(w.amount);}
             for(int i=0;i<6;++i){auto& o=a.op[i];f(o.ratio,.01f,32);f(o.index,0,4);f(o.feedback,0,.95f);f(o.decay,0,40);f(o.target,0,i);}
             for(float& x:a.partial)f(x,-1,1);

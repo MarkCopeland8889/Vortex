@@ -1,5 +1,6 @@
 #include "Panel.hpp"
 #include "Checks.hpp"
+#include "Listening.hpp"
 namespace sg {
 bool interfaceCheck(j::File dir){
     dir.createDirectory();Str log;
@@ -70,6 +71,7 @@ public:
     void initialise(const juce::String& args)override{
         auto folder=juce::File::getSpecialLocation(juce::File::currentExecutableFile).getParentDirectory();
         auto dir=folder.getChildFile("Listening");
+        if(args=="--reel"){setApplicationReturnValue(sg::listeningReel(dir)?0:1);quit();return;}
         if(args=="--check"||args=="--reopen"||args=="--editor"){
             bool ok=args=="--editor"?sg::interfaceCheck(dir):sg::verify(dir,args=="--reopen");
             setApplicationReturnValue(ok?0:1);quit();return;

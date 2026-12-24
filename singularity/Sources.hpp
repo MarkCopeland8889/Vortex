@@ -43,8 +43,10 @@ struct Osc{
         for(int i=5;i>=0;--i){
             auto& op=s.op[i];
             float step=op.ratio*inc;
-            float theta=modPhase[i]+input[i]+feedback[i]*op.feedback;
-            float y=step<.48f?sine(theta)*op.index*(op.decay>0?std::exp(-age*op.decay):1):0;
+            float theta=modPhase[i]+feedback[i]*op.feedback;
+            if(s.frequencyMod>0)step+=input[i]*inc;
+            else theta+=input[i];
+            float y=std::abs(step)<.48f?sine(theta)*op.index*(op.decay>0?std::exp(-age*op.decay):1):0;
             modPhase[i]=wrap(modPhase[i]+step);feedback[i]=std::clamp(y,-1.f,1.f);
             if(op.target>0 && op.target<=i)input[op.target-1]+=y*colour;
             else sum+=y;
