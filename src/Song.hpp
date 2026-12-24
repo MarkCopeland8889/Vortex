@@ -1,5 +1,5 @@
 #pragma once
-#include "Plugins.hpp"
+#include "SpectralFX.hpp"
 #include "../singularity/Session.hpp"
 namespace va {
 
@@ -350,15 +350,19 @@ inline void Song::validate()const{
   require((word&mask)==0,"Duplicate ID");
   word|=mask;
  };
- auto checkFX=[&](auto& chain){require(chain.size()<=12,"Maximum 12 effects per strip");for(auto& fx:chain){
-  checkId(fx.id);require((knownFX(fx.name)||pluginKey(fx.name))&&fx.state.length()<=8000000,"Invalid insert");
-  require(fx.settings.empty()||(pluginKey(fx.name)&&fx.settings.size()<=8192),"Invalid parameter collection");
+ auto checkFX=[&](auto& chain,int owner=0){require(chain.size()<=12,"Maximum 12 effects per strip");for(auto& fx:chain){
+  checkId(fx.id);require((customFX(fx.name)||knownFX(fx.name)||pluginKey(fx.name))&&fx.state.length()<=8000000,"Invalid insert");
+  require(fx.settings.empty()||((customFX(fx.name)||pluginKey(fx.name))&&fx.settings.size()<=8192),"Invalid parameter collection");
   for(auto& [key,value]:fx.settings)require(key.isNotEmpty()&&key.length()<256&&finite(value,0,1),"Invalid insert adjustment");
+  if(customFX(fx.name)){
+   auto shape=CurveFX::decode(fx.state);
+   if(shape.key)require(fx.name==dynamicsID&&shape.key!=owner&&index(shape.key)>=0&&tracks[index(shape.key)].sound!=group,"Choose a different audio or instrument key");
+  }
   if(knownFX(fx.name))require(fx.state.isEmpty()||(fx.state.startsWith("p:")&&fx.state.length()<8192&&fx.state.substring(2).containsOnly("0123456789.,-")),"Unsupported effect state");
  }};
  lanes.check();require(finite(masterPan,-1,1),"Invalid master pan");checkFX(inserts);
  for(auto& t:tracks){
-  checkId(t.id);checkFX(t.inserts);t.lanes.check();
+  checkId(t.id);checkFX(t.inserts,t.id);t.lanes.check();
   if(t.sound==bankSound)require(t.soundFile.isNotEmpty()&&t.soundFile.length()<420&&!t.soundFile.contains("..")&&!t.soundFile.containsAnyOf(":\\")&&!t.soundFile.startsWith("/")&&t.program>=0&&t.program<65536,"Invalid instrument reference");
   require(t.name.isNotEmpty()&&t.name.length()<=128&&t.colour>=0&&t.colour<10&&t.sound>=keys&&t.sound<=singularity&&(t.sound!=singularity||t.signature)&&t.root>=0&&t.root<=127&&
    (t.sound!=external||pluginKey(t.instrument))&&t.voiceState.length()<=8000000,"Invalid track");

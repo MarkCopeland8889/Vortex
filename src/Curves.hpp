@@ -36,6 +36,10 @@ inline void Studio::insertAction(int op,int choice){
  if(moving)require(cutProject==song.uid,"Paste the cut insert within its original project");
  edit(moving?"Moved insert":"Pasted insert",[&](Song& s){
   auto fx=*copiedFX;auto lanes=copiedLanes;
+  if(fx.name==dynamicsID){
+   auto p=CurveFX::decode(fx.state);
+   if(p.key&&(cutProject!=s.uid||p.key==owner||!s.track(p.key))){p.key=0;fx.bypass=true;fx.state=p.encode();}
+  }
   if(moving){
    auto& v=list(s,cutOwner);auto f=std::find_if(v.begin(),v.end(),[&](auto& a){return a.id==fx.id&&a.name==fx.name;});
    require(f!=v.end(),"Cut source changed");fx=*f;lanes.clear();

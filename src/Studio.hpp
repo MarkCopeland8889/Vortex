@@ -1,5 +1,6 @@
 #pragma once
 #include "Ink.hpp"
+#include "SpectrumWindow.hpp"
 #include "../singularity/Panel.hpp"
 #include "Scanner.hpp"
 #include "LibraryPane.hpp"
@@ -131,6 +132,8 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
  void gainBar(Graphics&,Box,int,RGB);
  void magnet(Graphics&,Box,bool&);
  void openSignature();
+ void openSpectrum(int channel,int slot);
+ void pickDetector(int channel,int slot);
  void quantize();
  void legato(int mode=-1);
  void transpose(int,bool);
@@ -377,6 +380,7 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
   if(answer==1){attempt([&]{save(false);});return !doc.dirty;}return answer==2;
  }
  String pluginName(String id)const{
+  if(customFX(id))return id;
   auto it=catalog.find(id);
   if(it!=catalog.end())return parseDesc(it->second).name;
   for(auto& p:song.plugins)if(p.id==id)return p.name;

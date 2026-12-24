@@ -1,5 +1,31 @@
 #pragma once
 namespace va {
+inline void Studio::openSpectrum(int channel,int slot){
+ auto processor=std::dynamic_pointer_cast<SpectrumProcessor>(engine.newest->processorAt(channel,slot));
+ require(bool(processor),"Insert unavailable");
+ auto original=CurveFX::decode(processor->state());
+ auto* t=original.key?song.track(original.key):nullptr;
+ auto ui=make_unique<SpectrumWindow>(processor,original,t?t->name:"Self",[this]{playStop();});
+ auto bounds=Desktop::getInstance().getDisplays().getPrimaryDisplay()->userArea;
+ float zoom=std::min({1.f,(bounds.getWidth()-60.f)/ui->width,(bounds.getHeight()-90.f)/ui->height});
+ ui->setSize(int(ui->width*zoom),int(ui->height*zoom));releaseKeys();
+ int result=DialogWindow::showModalDialog(processor->title(),ui.get(),this,back,true,true,true);
+ processor->publish(original);
+ if(result==1&&ui->config.encode()!=original.encode()&&engine.newest->processorAt(channel,slot)==processor)
+  edit("Applied "+processor->title(),[&](Song& s){
+   for(auto& a:channel?s.track(channel)->inserts:s.inserts)if(a.id==slot)a.state=ui->config.encode();
+  });
+}
+inline void Studio::pickDetector(int channel,int slot){
+ StringArray names{"Self (internal)"};vector<int> ids{0};
+ for(auto& t:song.tracks)if(t.id!=channel&&t.sound!=group){names.add(t.name);ids.push_back(t.id);}
+ int n=menu(names);if(n<0)return;
+ edit("Dynamics detector",[&](Song& s){
+  for(auto& a:channel?s.track(channel)->inserts:s.inserts)if(a.id==slot){
+   auto patch=CurveFX::decode(a.state);patch.key=ids[n];a.state=patch.encode();
+  }
+ });
+}
 inline void Studio::drawDock(Graphics& g){
  auto y=rowsBottom;Box bar{0,y,edgeX,38};box(g,bar,panel);rule(g,0,y,edgeX,1,edge);
  bind({0,y-3,edgeX,7},"Resize bottom panel",[this]{drag=[this,b=bottom](int,int dy,bool){bottom=std::clamp(b-dy,246,std::max(247,height-355));};},MouseCursor::UpDownResizeCursor);
@@ -417,12 +443,7 @@ inline void Studio::drawMixer(Graphics& g,Box b){
   int nfx=(int)(out?song.inserts.size():t->inserts.size());
   btn(8,y+30,sw-16,nfx?String(nfx)+" inserts":"+   Insert",[=,this]{if(!out)select(id);masterSelected=out;fxIndex=0;dock=effects;if(!nfx)insertFX();});
   if(out)btn(8,y+56,sw-16,"Granite",[this]{masterSelected=true;dock=effects;fxIndex=0;},song.limit,mint);
-  else if(t->sound!=group){
-   btn(8,y+56,sw-16,t->side?"Key   "+song.track(t->side)->name:"Sidechain",[this,id]{
-    StringArray items{"Off"};vector<int> ids{0};for(auto& source:song.tracks)if(source.id!=id&&source.sound!=group){items.add(source.name);ids.push_back(source.id);}
-    int k=menu(items);if(k>=0)edit("Granite external key",[&](Song& s){s.track(id)->side=ids[k];});
-   },t->side!=0,color);
-  }else center(g,{x+5,y+55,sw-10,22},"Group",13,quiet);
+  else btn(8,y+56,sw-16,"+ Effect",[this,id]{select(id);masterSelected=false;dock=effects;insertFX();});
   if(!out){
    int half=(sw-20)/2;
    btn(8,low-27,half,"M",[this,id]{edit("Mute",[&](Song& s){auto& v=s.track(id)->mute;v=!v;});},t->mute,sun);
@@ -519,16 +540,16 @@ inline void Studio::drawFX(Graphics& g,Box b){
   slider(g,{x+136,y,span-12,32},"Drive",song.drive,0,24," dB",[this](float v){edit("Limiter drive",[&](Song& s){s.drive=v;});},violet,"g.drive",[this](float v){auto& r=*engine.newest;r.mod.adjust(r.limiter.p[granite::kGain],v);});
   slider(g,{x+146+span,y,span-6,32},"Ceiling",song.ceiling,-18,0," dB",[this](float v){edit("Limiter ceiling",[&](Song& s){s.ceiling=v;});},violet,"g.ceiling",[this](float v){auto& r=*engine.newest;r.mod.adjust(r.limiter.p[granite::kCeiling],v);});
   y+=46;
- }else if(tr()->sound!=group){
+ }else if(tr()->sound!=group&&tr()->side){
   int span=(room-166)/2;
-  button(g,{x,y,140,27},tr()->side?"Key   "+song.track(tr()->side)->name:"Set sidechain",[this]{
+  button(g,{x,y,140,27},"0.4 Duck   /   "+song.track(tr()->side)->name,[this]{
    StringArray labels{"Off"};vector<int> ids{0};for(auto& t:song.tracks)if(t.id!=selected&&t.sound!=group){labels.add(t.name);ids.push_back(t.id);}
    auto n=menu(labels);if(n>=0)edit("Sidechain source",[&](Song& s){s.track(selected)->side=ids[n];});
   },tr()->side,mint);
   if(tr()->side){
    slider(g,{x+155,y,span-15,32},"Key trim",tr()->keyGain,0,36," dB",[this](float v){adjustParam(selected,&Track::keyGain,v,true,"Detector trim");},violet,{},[this](float v){adjustParam(selected,&Track::keyGain,v,false,{});});
    slider(g,{x+165+span,y,span-6,32},"Release",tr()->relMs,1,1200," ms",[this](float v){adjustParam(selected,&Track::relMs,v,true,"Duck release");},violet,{},[this](float v){adjustParam(selected,&Track::relMs,v,false,{});});
-  }else button(g,{x+150,y,124,27},"Key only",[this]{edit("Key-only routing",[&](Song& s){auto* t=s.track(selected);t->ghost=!t->ghost;});},tr()->ghost,sun,"Mute this track in the mix while keeping it available as a key");
+  }
   y+=46;
  }
  if(!count){label(g,{x,y+12,room,26},"Add an insert to edit its parameters.",16,quiet);return;}
@@ -545,6 +566,17 @@ inline void Studio::drawFX(Graphics& g,Box b){
  auto& active=masterSelected?engine.newest->master:engine.newest->strip(selected)->fx;
  int liveIndex=active.index(fx.id);if(liveIndex<0)return;
  auto& params = active.controls[liveIndex];int countParams=(int)params.size();y+=35;
+ if(customFX(fx.name)){
+  auto id=masterSelected?0:selected,slot=fx.id;
+  button(g,{x,y,174,28},"Open "+fx.name,[this,id,slot]{openSpectrum(id,slot);},true,violet);
+  if(fx.name==dynamicsID){
+   int k=CurveFX::decode(fx.state).key;
+   button(g,{x+186,y,std::min(206,room-186),28},k?"Key   "+song.track(k)->name:"Key   /   Self",[this,id,slot]{pickDetector(id,slot);},k!=0,mint);
+   auto* p=active.local[liveIndex].proc;
+   if(room>545)label(g,{x+406,y,room-410,26},"Reduction   "+number(p->fullReduction.load(),1)+" dB    /    EQ   "+number(p->maxReduction.load(),1)+" dB",13,quiet);
+  }
+  y+=36;
+ }
  if(pluginKey(fx.name)){button(g,{x,y,176,28},safeMode?"Enable plug-ins":"Open native editor",[this]{pluginWindow();});label(g,{x+190,y,room-190,26},String(countParams)+" exposed parameters    /    scroll for more",13,quiet);y+=36;}
  if(!countParams){label(g,{x,y,room,24},"Fixed processor  /  No exposed controls",14,quiet);return;}
  int cols=std::clamp(room/158,1,4),span=room/cols,rows=std::max(1,(b.getBottom()-y)/44);

@@ -4,6 +4,7 @@
 namespace va {
 using Catalog=std::map<String,String>;
 inline unique_ptr<Processor> create(const String& name,const String& state,double rate,bool offline,const Catalog& trusted){
+ if(customFX(name))return make_unique<SpectrumProcessor>(name,state,rate);
  if(knownFX(name))return make_unique<Legacy>(effectFile(name),rate,false,state);
  auto it=trusted.find(name);require(it!=trusted.end(),"Select the missing VST3 in Plug-ins before rendering");
  return make_unique<Native>(it->second,rate,state,offline);
@@ -24,7 +25,28 @@ struct EditorLink {
 // Slot IDs and track IDs share a unique namespace. Only live sessions can
 // collect load failures. Offline rendering remains strict.
 using LoadFailures=std::map<int,String>;
+struct KeyTap {
+ int id=0,delay=0;
+ const Buffer* source=nullptr;
+ Align align;
+ Buffer work{2,block};
+ const Buffer* read(int n,bool active){
+  if(!source)return nullptr;
+  if(!active){work.clear();return &work;}
+  for(int i=0;i<2;++i)work.copyFrom(i,0,*source,i,0,n);
+  align.run(work,n);return &work;
+ }
+};
 struct Chain {
+ struct BuiltIn {SpectrumProcessor* proc=nullptr;unique_ptr<KeyTap> key;};
+ vector<BuiltIn> local;
+ void resetStudy(){for(auto& x:local){if(x.proc)x.proc->reset();if(x.key)x.key->align.clear();}}
+ void connect(int prefix,const std::function<const Buffer*(int)>& find){
+  for(auto& x:local)if(x.key){
+   x.key->source=find(x.key->id);x.key->align.setup(prefix+x.key->delay);
+  }
+ }
+
  vector<shared_ptr<Processor>> fx;
  int latency=0;
  vector<vector<std::pair<String,float>>> controls;
@@ -57,6 +79,12 @@ struct Chain {
     }
     fx.push_back(std::move(p));
    }
+   auto& entry=local.emplace_back();
+   if(customFX(f.name)){
+    entry.proc=static_cast<SpectrumProcessor*>(fx.back().get());
+    int id=CurveFX::decode(f.state).key;
+    if(id){entry.key=make_unique<KeyTap>();entry.key->id=id;entry.key->delay=latency;}
+   }
    loaded.push_back(f);
    latency+=fx.back()->latency();
    if(match>=0&&previous->fx[match]==fx.back()){controls.push_back(previous->controls[match]);continue;}
@@ -64,8 +92,12 @@ struct Chain {
    for(int i=0;i<fx.back()->count();++i)params.emplace_back(fx.back()->label(i),fx.back()->read(i));
   }
  }
- void run(Buffer& a,MidiBuffer& m,int n,const ClockInfo& clock){
-  for(auto& p:fx){m.clear();p->process(a,m,n,clock);}
+ void run(Buffer& a,MidiBuffer& m,int n,const ClockInfo& clock,bool keysActive=true){
+  for(size_t i=0;i<fx.size();++i){
+   m.clear();auto& entry=local[i];
+   if(entry.key)entry.proc->keyedProcess(a,n,entry.key->read(n,keysActive));
+   else fx[i]->process(a,m,n,clock);
+  }
  }
 };
 struct Target {
@@ -189,7 +221,13 @@ struct Strip {
  shared_ptr<Processor> instrument;
  String loadedVoice;
  unique_ptr<granite::Engine> duck;
- Align before,after;
+ Align before,after,instrumentDelay,directAlign,sendAlign,stemAlign;
+ Buffer keyBus{2,block},sendScratch{2,block};
+ bool keyUsed=false;
+ void processInserts(int n,const ClockInfo& clock){
+  if(!((t.sound==external||t.sound==bankSound)&&!instrument))fx.run(bus,midi,n,clock);
+  before.run(bus,n);
+ }
  // The owner prepares a note-on index for each pitch. A discontinuity can
  // restore a sustained note in bounded time without walking the entire score.
  struct Starts {
@@ -275,7 +313,7 @@ struct Strip {
  bool audible=true,direct=true;
  std::atomic<float> peak{0},reduction{0},db,pan;
  explicit Strip(Track& track):t(track),db(t.db),pan(t.pan){midi.ensureSize(65536);}
- void reset(){if(signature)signature->engine.panic();synth.voices={};voicesByKey={};before.clear();after.clear();if(duck)duck->reset();}
+ void reset(){if(signature)signature->engine.panic();synth.voices={};voicesByKey={};before.clear();after.clear();fx.resetStudy();instrumentDelay.clear();directAlign.clear();sendAlign.clear();stemAlign.clear();if(duck)duck->reset();}
  void prepare(const Song& s,double rate,bool offline,const Catalog& trusted,bool suspended,Strip* previous,const EditorLink* link,LoadFailures* missing){
   if(t.sound==singularity){
    if(previous&&previous->signature&&previous->t.signature==t.signature&&previous->synth.bpm==s.bpm)signature=previous->signature;
@@ -293,7 +331,8 @@ struct Strip {
 
   if(!suspended)fx.prepare(t.inserts,rate,offline,trusted,link,previous&&previous->t.lanes.lanes.empty()?&previous->fx:nullptr,missing);
   if(instrument)fx.latency+=instrument->latency();
-  require(t.sound!=group||fx.latency==0,"Choose a zero-latency processor for this group");
+  if(t.sound==group)for(size_t i=0;i<fx.fx.size();++i)
+   require(fx.local[i].proc||fx.fx[i]->latency()==0,"Choose a zero-latency external processor for this group");
   if(t.side){
    duck=make_unique<granite::Engine>();duck->p[granite::kSidechain]=1;duck->p[granite::kCeiling]=0;
    duck->p[granite::kRelease]=t.relMs;duck->p[granite::kLookahead]=2;duck->setSampleRate((float)rate);
@@ -344,7 +383,7 @@ struct Strip {
    reading=middle.exchange(reading)&3;
    releaseMoved(playingEvents(),start,rate);needChase=true;
   }
-  if((t.sound==external||t.sound==bankSound)&&!instrument){midi.clear();before.run(bus,n);return;}
+  if((t.sound==external||t.sound==bankSound)&&!instrument){midi.clear();if(keyUsed)keyBus.clear();return;}
   if(running){
    if(needChase)chase(start,rate);
    if(t.sound==wave)for(auto& clip:playingAudio()){
@@ -373,8 +412,10 @@ struct Strip {
   }
   if(instrument)instrument->process(bus,midi,n,clock);else generate(rate,offset,n);
   midi.clear();bus.applyGain(0,n,toGain(t.trim)*(t.polarity?-1.f:1.f));
-  if(monitor!=1)fx.run(bus,midi,n,clock);
-  if(!monitor)before.run(bus,n);
+  if(!monitor){
+   instrumentDelay.run(bus,n);
+   if(keyUsed)for(int ch=0;ch<2;++ch)keyBus.copyFrom(ch,0,bus,ch,0,n);
+  }else if(monitor!=1)fx.run(bus,midi,n,clock,false);
  }
  void finish(const Strip* key,double ppq,double spb,int n,bool directPath=false){
   if(key&&duck){
@@ -434,7 +475,7 @@ struct Renderer {
    r->prepare(song,rate,offline,catalog,suspended,prev,link,missing);
    r->mod.prepare(t.lanes,t.db,t.pan,&t,t.inserts,r->fx,r->instrument.get());
    r->level=t.lanes.find("volume");r->balance=t.lanes.find("pan");
-   maxInsert=std::max(maxInsert,r->fx.latency);if(r->duck)maxDuck=std::max(maxDuck,(int)r->duck->latency());
+   if(r->duck)maxDuck=std::max(maxDuck,(int)r->duck->latency());
    bool solo=t.solo;
    for(auto p=r->parent;p>=0;p=s.index(s.tracks[p].parent))solo|=s.tracks[p].solo;
    r->direct=!anySolo||solo||t.sound==group;
@@ -442,13 +483,39 @@ struct Renderer {
    r->audible=!t.mute&&!t.ghost&&(!anySolo||solo||t.sound==group);
    strips.push_back(std::move(r));
   }
+  std::array<int,10> groupLatency{};
+  int sourceLag=0;bool hasKey=false;
   for(auto& r:strips){
-   r->before.setup(maxInsert-r->fx.latency);
-   r->after.setup(r->t.sound==group?0:maxDuck-(r->duck?(int)r->duck->latency():0));
+   if(r->t.sound==group)groupLatency[r->depth]=std::max(groupLatency[r->depth],r->fx.latency);
+   if(r->instrument)sourceLag=std::max(sourceLag,r->instrument->latency());
+   for(auto& e:r->fx.local)hasKey|=bool(e.key);
+  }
+  for(auto& f:s.inserts)if(f.name==dynamicsID&&!f.bypass)hasKey|=CurveFX::decode(f.state).key!=0;
+  if(!hasKey)sourceLag=0;
+  for(auto& r:strips)if(r->t.sound!=group){
+   int align=std::max(0,sourceLag-(r->instrument?r->instrument->latency():0));
+   r->instrumentDelay.setup(align);maxInsert=std::max(maxInsert,r->fx.latency+align);
+  }
+  // Every input to a group arrives at the same depth. Short routes skip unused layers via delay lines.
+  std::array<int,11> remaining{};
+  for(int i=0;i<10;++i)remaining[i+1]=remaining[i]+groupLatency[i];
+  int groupLag=remaining.back();
+  auto tap=[&](int id)->const Buffer*{auto* v=strip(id);require(v&&v->t.sound!=group,"Missing sidechain key");v->keyUsed=true;return &v->keyBus;};
+  for(auto& r:strips){
+   bool bus=r->t.sound==group;
+   int rest=bus?remaining[r->depth]:groupLag;
+   int parent=r->parent>=0?remaining[strips[r->parent]->depth+1]:0;
+   r->directAlign.setup(rest-parent);
+   if(r->sendIdx>=0)r->sendAlign.setup(rest-remaining[strips[r->sendIdx]->depth+1]);
+   r->stemAlign.setup(parent);
+   r->before.setup(bus?0:maxInsert-r->fx.latency-r->instrumentDelay.delay);
+   r->after.setup(bus?groupLatency[r->depth]-r->fx.latency:maxDuck-(r->duck?(int)r->duck->latency():0));
+   r->fx.connect(bus?maxInsert+maxDuck+groupLag-remaining[r->depth+1]-sourceLag:0,tap);
   }
   limiter.p[granite::kCeiling]=song.ceiling;limiter.p[granite::kGain]=song.drive;
   limiter.p[granite::kTruePeakLimit]=1;limiter.setSampleRate((float)rate);
   if(!suspended)master.prepare(song.inserts,rate,offline,catalog,link,previous&&previous->song.lanes.lanes.empty()?&previous->master:nullptr,missing);
+  master.connect(maxInsert+maxDuck+groupLag-sourceLag,tap);
   mod.prepare(song.lanes,song.master,song.masterPan,nullptr,song.inserts,master);
   for(bool isDrive:{true,false}){
    auto& v=limiter.p[isDrive?granite::kGain:granite::kCeiling];
@@ -457,7 +524,7 @@ struct Renderer {
    if(a&&a->enabled&&!a->points.empty())mod.writes.push_back({target,a,&v});
   }
   level=song.lanes.find("volume");balance=song.lanes.find("pan");
-  lag=maxInsert+maxDuck+master.latency+(s.limit?(int)limiter.latency():0);
+  lag=maxInsert+maxDuck+groupLag+master.latency+(s.limit?(int)limiter.latency():0);
   scratch.ensureSize(16384);
  }
  Strip* strip(int id){int i=song.index(id);return i<0?nullptr:strips[i].get();}
@@ -505,7 +572,7 @@ struct Renderer {
    r->synth.voices={};r->sounding={};r->voicesByKey={};r->midi.clear();if(r->instrument){r->midi.addEvent(MidiMessage::allNotesOff(1),0);r->midi.addEvent(MidiMessage::allSoundOff(1),0);}
   }
  }
- void reset(int keep=0){panic(keep);limiter.reset();for(auto& r:strips)if(r->t.id!=keep)r->reset();}
+ void reset(int keep=0){panic(keep);limiter.reset();master.resetStudy();for(auto& r:strips)if(r->t.id!=keep)r->reset();}
  void render(Frame start,int n,bool playing,int monitor=0,int focus=0){
   ScopedNoDenormals noDenormals;
   auto section=song.atFrame(start,rate);
@@ -532,17 +599,21 @@ struct Renderer {
    if(r->t.sound!=group)r->source(song,rate,start,n,playing,clock);
    else {r->bus.clear();deepest=std::max(deepest,r->depth);}
   }
+  for(auto& r:strips)if(r->t.sound!=group)r->processInserts(n,clock);
   auto route=[&](Strip& r){
    auto* dest=r.parent<0?&sum:&strips[r.parent]->bus;
-   if(!r.audible)return;
-   if(r.direct)for(int ch=0;ch<2;++ch)dest->addFrom(ch,0,r.post,ch,0,n);
-   if(r.sendIdx>=0){
-    auto& returnBus=strips[r.sendIdx]->bus;auto& tap=r.t.preSend?r.pre:r.post;
+   if(r.audible&&r.sendIdx>=0){
+    auto& returnBus=strips[r.sendIdx]->bus;
+    for(int ch=0;ch<2;++ch)r.sendScratch.copyFrom(ch,0,r.t.preSend?r.pre:r.post,ch,0,n);
+    r.sendAlign.run(r.sendScratch,n);auto& tap=r.sendScratch;
     for(int ch=0;ch<2;++ch){
      float bal=std::sqrt(1-std::max(0.f,ch?-r.t.sendPan:r.t.sendPan));
      returnBus.addFrom(ch,0,tap,ch,0,n,toGain(r.t.sendDb)*bal);
     }
    }
+   r.directAlign.run(r.post,n);
+   if(r.audible&&r.direct)for(int ch=0;ch<2;++ch)dest->addFrom(ch,0,r.post,ch,0,n);
+   r.stemAlign.run(r.post,n);
   };
   for(auto& r:strips)if(r->t.sound!=group){
    r->finish(r->keyIndex<0?nullptr:strips[r->keyIndex].get(),ppq,spb,n);route(*r);

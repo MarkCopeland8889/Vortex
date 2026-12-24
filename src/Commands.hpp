@@ -100,6 +100,8 @@ inline void Studio::insertFX(){
  require(!safeMode,"Enable plug-ins in the project menu before adding effects");
  require(masterSelected||tr(),"Select a track");
  PopupMenu menu;std::map<String,PopupMenu> groups;StringArray names;
+ for(auto name:{eqID,dynamicsID}){names.add(name);menu.addItem(names.size(),name);}
+ menu.addSeparator();
  for(auto& z:bank){names.add(z.name);groups[z.group].addItem(names.size(),z.name);}
  for(auto& [name,sub]:groups)menu.addSubMenu(name,sub);
  menu.addSeparator();
@@ -227,7 +229,11 @@ inline void Studio::trackMenu(){
   if(choice==5)regroup(s,{selected},choice2,int(s.tracks.size()));
   if(choice==9){t->curve.clear();t->lanes.lanes.clear();}
   if(choice==11){
-   for(auto& child:s.tracks){if(child.side==selected)child.side=0;if(child.sendBus==selected)child.sendBus=0;if(child.parent==selected)child.parent=t->parent;}
+   auto unkey=[&](vector<Fx>& list){for(auto& f:list)if(f.name==dynamicsID){
+    auto config=CurveFX::decode(f.state);if(config.key==selected){config.key=0;f.bypass=true;f.state=config.encode();}
+   }};
+   unkey(s.inserts);
+   for(auto& child:s.tracks){unkey(child.inserts);if(child.side==selected)child.side=0;if(child.sendBus==selected)child.sendBus=0;if(child.parent==selected)child.parent=t->parent;}
    s.tracks.erase(s.tracks.begin()+i);
   }
  });
