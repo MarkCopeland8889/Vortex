@@ -1,5 +1,6 @@
 #pragma once
 #include "Live.hpp"
+#include "TableTools.hpp"
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <deque>
 #include <functional>
@@ -356,6 +357,27 @@ struct Panel final:j::Component,j::Timer,j::FileDragAndDropTarget{
             if(rebuild)state.sound.rebuild();publish();
         }});
     }
+    void tableMenu(){
+        menu({"Import cycle WAV","Export 8 frames","Saw sweep","Odd partials","Vowel sweep","Organ","Seeded dust","Reverse frame order","Reset frame"},-1,[this](int method){
+            if(!method){
+                choose("Open a mono table of 1 or 8 cycles","*.wav",false,home,[this](auto f){
+                    Wave next;
+                    if(!importTable(f,next)){say("Choose a mono WAV with 2,048 or 16,384 frames.");return;}
+                    remember();state.sound.wave=next;state.sound.rebuild();publish();say("Imported 32 harmonics per cycle.");
+                });
+            }else if(method==1){
+                choose("Save 8 x 2048 mono frames","*.wav",true,home.getChildFile("Table.wav"),[this](auto f){
+                    say(exportTable(f.withFileExtension(".wav"),*state.sound.assets.table)?"Saved eight mono cycles.":"Could not write the table.");
+                });
+            }else{
+                remember();auto& w=state.sound.wave;
+                if(method==7){std::reverse(w.amp.begin(),w.amp.end());std::reverse(w.phase.begin(),w.phase.end());}
+                else if(method==8){w.amp[frame]={1};w.phase[frame]={};}
+                else generate(w,method-2,53471);
+                state.sound.rebuild();publish();
+            }
+        });
+    }
     void sourceEditor(G& g){
         auto& s=p().slot[slot];auto& asset=state.sound.assets;auto c=shades[slot];
         box(g,{24,130,1132,386},card,10);
@@ -366,6 +388,7 @@ struct Panel final:j::Component,j::Timer,j::FileDragAndDropTarget{
         if(s.kind==Table || s.kind==Additive){
             bool table=s.kind==Table;auto& w=state.sound.wave;
             if(table){
+                button(g,{761,144,209,30},"Table tools",[this]{tableMenu();},true,c);
                 for(int i=0;i<frames;++i)button(g,{40+i*43.f,190,37,31},Str(i+1),[this,i]{
                     frame=i;remember();p().slot[slot].colour=float(i)/(frames-1);publish();
                 },i==frame,c);

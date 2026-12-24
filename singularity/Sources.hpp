@@ -18,7 +18,7 @@ inline float analogue(int wave,float p,float d,float colour){
     if(wave==1)return 1-4*std::abs(p-.5f);
     if(wave==2 || wave==3)return (wave==2?1.f:-1.f)*(2*p-1-blep(p,d));
     float w=wave==4?.5f:.06f+.88f*colour;
-    return (p<w?1.f:-1.f)+blep(p,d)-blep(wrap(p-w),d);
+    return ((p<w?1.f:-1.f)-(2*w-1)+blep(p,d)-blep(wrap(p-w),d))/(2*std::max(w,1-w));
 }
 inline float warp(float x,const Warp& w,float p){
     float a=w.amount;

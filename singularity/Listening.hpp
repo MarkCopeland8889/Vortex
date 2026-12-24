@@ -73,6 +73,7 @@ inline bool listeningReel(j::File dir){
                 auto value=[](double v){return j::String(v,7);};
                 report+=j::String(s.name)+","+j::String(i*seconds)+","+j::String(sr)+","+value(peak)+","+value(std::sqrt(power/(2*total)))+","
                     +value(sum/(2*total))+","+value(std::sqrt(mono/total))+","+value(step)+","+value(elapsed)+"\n";
+                if(sr==rate)check(std::abs(sum/(2*total))<.001);
                 check(peak<=.9501 && peak>.00001 && power>0.00001 && mono>0.000001 && engine.samples==uint64_t(total));
             }
         }

@@ -126,16 +126,17 @@ class Engine{
     array<Expression,16> expression{};
     array<float,16> automation{};
     array<bool,16> sustain{},sost{};
+    Stereo dc{};float dcRate=0;
     Rack rack;float rate=48000,previous=-1,filterMod=0,protect=1;
     int limit=32,maxUnison=16;
 public:
     int steals=0;uint64_t samples=0;
     int budget()const{return maxUnison;}
-    void prepare(float sr){rate=sr;rack.prepare(sr);panic();}
+    void prepare(float sr){rate=sr;dcRate=1-std::exp(-tau*5/sr);rack.prepare(sr);panic();}
     void panic(){
         for(auto& v:voices)v.on=false;
         expression={};automation.fill(-1);sustain={};sost={};filters={};rack.reset();
-        previous=-1;filterMod=0;protect=1;steals=0;samples=0;
+        dc={};previous=-1;filterMod=0;protect=1;steals=0;samples=0;
     }
     void configure(const Patch& p){
         limit=p.mono?1:p.poly;
@@ -194,6 +195,7 @@ public:
         Stereo out=rack.run(main,wet,p.fx,p.bpm)+buses[4]*p.fx.output;
         ++samples;
         if(!std::isfinite(out.l)||!std::isfinite(out.r)){panic();return {};}
+        dc.l+=dcRate*(out.l-dc.l);dc.r+=dcRate*(out.r-dc.r);out.l-=dc.l;out.r-=dc.r;
         float peak=std::max(std::abs(out.l),std::abs(out.r));
         protect=std::min(1.f,protect+4/rate);
         if(peak*protect>.95f)protect=.95f/peak;

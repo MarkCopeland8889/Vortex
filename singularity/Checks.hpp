@@ -1,5 +1,6 @@
 #pragma once
 #include "Session.hpp"
+#include "TableTools.hpp"
 namespace sg{
 inline bool verify(j::File dir,bool reopen){
     dir.createDirectory();j::String log;
@@ -27,6 +28,18 @@ inline bool verify(j::File dir,bool reopen){
                 if(ev.getNoteNumber()==67){if(!firstG)firstG=ev.getChannel();else if(!secondG)secondG=ev.getChannel();}
             }
             expect(keys==30 && firstG && secondG && firstG!=secondG,"Separate simultaneous G4 MIDI channels");
+            Wave original;generate(original,4,53471);original.phase[4][7]=.19f;
+            auto generated=std::make_unique<Atlas>(original);
+            auto tableFile=dir.getChildFile("Table.wav");
+            expect(exportTable(tableFile,*generated),"Export eight wavetable frames");Wave back;
+            expect(importTable(tableFile,back),"Import the harmonic table");auto result=std::make_unique<Atlas>(back);
+            float error=0;for(int i=0;i<frames;++i)for(int k=0;k<cycle;++k)
+                error=std::max(error,std::abs(result->data[i][5][k]-generated->data[i][5][k]));
+            expect(error<.0002f,"Table reconstruction peak difference "+j::String(error,7));
+            expect(!importTable(dir.getChildFile("Felt.wav"),back),"Decline ambiguous stereo music as a wavetable");
+            float offset=0;
+            for(int i=0;i<4096;++i)offset+=analogue(5,i/4096.f,1.f/4096.f,.3f);
+            expect(std::abs(offset/4096)<.0001f,"Asymmetric pulse has zero mean");
             auto bad=dir.getChildFile("Bad.vsg");bad.replaceWithText("Invalid");
             expect(!loadSession(bad,*song) && song->sound.name=="Felt and Glass","Reject corrupt session without replacing current work");
             Engine engine;engine.prepare(48000);
