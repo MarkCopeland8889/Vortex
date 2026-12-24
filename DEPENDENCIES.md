@@ -1,5 +1,7 @@
 # Personal development dependencies
 
+Vortex 0.5.0 reuses the bundled sound libraries, processor bank, JUCE and current Windows tools. The new inserts use the C++ standard library and the in-tree processor interface. The native instrument shares the in-tree Singularity code with the standalone listening build. No new package or global installation is required.
+
 The separate singularity/CMakeLists.txt uses the same installed Windows C++20 build tools and checked-out JUCE modules for GUI, audio devices, file formats and DSP. It does not fetch or install dependencies.
 
 Vortex 0.4.0 uses the existing Windows toolchain, processors, WebView2 loader, sample libraries and notice set. The performance scheduler, sample editor and curve tools add no external runtime. Vital is an optional local test instrument and remains outside the portable output.

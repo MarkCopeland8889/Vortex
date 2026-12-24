@@ -1,5 +1,12 @@
 # What runs on each thread
 
+## Workstation 0.5.0
+
+- Track types keep their 0.4 numeric values. Singularity is appended. SessionIO writes version 4 and reads 3. The stable note record adds role, rank, trigger, size, order and pass. A Singularity track persists a bounded embedded sound snapshot via the study codec. The host owns scheduling, recording, dynamic transpose and export. Per-track Macro 1 through 16 automation is applied before a block renders.
+- SignatureVoice and SpectrumProcessor each use three prepared slots. The UI owns staging, FFT gain preparation, serialization and preview cancellation. The callback exchanges integer indices, consumes the active slot and updates atomic meters. Slot assets stay owned outside the callback. A modal editor holds the corresponding shared processor. Apply publishes an undoable song edit.
+- Sources render before track inserts. Pre-insert, post-input-trim taps feed Dynamics. Key reads delay by incoming chain latency, so channel order and routing cannot change the detector path. Track, group, send and direct paths compensate at each summing depth. The stereo overlap-add FFT uses 2,048 samples with 512-sample hops. Full-band detection uses the delayed key for alignment. No frame storage is allocated in process. Offline rendering uses the same processors and compensates reported latency. An earlier Granite key retains its original path. See [sidechain behavior](docs/Release05.md).
+- Studio collects local and adjacent 0.4 song lists without reading song contents at startup. Older sessions use a fresh UUID and an empty save path. Existing descriptions and performance presets can be read from the adjacent build. New registration and preset writes go to the current build.
+
 ## Singularity listening path
 
 The separate target under singularity has no workstation dependency. Model, Sources, Engine, Factory and Performance define a C++20 render core. JUCE supplies the application, device, MIDI and file boundaries. The UI publishes an immutable setup and take through an index exchange with distinct front, middle and back slots. Only the owner copies sample references and destroys obsolete resources. Keyboard and one MIDI device each have a single-producer event queue. The callback renders into device buffers and publishes a finished take for message-thread collection. Voice, event and grain counts are bounded. Table analysis, sample imports, session reads and offline bounces stay outside the callback. See [interface boundaries](docs/SingularityStudy.md) for remaining timing and resource work.

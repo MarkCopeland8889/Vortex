@@ -1,6 +1,12 @@
 # How to prove a release works
 
-## 0.4.0 repeatable checks
+## 0.5.0 repeatable checks
+
+Build and run the six Debug and Release CTest groups using [the handoff](HANDOFF.md). The release05 group also runs directly using --release05 and a disposable output folder. It writes release05.txt, generated compatibility fixtures, Singularity05.vtxsong, Singularity05.wav and five offscreen previews. When the earlier portable example is present it compares the upgraded render with the shipped 0.4 WAV. A generated schema fixture covers project handling on a fresh checkout. A packaged run can count adjacent old metadata and clickable rows without opening personal sessions. Never point test output at StudioData.
+
+Review [the current evidence](docs/Verification.md). Check the live editor, sound banks, VST3 catalog, library and embedded browser separately. Package, run the two-session rehearsal on an extracted copy and compare its reports. No hardware or performance certification follows from simulated callbacks.
+
+## Retained 0.4.0 checks
 
 Use the [build instructions](HANDOFF.md). Keep output paths in a fresh, disposable directory under build. Never aim the test runner at personal songs or a real StudioData directory. Keep the full package together when verifying an extracted copy. Use separate hidden processes with absolute paths, check exit codes and read the final line in each report.
 

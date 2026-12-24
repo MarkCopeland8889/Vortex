@@ -1,5 +1,9 @@
 # Requirement and verification register
 
+## Native 0.5 preview
+
+See [the feature guide](Release05.md) and [the evidence matrix](Verification.md). The workstation now hosts the study instrument, records note roles, exposes macro lanes, recalls patches and renders both spectrum inserts. S01 through S40 still require individual review. The owner requested native integration ahead of full D7 acceptance.
+
 See [the Singularity study ledger](SingularityStudy.md) for partial implementation evidence against S01 through S40. Native acceptance stays open.
 
 135 numbered sections plus the 11 owner decisions. The rows identify where to do the work and evidence to obtain. They are not completed tests. W is the workstation brief, S is Singularity, F is the workflow brief and U is subsequent direction. S codes in the milestone column designate synth phases. A stage can close only after all assigned applicable requirements pass. Requirements include every sub-list and acceptance bullet under the cited heading.

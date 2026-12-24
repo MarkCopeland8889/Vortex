@@ -1,5 +1,7 @@
 # Singularity listening study
 
+The tests below refer to the standalone study and its historical scope. [Vortex 0.5](Release05.md) now hosts its instrument core in the workstation. [Workstation evidence](Verification.md) records the separate native checks. The remaining factory and expression targets are still open.
+
 The question for this private Windows test instrument is whether a keyboard performance can distinguish a fifth from a root on the same key, keep their releases independent, preserve written pitch and reproduce the performance after a restart.
 
 Use the [playing guide](../singularity/README.md). The [flagship design](https://chatgpt.com/space/page_1928a8239b448191b4008a56458ed1a6) and [milestones](https://chatgpt.com/space/page_f2f6bebd2bdc819192caeab170a8151e) remain the target. The workstation review and native S1 through S5 signoff are open. The study has an independent CMake entry and build directory. It has no host slot or distribution package.

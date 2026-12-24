@@ -1,5 +1,9 @@
 # One hundred individual effects
 
+## Native effects in 0.5
+
+The first two entries in the picker are VORTEX EQ and VORTEX Dynamics. Both run in the native processor chain. See the [0.5 guide](Release05.md) for controls, output protection and delay. The separately counted Airwindows collection follows these entries.
+
 > The personal collection uses 100 Airwindows Windows x64 plug-ins. The insert picker groups these processors by category. They do not represent different editions of the same host.
 
 | Collection | Individual modules |

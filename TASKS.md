@@ -1,13 +1,21 @@
 # Implementation queue
 
+## Vortex 0.5.0
+
+- [x] Open and save protected copies of 0.4 songs. Merge adjacent project listings, registrations and performance presets.
+- [x] Integrate Singularity with track choice, live audition, embedded snapshots, macros, role metadata, undo and rendering.
+- [x] Add held-set Arp, two Legato modes, VORTEX EQ and VORTEX Dynamics. Retain the old detector on saved 0.4 routes.
+- [x] Exercise generated fixtures and compare the released 0.4 demo with a 0.5 upgrade and bounce.
+- [ ] Listen under normal live recording and mixing loads with physical audio and MIDI devices. Quantify input-to-output latency and spectral behavior in the low bass. Track remaining flagship acceptance separately.
+
 ## Singularity listening study
 
 - [x] Create a separate build with playable keyboard, eight source families, role-aware takes, editable MIDI, WAV/MIDI output, local sessions and reproducible comparison files.
 - [x] Add original sound studies and [a scoped evidence register](docs/SingularityStudy.md).
 - [ ] Compare on speakers, headphones and MIDI hardware. Record human feedback against the ten briefs and replace synthetic stand-ins where a specific recording is required.
-- [ ] Complete the missing host checks through D7. Keep workstation integration and packaging gated. Continue with sample-accurate host controllers, reference spectra, automation and the full sound-design tool contract.
+- [ ] Complete the missing host checks through D7. The owner authorized native 0.5 integration ahead of formal acceptance. Continue with sample-accurate host controllers, reference spectra, automation and the full sound-design tool contract.
 
-The current preview is Vortex 0.4.0. See [verification](docs/Verification.md) for measured results and [open limits](KNOWN_ISSUES.md) for remaining decisions.
+The current preview is Vortex 0.5.0. See [verification](docs/Verification.md) for measured results and [open limits](KNOWN_ISSUES.md) for remaining decisions.
 
 ## 0.4 implementation
 

@@ -1,12 +1,12 @@
 # Singularity starts with a playable voice
 
-The [isolated listening study](../singularity/README.md) and [its evidence](SingularityStudy.md) cover the first instrument experiments. Keep native integration gated until D7.
+The [isolated listening study](../singularity/README.md) and [its evidence](SingularityStudy.md) cover the first instrument experiments. The owner authorized the [native 0.5 preview](Release05.md). Full D7 acceptance remains open.
 
 > Keep the early analog instrument playable when Singularity arrives. A patch should describe exactly which version of which engine produced the sound.
 
 ## Native first
 
-After D7, build a DSP library independent of the editor. Connect it to the existing instrument slot, transport, keyboard, chord and arp pipeline, piano roll, mixer, automation, save and undo, offline render and authorized tools. Explore standalone, VST3 and CLAP packaging after native stability. Keep one patch schema for all targets.
+The 0.5 preview connects the shared instrument core to the track, transport, keyboard, chord and Arp pipeline, piano roll, mixer, macro automation, project history and offline renderer. Continue independent DSP testing and review remaining tool boundaries before authorizing wider distribution. Explore standalone, VST3 and CLAP packaging after native stability. Keep one patch schema for all targets.
 
 ## Voice design
 

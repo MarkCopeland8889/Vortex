@@ -1,12 +1,16 @@
 # Vortex
 
+## Vortex 0.5.0
+
+The [0.5 release guide](docs/Release05.md) defines current behavior. Singularity ships inside the standard workstation. The first native effects are VORTEX EQ and VORTEX Dynamics, with independent wet lanes, interactive spectrum editors and external detection on Dynamics. Manual Arp follows held pitches. Legato joins note rows or ends a chord at the next onset. Preserve 0.4 project identity and source data by opening earlier songs as unsaved copies. Maintain separate launches and data folders for each release. The remaining flagship goals and musician review are still open.
+
 ## Singularity study scope
 
 The independent [listening study](singularity/README.md) explores the flagship instrument before native integration. The two G4 voices must remain independently releasable and editable with their chord assignments, sustain and written pitch intact. Resolved takes must reopen and bounce deterministically. The 0.4 workstation remains unchanged. [Coverage and limits](docs/SingularityStudy.md) distinguish this work from the final scope.
 
 ## Vortex 0.4.0 for new songs
 
-The [guide](START-HERE.md) describes the implemented gestures. The current 0.4 song format is independent of 0.3.3. Leave the earlier executable and songs alone. The target is a local Windows x64 preview.
+The [guide](START-HERE.md) describes the implemented gestures. The earlier 0.4 song format is independent of 0.3.3. Leave the earlier executable and songs alone. The target is a local Windows x64 preview.
 
 - The keyboard starts active. F2 switches note tools. Shift and MIDI sustain share release behavior. A sustained strum finishes, and releasing the trigger stops further arpeggio attacks.
 - Assigned keys keep independent chord variations and note orders. Manual chords use their exact pitch sets for Arp and Strum. Only Chord Times pause with Chords off. Arp can advance per run, press or timeline. Each sequence wraps after up to 16 passes. Reset covers every key of each selected generator.

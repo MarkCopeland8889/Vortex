@@ -1,5 +1,13 @@
 # A kick that makes room for the bass
 
+## Current workflow
+
+Insert VORTEX Dynamics on the receiving track. Select the source using Key / Self. Use Max duck to set the maximum reduction in dB. Draw spectral ranges with Pencil range. The [0.5 guide](Release05.md) covers detector taps, overlap, envelope timing and the ceiling.
+
+## Retained 0.4 design
+
+The following describes the original Granite detector path. Older sessions can still adjust it under 0.4 Duck. The mixer uses the insert workflow for new sidechains.
+
 > Add Granite to the bass. Pick Kick in the sidechain menu. Every kick hit should lower the bass briefly without mixing kick audio into the bass channel.
 
 > Kick -> adjustable key trim -> Granite detector only

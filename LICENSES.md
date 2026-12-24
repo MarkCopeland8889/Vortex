@@ -1,5 +1,7 @@
 # Rights and provenance
 
+For the personal 0.5.0 build, the native instrument, windowed Fourier processor, EQ and Dynamics use the existing repository source and generated test sounds. Bundled dependency notices remain in [Notices](out/Vortex-0.5.0/Notices). Keep all materials local. [Files.csv](out/Vortex-0.5.0/Files.csv) lists the staged assets. User sessions and the earlier registration store are excluded.
+
 Singularity uses the existing JUCE checkout and Vortex icon. The ten study patches and four short source buffers are synthesized in singularity/Factory.hpp. No commercial banks, external recordings, new binaries or third-party presets were imported. Imported user audio is embedded in saved sessions. Keep these materials private.
 
 For 0.4.0, the inventory of bundled dependencies is unchanged. See [the staged notices](out/Vortex-0.4.0/Notices) and [file manifest](out/Vortex-0.4.0/Files.csv). The release tests generate their recording fixtures locally. No user recordings, user registration catalog or external Vital binary belongs in the archive.
