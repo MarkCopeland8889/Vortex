@@ -455,7 +455,7 @@ struct Studio final:Component,Timer,FileDragAndDropTarget,TooltipClient {
    if(!fc.browseForFileToSave(true))return;
    f=fc.getResult().withFileExtension("vtxsong");
   }
-  require(f!=protectedSource&&!f.isAChildOf(previousData())&&(!f.existsAsFile()||!previousSong(f)),"Choose another name to keep the original intact");
+  require(f!=protectedSource&&!f.isAChildOf(previousData())&&(!f.existsAsFile()||(!previousSong(f)&&SessionIO::currentVersion(f))),"Choose another name to keep the original intact");
   if(f.existsAsFile()){
    auto backup=f.getSiblingFile("Backups");backup.createDirectory();
    require(f.copyFileTo(backup.getChildFile(f.getFileNameWithoutExtension()+"-"+String(Time::currentTimeMillis())+".vtxbackup")),"Cannot create backup");

@@ -19,9 +19,9 @@ struct Run {
  int dest=0,source=0,group=0,mode=0,count=0,slot=0,tab=0,line=0,step=0,index=0,pass=0,orderCount=0;
  bool manual=false,starting=true,down=true,legacy=false,synced=false,finished=false;
  double due=0,gateOff=-1;
- std::array<int,16> notes{};
- std::array<bool,16> pressed{};
- std::array<float,16> levels{};
+ std::array<int,128> notes{};
+ std::array<bool,128> pressed{};
+ std::array<float,128> levels{};
  std::array<ActiveTone,16> tones{};
- std::array<int,96> sequence{};
+ std::array<uint16_t,128*3*2> sequence{};
 };

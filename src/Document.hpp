@@ -169,6 +169,13 @@ struct SessionIO {
   require(check&&check->isEquivalentTo(&xml,true),"Incomplete project write. Original preserved.");
   require(work.overwriteTargetFileWithTemporary(),"Cannot commit project. Check permissions.");
  }
+ static bool currentVersion(File path){
+  if(path.isSymbolicLink()||path.getSize()<=0||path.getSize()>=64000000)return false;
+  auto text=path.loadFileAsString();
+  if(text.containsIgnoreCase("<!DOCTYPE")||text.containsIgnoreCase("<!ENTITY"))return false;
+  auto xml=parseXML(text);
+  return xml&&xml->hasTagName("vortex-session")&&xml->getIntAttribute("version")==4;
+ }
  static Song read(File path,bool* earlier=nullptr){
   require(path.getSize()>0&&path.getSize()<64000000,"Missing or oversized project");
   auto txt=path.loadFileAsString();require(!txt.containsIgnoreCase("<!DOCTYPE")&&!txt.containsIgnoreCase("<!ENTITY"),"Invalid project contents");

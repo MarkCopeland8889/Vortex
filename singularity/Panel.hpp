@@ -31,6 +31,7 @@ struct Panel final:j::Component,j::Timer,j::FileDragAndDropTarget{
     j::Array<j::File> personal;
     std::function<void(const Sound&)> monitorPatch;
     std::function<void(int,float)> hostNote;
+    std::function<void(bool)> hostSustain;
     std::function<void()> applyPatch,hostPlay;
     Skin skin;Session state;Sound compare;std::vector<Sound> sounds=factory();
     std::deque<Session> history,future;bool alternate=false,connected=false;
@@ -104,6 +105,7 @@ struct Panel final:j::Component,j::Timer,j::FileDragAndDropTarget{
         return down && !suppressed[code] && !playing[code];
     }
     void poll(){
+        if(hostSustain)hostSustain(j::ModifierKeys::getCurrentModifiersRealtime().isShiftDown());
         if(hostNote){for(int i=0;keyboard[i];++i){int c=keyboard[i];bool down=j::KeyPress::isKeyCurrentlyDown(c);if(!playing[c]&&down){playing[c]=12*(octave+1)+i;hostNote(playing[c],.78f);}else if(!down&&playing[c])hostNote(std::exchange(playing[c],0),0);}return;}
         auto down=[](int key){return j::KeyPress::isKeyCurrentlyDown(key);};
         auto mods=j::ModifierKeys::getCurrentModifiersRealtime();
@@ -129,6 +131,7 @@ struct Panel final:j::Component,j::Timer,j::FileDragAndDropTarget{
         Hit h;h.key=h.trigger=h.root=n;h.id=h.gesture=serial++;live.send({Command::Down,0,0,h});return h.id;
     }
     void releaseKeys(){
+        if(hostSustain)hostSustain(false);
         if(hostNote){for(int& n:playing)if(n)hostNote(std::exchange(n,0),0);if(mouseNote)hostNote(std::exchange(mouseNote,0),0);return;}
         for(int i=0;i<256;++i)if(int id=std::exchange(playing[i],0)){
             if(i=='Z'||i=='X'||i=='C'||i=='V')releaseChord(id);else live.send({Command::Up,id});

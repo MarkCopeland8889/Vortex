@@ -378,7 +378,7 @@ struct Strip {
   }
  }
  void source(const Song& s,double rate,Frame start,int n,bool running,const ClockInfo& clock,int monitor=0){
-  bus.clear();int offset=0;if(signature)signature->sync();
+  bus.clear();int offset=0;if(signature){signature->sync();signature->patches[signature->front].patch.bpm=std::clamp(roundToInt(synth.bpm),40,240);}
   if(middle.load()&4){
    reading=middle.exchange(reading)&3;
    releaseMoved(playingEvents(),start,rate);needChase=true;

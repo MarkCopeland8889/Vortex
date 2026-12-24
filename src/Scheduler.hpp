@@ -9,7 +9,7 @@ void mapKeys(PlayMap data){
 }
 const Generator& options()const{return playMaps[playReading].settings;}
 std::array<StepPosition,1152> progress{};
-std::array<Run,128> runs{};
+vector<Run> runs=vector<Run>(128); // Fixed at construction. All manual notes fit in one Arp run.
 std::array<int,128> soundingCount{};
 std::array<std::atomic<bool>,128> pressedKeys{};
 std::array<std::atomic<int>,128> lastChord{};
@@ -88,7 +88,7 @@ void makeOrder(Run& r){
  auto& o=tab[r.pass%tab.size()];
  int length=r.count*(arp?(r.legacy?octaves.load():g.range):1);
  r.orderCount=r.index=0;
- auto append=[&](int n){if(n>=0&&n<length&&r.orderCount<96&&r.notes[n%r.count]+n/r.count*12<=127)r.sequence[r.orderCount++]=n;};
+ auto append=[&](int n){if(n>=0&&n<length&&r.orderCount<int(r.sequence.size())&&r.notes[n%r.count]+n/r.count*12<=127)r.sequence[r.orderCount++]=n;};
  if(!o.empty()){
   for(int x:o)append(x-1);
   if(!arp||r.manual)for(int i=0;i<length;++i)if(std::find(o.begin(),o.end(),i+1)==o.end())append(i);
@@ -100,6 +100,21 @@ void makeOrder(Run& r){
    seedOrder=1664525*seedOrder+1013904223;
    std::swap(r.sequence[i],r.sequence[seedOrder%(i+1)]);
   }
+ }
+}
+// Preserve the pulse when a key joins or leaves mid-cycle. For ranked
+// patterns preserve the step. For ascending and descending use the last pitch.
+void refreshHeld(Run& r){
+ int step=r.index,last=r.tones[0].key;
+ r.slot=manualSlot(r);makeOrder(r);
+ if(!r.orderCount||!r.step)return;
+ auto& g=options();auto& line=g.lines[r.line%g.lines.size()];
+ auto dir=r.legacy?order.load():g.direction;
+ if(dir>1||!line[r.pass%line.size()].empty()){r.index=std::min(step,r.orderCount);return;}
+ while(r.index<r.orderCount){
+  int n=r.sequence[r.index],pitch=r.notes[n%r.count]+12*(n/r.count);
+  if(dir==1?pitch<last:pitch>last)break;
+  ++r.index;
  }
 }
 void startRun(Run& r){
@@ -143,10 +158,7 @@ void handleKey(Action a){
     if(r.mode==1&&r.count>1){
      for(int j=i+1;j<r.count;++j){r.notes[j-1]=r.notes[j];r.levels[j-1]=r.levels[j];}
      --r.count;r.pressed[r.count]=false;
-     if(!r.starting){int last=r.tones[0].key;r.slot=manualSlot(r);makeOrder(r);
-      if(options().direction==0&&options().lines[r.line%options().lines.size()][r.pass%options().lines[r.line%options().lines.size()].size()].empty())
-       while(r.index+1<r.orderCount&&r.notes[r.sequence[r.index]%r.count]+12*(r.sequence[r.index]/r.count)<=last)++r.index;
-     }
+     if(!r.starting)refreshHeld(r);
      continue;
     }
     r.pressed[i]=false;
@@ -177,10 +189,10 @@ void handleKey(Action a){
    if(mode==1){
     for(int j=0;j<r.count;++j)if(r.notes[j]==key){r.levels[j]=velocity(a.vel);r.pressed[j]=true;return;}
    }
-   if(r.count==16)continue;
+   if(r.count==(mode==1?128:16))continue;
    int i=r.count++;while(i>0&&r.notes[i-1]>key){r.notes[i]=r.notes[i-1];r.levels[i]=r.levels[i-1];r.pressed[i]=r.pressed[i-1];--i;}
    r.notes[i]=key;r.pressed[i]=true;r.levels[i]=velocity(a.vel);
-   if(!r.starting){int next=r.index;r.slot=manualSlot(r);makeOrder(r);r.index=next%std::max(1,r.orderCount);}
+   if(!r.starting)refreshHeld(r);
    return;
   }
  for(auto& r:runs)if(r.dest&&r.source==src&&!r.manual){
@@ -204,7 +216,7 @@ void handleKey(Action a){
   if(++nextGroup>=1000000000)nextGroup=1;
   r.group=nextGroup;r.due=playClock+(manual&&!legacy?std::llround(live->rate*.020):0);
   r.count=assigned?chord->count:1;
-  if(assigned)r.notes=chord->notes;else r.notes[0]=key;
+  if(assigned)std::copy_n(chord->notes.begin(),r.count,r.notes.begin());else r.notes[0]=key;
   r.pressed.fill(true);r.levels.fill(velocity(a.vel));
   if(!manual)startRun(r);
   return;

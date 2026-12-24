@@ -70,14 +70,14 @@ inline void Studio::dashboard(Graphics& g){
  button(g,{x+w-96,y,96,28},"Refresh",[this]{refreshFiles();});
  y+=42;rule(g,x,y,w,1);
  int found=0,skip=0,perPage=std::max(1,(height-55-y)/48);
- int matches=int(std::count_if(recent.begin(),recent.end(),[&](const File& f){return f.getFullPathName().containsIgnoreCase(filter);}));
+ int matches=int(std::count_if(recent.begin(),recent.end(),[&](const File& f){return filter.isEmpty()||f.getFullPathName().containsIgnoreCase(filter);}));
  recentPage=std::clamp(recentPage,0,std::max(0,(matches-1)/perPage));
  if(matches>perPage){
   button(g,{x+w-414,y-42,82,28},"Previous",[this]{recentPage=std::max(0,recentPage-1);});
   button(g,{x+w-325,y-42,81,28},"Next",[this]{++recentPage;});
  }
  for(auto f:recent){
-  if(!f.getFullPathName().containsIgnoreCase(filter))continue;
+  if(filter.isNotEmpty()&&!f.getFullPathName().containsIgnoreCase(filter))continue;
   if(skip++<recentPage*perPage)continue;
   if(y+48>height-55)break;
   String title=f.getFileNameWithoutExtension();

@@ -75,8 +75,8 @@ inline void Studio::drawRoll(Graphics& g,Box b){
  button(g,{282,top,94,25},"Quantize Q",[this]{quantize();},true,violet,"Apply quantization");
  button(g,{380,top,80,25},gridName(quantGrid)+"  "+String::charToString(0x25be),[this]{chooseGrid(quantGrid);},false,violet,"Quantize resolution");
  button(g,{464,top,80,25},number(quantStrength*100,0)+"%   ...",[this]{quantOptions();},false,violet,"Strength, swing, starts, ends and scope");
- if(edgeX>=913||edgeX<825)button(g,{671,top,82,25},"Legato",[this]{legato();},false,mint,"Join selected notes or all notes in this region");
- if(edgeX>=825&&edgeX<913)button(g,{557,top,108,25},"Notes / Legato",[this]{int i=menu({"Legato","Transpose"});if(i==0)legato();if(i==1)transpose(input("Semitones","0").getIntValue(),notes.empty());});
+ if(edgeX>=913||(edgeX>=758&&edgeX<825))button(g,{671,top,82,25},"Legato",[this]{legato();},false,mint,"Join selected notes or all notes in this region");
+ if(edgeX>=825&&edgeX<913)button(g,{557,top,108,25},"Notes / Legato",[this]{int i=menu({"Legato","Transpose"});if(i==0)legato();if(i==1){auto v=input("Semitones","0");if(v.isNotEmpty())transpose(v.getIntValue(),notes.empty());}});
  if(edgeX>=913)button(g,{557,top,108,25},"Transpose notes",[this]{
   int i=notes.empty()?0:menu({"Entire region","Selected notes"});if(i<0)return;
   auto value=input("Transpose by semitones","0");if(value.isNotEmpty())transpose(value.getIntValue(),i==0);
@@ -84,7 +84,7 @@ inline void Studio::drawRoll(Graphics& g,Box b){
  if(edgeX<825){top=b.getY()+4;}
  if(edgeX<825){
   button(g,{557,top,108,25},"Notes / zoom",[this]{
-   int n=menu({"Transpose notes","Zoom in","Zoom out","Fit"});
+   int n=menu({"Transpose notes","Zoom in","Zoom out","Fit","Legato"});if(n==4)legato();
    if(!n){auto v=input("Transpose by semitones","0");if(v.isNotEmpty())transpose(v.getIntValue(),notes.empty());}
    if(n==1||n==2)zoomRoll((edgeX+74)/2,n==1?1.5:.67);if(n==3)fitRoll();
   });
@@ -643,6 +643,7 @@ inline void va::Studio::openSignature(){
  ui->hostNote=[this,id](int n,float v){engine.send({Action::trigger,id,n,v});};
  ui->monitorPatch=[voice](const sg::Sound& s){voice->publish(s);};
  ui->hostPlay=[this]{playStop();};
+ ui->hostSustain=[this](bool b){shiftSustain(b);};
  ui->applyPatch=[ui]{if(auto* d=ui->findParentComponentOfClass<DialogWindow>())d->exitModalState(1);};
  ui->startTimerHz(24);releaseKeys();
  auto bounds=Desktop::getInstance().getDisplays().getPrimaryDisplay()->userArea;
