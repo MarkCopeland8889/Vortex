@@ -1,14 +1,71 @@
-#include <juce_gui_basics/juce_gui_basics.h>
-#include <juce_audio_devices/juce_audio_devices.h>
+#include "Panel.hpp"
 #include "Checks.hpp"
-class VortexLab final:public juce::JUCEApplication {
+namespace sg {
+bool interfaceCheck(j::File dir){
+    dir.createDirectory();Str log;
+    try{
+        auto app=std::make_unique<Panel>(dir,false);
+        auto& panel=*app;
+        for(int i=0;i<7;++i){
+            panel.page=i;auto image=panel.createComponentSnapshot(panel.getLocalBounds());
+            check(image.isValid() && panel.areas.size()>45);
+            auto file=dir.getChildFile("Page"+Str(i+1)+".png");j::FileOutputStream output(file);
+            check(output.openedOk());output.setPosition(0);output.truncate();
+            check(j::PNGImageFormat().writeImageToStream(image,output));
+            log+="Painted page "+Str(i+1)+" with "+Str(panel.areas.size())+" controls\n";
+        }
+        panel.page=1;
+        for(int i=0;i<8;++i){
+            panel.p().slot[0].kind=i;auto image=panel.createComponentSnapshot(panel.getLocalBounds());check(image.isValid());
+        }
+        panel.chooseSound(0);
+        auto& l=panel.live;l.engine.prepare(48000);
+        float buffer[2][256]{};float* ptrs[]={buffer[0],buffer[1]};
+        auto block=[&](){l.audioDeviceIOCallbackWithContext(nullptr,0,ptrs,2,256,{});};
+        l.send({Command::Record});int c=panel.harmony(0);block();int b=panel.harmony(1);block();
+        check(l.active==6 && l.level>0);
+        panel.releaseChord(c);block();panel.releaseChord(b);block();
+        l.send({Command::Finish});block();check(l.ready && l.capture.count==6);
+        panel.timerCallback();check(panel.state.song.count==6 && panel.state.song.notes[2].length==512);
+        check(panel.state.song.notes[5].hit.role==Root);
+        panel.changeTime(false);check(panel.state.song.count==30);
+        panel.changeTime(true);check(panel.state.song.count==6);
+        log+="PASS two held chord triggers, recorded releases, undo and redo in simulated output callback\n";
+        l.handleIncomingMidiMessage(nullptr,j::MidiMessage::noteOn(2,60,.7f));block();
+        l.handleIncomingMidiMessage(nullptr,j::MidiMessage::controllerEvent(2,64,127));block();
+        l.handleIncomingMidiMessage(nullptr,j::MidiMessage::noteOff(2,60));block();check(l.active==1);
+        l.handleIncomingMidiMessage(nullptr,j::MidiMessage::controllerEvent(2,64,0));for(int i=0;i<140;++i)block();check(!l.active);
+        log+="PASS channel 2 MIDI sustain and release in simulated output callback\n";
+        dir.getChildFile("editor.txt").replaceWithText(log);return true;
+    }catch(...){dir.getChildFile("editor.txt").replaceWithText(log+"Failed\n");return false;}
+}
+class Window final:public j::DocumentWindow{
+public:
+    Window(j::File home):j::DocumentWindow("Vortex   /   Singularity listening study",bg,allButtons){
+        setUsingNativeTitleBar(true);setContentOwned(new Panel(home,true),true);
+        setResizable(true,true);setResizeLimits(826,553,3540,2370);
+        auto r=j::Desktop::getInstance().getDisplays().getPrimaryDisplay()->userArea;
+        float scale=std::min({1.f,(r.getWidth()-60.f)/Panel::W,(r.getHeight()-90.f)/Panel::H});
+        centreWithSize(int(Panel::W*scale),int(Panel::H*scale));setVisible(true);
+        getContentComponent()->grabKeyboardFocus();
+    }
+    void closeButtonPressed()override{j::JUCEApplication::getInstance()->systemRequestedQuit();}
+};
+}
+class VortexLab final:public juce::JUCEApplication{
+    std::unique_ptr<sg::Window> window;
 public:
     const juce::String getApplicationName()override{return "Vortex";}
     const juce::String getApplicationVersion()override{return "Singularity Study 1";}
     void initialise(const juce::String& args)override{
-        auto dir=juce::File::getSpecialLocation(juce::File::currentExecutableFile).getSiblingFile("Listening");
-        setApplicationReturnValue(sg::verify(dir,args=="--reopen")?0:1);quit();
+        auto folder=juce::File::getSpecialLocation(juce::File::currentExecutableFile).getParentDirectory();
+        auto dir=folder.getChildFile("Listening");
+        if(args=="--check"||args=="--reopen"||args=="--editor"){
+            bool ok=args=="--editor"?sg::interfaceCheck(dir):sg::verify(dir,args=="--reopen");
+            setApplicationReturnValue(ok?0:1);quit();return;
+        }
+        auto local=folder.getChildFile("Sessions");local.createDirectory();window=std::make_unique<sg::Window>(local);
     }
-    void shutdown()override{}
+    void shutdown()override{window.reset();}
 };
 START_JUCE_APPLICATION(VortexLab)
