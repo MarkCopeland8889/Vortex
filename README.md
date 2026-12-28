@@ -1,32 +1,40 @@
-# Vortex
+# Vortex (Digital Audio Workstation for Windows)
 
-[Launch Vortex](out/Vortex-0.5.0/Vortex.exe) · [Portable ZIP](out/Vortex-0.5.0-Windows-x64.zip) · [Quick start](START-HERE.md) · [Hear the example](out/Vortex-0.5.0/Examples/Violet%20Hours.wav) · [See the mixer](out/Vortex-0.5.0/Previews/Mixer.png)
+Record audio and MIDI, build a sound in the **Singularity** synthesizer and mix a song with built-in instruments, VST3 plug-ins and spectral sidechain compression. Vortex keeps the notes you played editable, even after you change the chord, strum or arpeggiator preset.
 
-**Vortex 0.5.0** is a personal Windows x64 workstation. Keep the full portable folder together. Placing it beside [0.4.0](out/Vortex-0.4.0/Vortex.exe) makes those songs appear under Recent projects. Open a song to work on a new copy. Save it under a different name. Use [0.3.3](out/Vortex-0.3.3/Vortex.exe) for pre-0.4 material.
+**0.5.0** · Windows x64 · [Quick start](START-HERE.md) · [What's new](docs/Release05.md) · [All editions](CHANGELOG.md) · [Private archive](docs/ARCHIVE.md)
 
-[What's new](docs/Release05.md) covers the [Singularity instrument](out/Vortex-0.5.0/Previews/Singularity.png), [20-point EQ](out/Vortex-0.5.0/Previews/EQ.png), [Dynamics](out/Vortex-0.5.0/Previews/Dynamics.png), held-note Arp, and Legato by pitch or next onset. [Listen to the sound check](out/Vortex-0.5.0/Examples/Singularity05.wav) or [open the editable example](out/Vortex-0.5.0/Examples/Singularity05.vtxsong).
+![Violet Hours in the Vortex arranger, with the chords open in the piano roll](docs/images/Piano.png)
 
-Try Keys & voice. Hold A, then hold Shift and release A. Release Shift to lift the pedal. Press F2 to switch between Select and Edit while the keyboard is active. Esc exits typing for single-letter commands. K turns typing back on.
+## From a chord to a mix
 
-Open [Advanced Chords](out/Vortex-0.5.0/Previews/Pattern1.png) and give a key a second voicing with +. Try separate [Arp](out/Vortex-0.5.0/Previews/Pattern2.png) and [Strum](out/Vortex-0.5.0/Previews/Pattern3.png) orders. The recorded notes stay editable when you switch presets. Dynamic transpose changes pitched playback and exports across the song. Audio tracks, pads and drums keep their pitch and assignments.
+**Play a part.** Use a MIDI controller or the computer keyboard. Give a key a different voicing on each press, set a strum order or arpeggiate a held chord. Quantize the first note while preserving the timing between notes. In the piano roll, **F2** switches between Select and Edit. **Shift** holds the sustain pedal.
 
-Add a [Sampler Pad](out/Vortex-0.5.0/Previews/Pads.png), drop a sound onto a square and drag the waveform edges to trim it. Drag it back to an audio lane to keep the edits, or Alt+drag for the original. [The guide](START-HERE.md) covers envelopes, groups, automation, insert copying and the rulers.
+**Shape the instrument.** In Singularity, assign one layer to the root and another to the fifth. Change the chord and listen to how each layer follows its role. Automate up to 16 macros and save the patch with the song.
 
-Open Violet Hours and press **B** for the [Library](out/Vortex-0.5.0/Previews/Library.png). Files opens on the sound catalog. Click a sound to preview it, click blank space to stop and pin any accessible folder with +. Browser opens Splice with a bookmark bar in a separate WebView2 profile. AI shows Coming soon.
+![Singularity showing the four layers of Felt and Glass and their chord roles](docs/images/Singularity.png)
 
-Enable **Anchor** next to Import and click the ruler. Space now returns to that beat when stopping. With typing on in Instrument, hold **A** and move the dot. The dot stays silent on its own. Toggle **Build** to retain the octave root as you add sevenths and higher tones.
+**Build a kit or play a sample.** Open the Library with **B**. Audition a sound, drop it onto a Sampler Pad, trim the range and draw an envelope. Drag the result into the arrangement to keep the edits or use **Alt+drag** for the original. Project transpose follows pitched instruments while audio clips, drums and pads keep their original pitch.
 
-A missing plug-in opens a protected repair copy with healthy channels available. Use **Repair plug-ins** in the project menu. A fresh ZIP can import registrations by rescanning a trusted earlier StudioData/Plug-ins folder. The [guide](START-HERE.md) covers recovery and restarting the full mix.
+**Make room for the kick.** Insert VORTEX Dynamics on the bass and select the kick as the key. Use Overlap EQ to duck shared frequencies, then set Max duck to limit the reduction. VORTEX EQ gives you up to 20 points with adjustable width and a live spectrum.
 
-Press Space to play. Drag a note in the [piano roll](out/Vortex-0.5.0/Previews/Piano.png) while it plays. Use Fit to see muted parts outside the clip. Exit typing with Esc, then press A for automation, X for the mixer or Shift+X for a second mixer window. Open a native editor and use its Play keys strip to audition sounds.
+| VORTEX EQ | VORTEX Dynamics |
+| --- | --- |
+| ![EQ spectrum and five control points](docs/images/EQ.png) | ![Kick controlling two frequency ranges in Dynamics](docs/images/Dynamics.png) |
 
-[Browse 938 sounds](out/Vortex-0.5.0/Sound%20catalog.csv) · [200 stock VST3 classes](docs/NativeCatalog.csv) · [100 Airwindows effects](scripts/bank.csv) · [Source inventory and limits](docs/SoundLibrary.md) · [Hear the orchestra and drums](out/Vortex-0.5.0/Examples/Library.wav) · [Hear Surge with LSP](out/Vortex-0.5.0/Examples/Surge.wav)
+## Open a session
 
-Keep the complete folder together. The portable files and personal data stay outside source control.
+1. [Restore the Windows package](docs/ARCHIVE.md) and extract the complete folder into a writable location. Start `Vortex.exe` and open **Violet Hours**. The **Singularity05** example includes a sound design session and a reference render.
+2. Press **Space** to play. Enable **Anchor** and click a beat on the ruler to choose where playback returns on stop. Exit typing with **Esc**, then press **A** for automation or **X** for the mixer.
+3. To revisit 0.4 songs, keep the earlier folder beside 0.5. Open a project in 0.5 and save the upgraded copy under a new name. Keep earlier editions for older formats. See [compatibility and monitoring](docs/Release05.md).
 
-The application is **Vortex**. The development folder is Vortex-Astra. This project has independent code, storage and tests.
+[938 sound choices](docs/SoundLibrary.md) · [200 stock VST3 classes](docs/NativeCatalog.csv) · [100 Airwindows effects](scripts/bank.csv) · [Standalone Singularity study](docs/SingularityStudy.md)
 
-[What works](PROGRESS.md) · [Current limits](KNOWN_ISSUES.md) · [Next implementation tasks](TASKS.md) · [Build and test](HANDOFF.md)
+## Development
+
+[What works](PROGRESS.md) · [Current limits](KNOWN_ISSUES.md) · [Next tasks](TASKS.md) · [Build and test](HANDOFF.md) · [Repository description and topics](docs/GitHub-research.md)
+
+This is a private development archive. No public license is granted for original Vortex work. Bundled components retain their [own terms and notices](LICENSES.md). The Git history contains source, documentation and tests. Portable packages live in owner-only drafts. Personal songs, recordings and local profiles stay on the workstation.
 
 ## Approved design and requirements
 
