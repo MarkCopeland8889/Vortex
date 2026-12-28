@@ -1,5 +1,10 @@
 # Implementation queue
 
+## Edition history
+
+- [x] Preserve all recorded editions through 0.5.0 with their source tags, change notes, private draft builds and file checks. Verify downloads from the private archive.
+- [ ] Repeat the [archive and restore checks](docs/ARCHIVE.md) for each new edition after updating its source and release notes.
+
 ## Vortex 0.5.0
 
 - [x] Open and save protected copies of 0.4 songs. Merge adjacent project listings, registrations and performance presets.

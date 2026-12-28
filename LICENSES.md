@@ -1,5 +1,7 @@
 # Rights and provenance
 
+Original Vortex work remains private. No public license is granted. The owner authorized [private archival storage](docs/ARCHIVE.md) for this project, including its packaged editions. This is the sole exception to earlier local storage instructions below. Retain all third-party notices, terms and source references. No public or commercial distribution is authorized.
+
 For the personal 0.5.0 build, the native instrument, windowed Fourier processor, EQ and Dynamics use the existing repository source and generated test sounds. Bundled dependency notices remain in [Notices](out/Vortex-0.5.0/Notices). Keep all materials local. [Files.csv](out/Vortex-0.5.0/Files.csv) lists the staged assets. User sessions and the earlier registration store are excluded.
 
 Singularity uses the existing JUCE checkout and Vortex icon. The ten study patches and four short source buffers are synthesized in singularity/Factory.hpp. No commercial banks, external recordings, new binaries or third-party presets were imported. Imported user audio is embedded in saved sessions. Keep these materials private.

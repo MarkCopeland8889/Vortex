@@ -1,5 +1,9 @@
 # Vortex development handoff
 
+## Private edition archive
+
+Include the [archive procedure](docs/ARCHIVE.md) in each release. The owner's only destination is the private [MarkCopeland8889/Vortex](https://github.com/MarkCopeland8889/Vortex) repository. Preserve source, change notes and unpublished drafts for completed editions. Run the access and checksum check before and after changes. Never use a live working folder as a release asset. Keep prior packages, user music and registrations intact. Each entry in the [history](CHANGELOG.md) links to its source and build.
+
 ## Vortex 0.5.0
 
 Application source 624d0c4 and packaging 18c19bc. The owner requested Singularity in the standard workstation, two native inserts, held-note Arp, two Legato commands and compatibility with 0.4. The earlier D7 integration restriction was superseded for this personal preview. Read [the feature guide](docs/Release05.md), [evidence](docs/Verification.md), [risks](KNOWN_ISSUES.md) and [remaining tasks](TASKS.md). Never infer musician review, device timing or acceptance of all flagship goals from automated tests.
@@ -8,7 +12,7 @@ The separate [Singularity study](singularity/README.md) and [its listening evide
 
 ## Keep separate
 
-Work only in this project. Never inspect, copy, scan or migrate the original project. The development folder is Vortex-Astra. Windows title, executable, product metadata and About use Vortex. There is no dedicated FL integration. Preserve user projects, recording files, safe copies and local registrations. Keep all third-party binary artifacts local.
+Work only in this project. Never inspect, copy, scan or migrate the original project. The development folder is Vortex-Astra. Windows title, executable, product metadata and About use Vortex. There is no dedicated FL integration. Preserve user projects, recording files, safe copies and local registrations. Keep third-party binary artifacts local except for the dependencies already included with the private portable editions and their notices.
 
 ## Use this build
 
@@ -53,4 +57,4 @@ Use --vital-test and --vital-reopen as described in [Testing](TESTING.md) with a
 
 Since 0.3.2, stopped timing edits keep the current renderer and mark edited tracks for preparation on Play or Record. Use --performance-test for edge drags, control gestures, MIDI recording and channel isolation. Run --live-editor after a plug-in change. Preserve the parameter ID adjustments when importing new saves. Keep a saved copy before opening projects in earlier builds. Measure real device latency separately from internal block size.
 
-The original backup of this repository is local/checkpoints/plan-a5b6c85.bundle. The earlier 0.2.0 portable snapshot is preserved under local/checkpoints. Keep the project local. Re-run the [tests](TESTING.md) on changes, maintain independent commits and document actual failures. Prioritize data safety, timing, device interaction and the first complete musician session before marking D1 through D4 accepted. Proceed through the remaining workstation requirements before the full Singularity instrument.
+The original backup of this repository is local/checkpoints/plan-a5b6c85.bundle. The earlier 0.2.0 portable snapshot is preserved under local/checkpoints. Keep personal data and checkpoints local. Re-run the [tests](TESTING.md) on changes, maintain independent commits and document actual failures. Prioritize data safety, timing, device interaction and the first complete musician session before marking D1 through D4 accepted. Proceed through the remaining workstation requirements before the full Singularity instrument.

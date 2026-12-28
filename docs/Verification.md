@@ -1,5 +1,13 @@
 # Evidence matrix
 
+## Private archive checks · December 28, 2026
+
+All 12 source tags were matched to the local Git history. All 12 draft assets on GitHub matched the recorded byte counts and SHA-256 values. Each asset was downloaded and verified using the [restore tool](../scripts/restore-edition.py). The five final 0.3.x and 0.4 packages reconstructed byte for byte. Both earlier same-numbered previews matched their original manifests, including 7,333 and 7,341 files counting the manifest itself. A damaged cached package was refused. Full package checks independently read the contents of all 7,345 entries in 0.4.0 and 7,353 in 0.5.0.
+
+Only the owner appeared in the access list. There were no outstanding invitations. Anonymous requests for the repository, API, draft, source ZIP, raw README and 0.5.0 binary returned 404. Pages and Actions were disabled. The [offline tests](../scripts/test_private_archive.py) cover changed access, corrupted or published assets, personal files, and retry after a simulated interruption. These checks cover archival integrity. The application and musical tests are documented separately below.
+
+## Workstation checks
+
 The [Singularity instrument study](SingularityStudy.md) has an independent test run. Its counts are separate from all workstation runs.
 
 ## Vortex 0.5.0
